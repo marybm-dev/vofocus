@@ -93,7 +93,7 @@ def svg(t):
     # Servers
     box(30, 165, 195, 78, "box-mcp")
     text(46, 190, "vofocus-mcp", "t-title t-acc")
-    text(46, 209, "MCP server: 16 tools, like", "t-sub")
+    text(46, 209, "MCP server with tools like", "t-sub")
     text(46, 225, "vo_walk and audio_report", "t-sub")
     box(240, 165, 195, 78)
     text(256, 190, "vofocus CLI", "t-title")

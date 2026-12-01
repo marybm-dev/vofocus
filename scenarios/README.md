@@ -13,6 +13,7 @@ app:
   environment: {MOCK_API: "1"}          # optional launch environment
 retries: 2                              # optional; rerun after a failure (the Simulator is flaky)
 deviceOnly: false                       # optional; true skips it on the Simulator
+navigationStyle: grouped                # optional; see "Containers" below
 steps:
   - landing: Edit Profile Heading       # where VoiceOver landed at launch
   - walk: [Edit Profile Heading, Save Button, Cancel Button]   # the whole focus order
@@ -28,6 +29,8 @@ steps:
 | `landing: <text>` | Checks where VoiceOver landed when the app launched | the landing, without the app name |
 | `walk: [<text>, …]` | Walks the whole screen from the first element | one entry per stop, same count |
 | `next: <text>` / `previous: <text>` | One swipe right or left | what VoiceOver said |
+| `in: <text>` / `out: <text>` | Into or out of a container; needs `navigationStyle: grouped` (see [Containers](#containers)) | what VoiceOver said |
+| `rotor: <setting>` | Turns VoiceOver's rotor to a setting, as said aloud (`Containers`, `Headings`); a `swipe: down` or `swipe: up` after it then moves by that setting | none |
 | `current: <text>` | What VoiceOver last said, without moving focus: where focus is after an action | what VoiceOver said |
 | `focus: {<element>, expect: <text>}` | Moves VoiceOver focus to an element | what VoiceOver said (optional) |
 | `activate:` or `activate: {<element>}` | Activates the focused element, or moves focus to the given one first | none |
@@ -94,6 +97,45 @@ nothing selected there, VoiceOver doesn't mention actions and the check fails.
 This catches actions that a refactor silently removed. Check what each action does by
 hand with VoiceOver on a device. (`activate:` on such an element runs its tap handler,
 not its VoiceOver activation.)
+
+## Containers
+
+A container is a group VoiceOver knows as one thing: a SwiftUI view with
+`.accessibilityElement(children: .contain)` and a label, or a UIKit view with an
+`accessibilityContainerType`. How VoiceOver moves through one depends on
+Settings → Accessibility → VoiceOver → **Navigation Style**:
+
+- **Flat** (the default): swiping right goes into each container and through every
+  element, and VoiceOver names the container on the way in ("Shipping card Ship to").
+  To skip a whole container, turn the rotor to Containers and swipe down:
+
+  ```yaml
+    - rotor: Containers
+    - focus: {label: Checkout}
+    - swipe: {direction: down, expect: Shipping card}   # the next container
+  ```
+
+- **Grouped**: each container is one stop. `in:` enters it and `out:` leaves it. Give
+  the scenario `navigationStyle: grouped`.
+
+  ```yaml
+  navigationStyle: grouped
+  steps:
+    - next: Shipping card
+    - in: Ship to
+    - out: Shipping card
+  ```
+
+`vofocus run` assumes Flat and skips grouped scenarios. With
+`--navigation-style grouped` it switches the setting in the device's Settings app for
+the run (English Settings only), runs only the grouped scenarios, and switches it back
+afterwards. It changes a setting on your device, so it's opt-in. If you've already set
+Grouped yourself, pass it too; nothing changes.
+
+The rotor keeps its setting after a run, as it does for a person. VOFocus turns it
+with VoiceOver's keyboard command (VO-Command-Right Arrow), which works on the
+Simulator and on a device. A synthesized two-finger rotate turns it only on the
+Simulator, so VOFocus uses that only when the keyboard gets no answer.
 
 ## Recording
 

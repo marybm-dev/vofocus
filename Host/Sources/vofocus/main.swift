@@ -35,6 +35,11 @@ let usage = """
                                on the Simulator or a device (never a microphone) and report
                                what was heard at each step. Saves WAV files and a
                                JSON timeline per scenario in the folder
+      --navigation-style <flat|grouped>
+                               Set VoiceOver's Navigation Style in the device's Settings
+                               for the run, and put it back afterwards. Scenarios with
+                               `navigationStyle: grouped` run only with grouped; the
+                               rest only without it (or with flat)
       --write                  record: overwrite the scenario file
       --team <ID>              setup: your 10-character Apple developer team ID
       --bundle-prefix <prefix> setup: bundle ID prefix for the runner
@@ -66,8 +71,10 @@ struct Options {
     var write = false
     var team: String?
     var bundlePrefix: String?
+    var navigationStyle: String?
 
-    static let valueOptions: Set = ["--device", "--simulator", "--port", "--retries", "--junit", "--audio", "--team", "--bundle-prefix"]
+    static let valueOptions: Set = ["--device", "--simulator", "--port", "--retries", "--junit", "--audio", "--team",
+                                    "--bundle-prefix", "--navigation-style"]
     static let flags: Set = ["--keep-runner", "--write"]
 
     /// Parses options in any order; `--name=value` and `--name value` both work.
@@ -105,6 +112,9 @@ struct Options {
             case "--audio": options.audio = value
             case "--team": options.team = value
             case "--bundle-prefix": options.bundlePrefix = value
+            case "--navigation-style":
+                guard ["flat", "grouped"].contains(value) else { throw UsageError("--navigation-style is flat or grouped") }
+                options.navigationStyle = value
             default: break
             }
         }
@@ -186,6 +196,42 @@ func missingApp(_ scenario: Scenario, _ manager: RunnerManager) async -> Scenari
     return .launchFailed(scenario, manager.notInstalledMessage(scenario.bundleId))
 }
 
+// MARK: - Navigation Style
+
+/// With --navigation-style, sets VoiceOver's Navigation Style in the device's Settings
+/// for the run. Returns the style to put back afterwards, or nil if nothing changed.
+func applyNavigationStyle(_ options: Options, _ client: RunnerClient) async throws -> String? {
+    guard let wanted = options.navigationStyle else { return nil }
+    let result = try await client.navigationStyle(set: wanted)
+    guard result.previous != result.style else {
+        note("VoiceOver's Navigation Style is already \(wanted).")
+        return nil
+    }
+    note("Set VoiceOver's Navigation Style to \(wanted) (was \(result.previous)); it's put back after the run.")
+    return result.previous
+}
+
+func restoreNavigationStyle(_ previous: String?, _ client: RunnerClient) async {
+    guard let previous else { return }
+    do {
+        _ = try await client.navigationStyle(set: previous)
+        note("Put VoiceOver's Navigation Style back to \(previous).")
+    } catch {
+        note("""
+            Couldn't put VoiceOver's Navigation Style back to \(previous): \(error). Change it in \
+            Settings > Accessibility > VoiceOver > Navigation Style.
+            """)
+    }
+}
+
+/// Why a scenario can't run with this run's Navigation Style, or nil if it can.
+/// Without --navigation-style, the device is assumed to be on the default, flat.
+func navigationStyleMismatch(_ scenario: Scenario, _ options: Options) -> String? {
+    let needed = scenario.navigationStyle ?? "flat"
+    guard needed != (options.navigationStyle ?? "flat") else { return nil }
+    return "needs Navigation Style \(needed) (--navigation-style \(needed))"
+}
+
 /// Runs `body`, then stops the runner if this process started it (unless
 /// --keep-runner), also when `body` throws: a failed install or a runner that never
 /// came up would otherwise leave it running, with VoiceOver on.
@@ -221,7 +267,21 @@ func runCommand(_ options: Options) async throws -> Int32 {
 
 func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: RunnerManager) async throws -> [ScenarioResult] {
     let onDevice = manager.configuration.device != nil
-    let runner = ScenarioRunner(client: try await readyRunner(manager))
+    let client = try await readyRunner(manager)
+    let runner = ScenarioRunner(client: client)
+    let restoreStyle = try await applyNavigationStyle(options, client)
+    do {
+        let results = try await runScenarios(scenarios, options, manager, runner, onDevice: onDevice)
+        await restoreNavigationStyle(restoreStyle, client)
+        return results
+    } catch {
+        await restoreNavigationStyle(restoreStyle, client)
+        throw error
+    }
+}
+
+func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: RunnerManager, _ runner: ScenarioRunner,
+                  onDevice: Bool) async throws -> [ScenarioResult] {
     var results: [ScenarioResult] = []
     var audio: Any?  // AudioCapture, which needs macOS 26.
     if let folder = options.audio {
@@ -233,6 +293,12 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
     for scenario in scenarios {
         if scenario.deviceOnly && !onDevice {
             let skipped = ScenarioResult(scenario: scenario, steps: [], seconds: 0, skipped: "device only", attempts: 0)
+            Report.print(skipped)
+            results.append(skipped)
+            continue
+        }
+        if let reason = navigationStyleMismatch(scenario, options) {
+            let skipped = ScenarioResult(scenario: scenario, steps: [], seconds: 0, skipped: reason, attempts: 0)
             Report.print(skipped)
             results.append(skipped)
             continue
@@ -274,11 +340,23 @@ func recordCommand(_ options: Options) async throws -> Int32 {
 
     let manager = try options.makeManager()
     // Start the runner first: it boots the Simulator, which installing needs.
+    if let reason = navigationStyleMismatch(scenario, options) {
+        throw UsageError("this scenario \(reason)")
+    }
     let result = try await stoppingRunner(manager, options) {
-        let runner = ScenarioRunner(client: try await readyRunner(manager))
-        try await installIfNeeded(scenario, manager: manager)
-        if let missing = await missingApp(scenario, manager) { return missing }
-        return await runner.run(scenario)
+        let client = try await readyRunner(manager)
+        let restoreStyle = try await applyNavigationStyle(options, client)
+        let runner = ScenarioRunner(client: client)
+        do {
+            try await installIfNeeded(scenario, manager: manager)
+            var result = await missingApp(scenario, manager)
+            if result == nil { result = await runner.run(scenario) }
+            await restoreNavigationStyle(restoreStyle, client)
+            return result!
+        } catch {
+            await restoreNavigationStyle(restoreStyle, client)
+            throw error
+        }
     }
     Report.print(result)
 
@@ -354,10 +432,11 @@ do {
     }
     switch command {
     case "run":
-        let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--retries", "--junit", "--audio"]
+        let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--retries", "--junit", "--audio",
+                            "--navigation-style"]
         exit(try await runCommand(Options.parse(rest, allowed: allowed)))
     case "record":
-        let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--write"]
+        let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--write", "--navigation-style"]
         exit(try await recordCommand(Options.parse(rest, allowed: allowed)))
     case "setup":
         exit(try setupCommand(Options.parse(rest, allowed: ["--team", "--bundle-prefix"])))

@@ -109,6 +109,33 @@ extension RunnerClient {
 
     /// A one-finger swipe up or down, which VoiceOver interprets: increment or
     /// decrement an adjustable element, or read the next custom action.
+    public struct Rotor: Decodable, Sendable {
+        public let utterance: String
+        public let turns: Int
+    }
+
+    /// Turns VoiceOver's rotor until it says `item`, such as "Containers".
+    public func rotor(_ item: String) async throws -> Rotor {
+        struct Body: Encodable { let item: String }
+        return try await call("POST", "/vo/rotor", body: Body(item: item))
+    }
+
+    public struct NavigationStyle: Decodable, Sendable {
+        /// "flat" or "grouped".
+        public let style: String
+        public let previous: String
+    }
+
+    /// Reads VoiceOver's Navigation Style in Settings, or sets it to "flat" or
+    /// "grouped". Drives the Settings app, so it ends the current session.
+    public func navigationStyle(set style: String? = nil) async throws -> NavigationStyle {
+        struct Body: Encodable { let style: String }
+        if let style {
+            return try await call("POST", "/settings/navigationStyle", body: Body(style: style))
+        }
+        return try await call("GET", "/settings/navigationStyle", body: Optional<Int>.none)
+    }
+
     public func swipe(_ direction: String, element: ElementQuery?) async throws -> SwipeResult {
         struct Body: Encodable { let direction: String; let element: ElementQuery? }
         return try await call("POST", "/swipe", body: Body(direction: direction, element: element))

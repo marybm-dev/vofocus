@@ -25,6 +25,15 @@ final class Runner {
             return error.response
         } catch let error as XCUIVoiceOverService.Error {
             return .error(error.codeName, error.localizedDescription, status: 409)
+        } catch let error as NSError where error.domain == "AXVoiceOverAutomationErrorDomain" {
+            // moveIn()/moveOut() in Flat navigation, for example. Apple's message names
+            // the setting, so pass it on with a code a client can act on.
+            let navigationStyle = error.localizedDescription.contains("Navigation Style")
+            return .error(navigationStyle ? "navigationStyle" : "voiceOverError",
+                          navigationStyle
+                              ? "\(error.localizedDescription) Set it in Settings > Accessibility > VoiceOver > Navigation Style > Grouped, or run with --navigation-style grouped."
+                              : error.localizedDescription,
+                          status: 409)
         } catch let error as DecodingError {
             return .error("badRequest", "invalid JSON body: \(error)", status: 400)
         } catch {
@@ -68,6 +77,15 @@ final class Runner {
 
         case ("POST", "/vo/out"):
             return .json(Speech(utterance: try vo.moveOut().utterance))
+
+        case ("POST", "/vo/rotor"):
+            return .json(try turnRotor(to: decode(RotorRequest.self, from: request).item))
+
+        case ("GET", "/settings/navigationStyle"):
+            return .json(try navigationStyle(set: nil))
+
+        case ("POST", "/settings/navigationStyle"):
+            return .json(try navigationStyle(set: decode(NavigationStyleRequest.self, from: request).style))
 
         case ("POST", "/vo/walk"):
             return .json(try walk(decode(WalkRequest.self, from: request)))
@@ -534,6 +552,103 @@ final class Runner {
         }
         return app.descendants(matching: best.type)
             .matching(NSPredicate(format: "label == %@", best.label)).firstMatch
+    }
+
+    // MARK: - Rotor
+
+    /// Turns VoiceOver's rotor until it says `item`, as VO-Command-Right Arrow does on a
+    /// hardware keyboard; then a swipe up or down moves by that item. The rotor keeps
+    /// its setting, so the turns needed depend on where it was. A synthesized rotate
+    /// gesture turns it on the Simulator but not on a device, so it's only the fallback.
+    private func turnRotor(to item: String) throws -> RotorResult {
+        let app = try requireApp()
+        var seen: [String] = []
+        // A turn can go unanswered, most often the first on the Simulator, so allow two
+        // silent turns by keyboard, then two by gesture, before giving up.
+        var silentTurns = 0
+        for turn in 1...24 {
+            let useGesture = silentTurns >= 2
+            let before = try? vo.currentSpeech().utterance
+            if useGesture {
+                app.rotate(0.8, withVelocity: 2)
+            } else {
+                app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [.control, .option, .command])
+            }
+            guard let said = try? waitForNewSpeech(after: before, timeout: 2), said != before else {
+                silentTurns += 1
+                print("VOFOCUS rotor: no answer to a \(useGesture ? "rotate gesture" : "VO-Command-Right Arrow")")
+                if silentTurns >= 4 {
+                    throw RunnerError.rotor("VoiceOver didn't announce a rotor setting after turning the rotor")
+                }
+                continue
+            }
+            if said.caseInsensitiveCompare(item) == .orderedSame {
+                settle(0.5)
+                return RotorResult(utterance: said, turns: turn)
+            }
+            if seen.contains(said) {
+                throw RunnerError.rotor("""
+                    the rotor has no "\(item)" (it has \(seen.joined(separator: ", "))). Add it in Settings > \
+                    Accessibility > VoiceOver > Rotor
+                    """)
+            }
+            seen.append(said)
+        }
+        throw RunnerError.rotor("the rotor never reached \"\(item)\" (heard \(seen.joined(separator: ", ")))")
+    }
+
+    // MARK: - Settings
+
+    /// Reads VoiceOver's Navigation Style in Settings and, with `wanted` ("flat" or
+    /// "grouped"), changes it. Flat (the default) reads every element of a container;
+    /// Grouped makes each container one stop that /vo/in and /vo/out enter and leave.
+    /// Drives the Settings app with VoiceOver off, so it ends the current session.
+    /// English Settings only.
+    private func navigationStyle(set wanted: String?) throws -> NavigationStyleResult {
+        if let wanted, !["flat", "grouped"].contains(wanted) {
+            throw RunnerError.badRequest("style is flat or grouped")
+        }
+        try disableVoiceOver()
+        app = nil
+        bundleId = nil
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        try launch(settings, "com.apple.Preferences")
+        defer { settings.terminate() }
+
+        try reveal(settings.buttons["Accessibility"], in: settings).tap()
+        try reveal(settings.cells.matching(NSPredicate(format: "label BEGINSWITH 'VoiceOver,'")).firstMatch,
+                   in: settings).tap()
+        let row = { settings.cells.matching(NSPredicate(format: "label BEGINSWITH 'Navigation Style,'")).firstMatch }
+        let style = { (cell: XCUIElement) in
+            cell.label.split(separator: ",").last.map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
+        }
+        let previous = style(try reveal(row(), in: settings))
+        guard let wanted, wanted != previous else {
+            return NavigationStyleResult(style: previous, previous: previous)
+        }
+        row().tap()
+        let option = settings.cells[wanted == "grouped" ? "Grouped" : "Flat"]
+        guard option.waitForExistence(timeout: 5) else {
+            throw RunnerError.settings("Settings shows no \(wanted) Navigation Style")
+        }
+        option.tap()
+        settings.navigationBars.buttons.element(boundBy: 0).tap()
+        let now = style(try reveal(row(), in: settings))
+        guard now == wanted else {
+            throw RunnerError.settings("Navigation Style is still \(now) after choosing \(wanted)")
+        }
+        return NavigationStyleResult(style: now, previous: previous)
+    }
+
+    /// Scrolls `element` into view in Settings, or explains which row it couldn't find.
+    /// Settings creates rows as they scroll in, so a row may not exist until then.
+    private func reveal(_ element: XCUIElement, in settings: XCUIApplication) throws -> XCUIElement {
+        _ = element.waitForExistence(timeout: 3)
+        for _ in 0..<10 {
+            if element.exists && element.isHittable { return element }
+            settings.swipeUp()
+        }
+        throw RunnerError.settings("couldn't find \(element.description) in Settings (VOFocus reads English Settings only)")
     }
 
     private func requireApp() throws -> XCUIApplication {

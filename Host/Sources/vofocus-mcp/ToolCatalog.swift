@@ -82,13 +82,13 @@ enum ToolCatalog {
             name: "vo_move",
             description: """
                 Move VoiceOver one step, like a swipe, and return what it said. At the first or last \
-                element VoiceOver stays put and repeats that element. The captured speech is at most \
-                64 characters and is usually just the label: traits are captured only sometimes, and \
-                values and hints never. Compare labels, and use ui_tree for traits and values.
+                element VoiceOver stays put and repeats that element. in/out enter and leave a \
+                container, and work only with VoiceOver's Navigation Style set to grouped (see \
+                vo_navigation_style); in the default, flat, next goes into containers by itself.
                 """,
             inputSchema: object([
                 "direction": .object(["type": "string", "enum": ["next", "previous", "in", "out"],
-                                      "description": "next/previous = swipe right/left; in/out = into/out of a container"]),
+                                      "description": "next/previous = swipe right/left; in/out = into/out of a container (grouped navigation only)"]),
             ], required: ["direction"])),
         Tool(
             name: "vo_walk",
@@ -148,6 +148,32 @@ enum ToolCatalog {
                 "direction": .object(["type": "string", "enum": ["up", "down"]]),
                 "element": element,
             ], required: ["direction"])),
+        Tool(
+            name: "vo_rotor",
+            description: """
+                Turn VoiceOver's rotor to a setting, as VO-Command-Arrow does on a keyboard, such as \
+                Containers, Headings or Links. Then vo_swipe down/up (without element) moves to the \
+                next/previous container, heading and so on: Containers skips a whole container. The \
+                rotor keeps its setting until turned again. Fails, listing the rotor's settings, if \
+                the item isn't in the rotor.
+                """,
+            inputSchema: object([
+                "item": .object(["type": "string", "description": "The setting as VoiceOver says it, such as Containers"]),
+            ], required: ["item"])),
+        Tool(
+            name: "vo_navigation_style",
+            description: """
+                Read VoiceOver's Navigation Style, or set it to flat or grouped. This changes a \
+                setting in the Simulator's or device's Settings app, which stays changed until set \
+                back, so only set it when asked to check grouped navigation, and set it back after. \
+                Flat (the default): swiping goes through every element of a container. Grouped: each \
+                container is one stop, entered and left with vo_move in/out. Ends the current app \
+                session (call app_launch again). English Settings only.
+                """,
+            inputSchema: object([
+                "style": .object(["type": "string", "enum": ["flat", "grouped"],
+                                  "description": "Omit to read the current style"]),
+            ], required: [])),
         Tool(
             name: "ui_tree",
             description: """
@@ -286,6 +312,13 @@ enum ToolCatalog {
                     return failure("direction must be up or down (use vo_move to move)")
                 }
                 return try await forward(manager, "POST", "/swipe", body: arguments)
+            case "vo_rotor":
+                return try await forward(manager, "POST", "/vo/rotor", body: arguments)
+            case "vo_navigation_style":
+                if arguments["style"] == nil {
+                    return try await forward(manager, "GET", "/settings/navigationStyle")
+                }
+                return try await forward(manager, "POST", "/settings/navigationStyle", body: arguments)
             case "vo_activate":
                 return try await forward(manager, "POST", "/vo/activate", body: arguments)
             case "ui_tree":

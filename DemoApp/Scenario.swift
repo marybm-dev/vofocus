@@ -10,6 +10,7 @@ enum Scenario: String, CaseIterable, Identifiable {
     case traits
     case longList = "long-list"
     case adjustable
+    case containers
 
     var id: String { rawValue }
 
@@ -22,6 +23,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .traits: "Traits"
         case .longList: "Long List"
         case .adjustable: "Adjustable"
+        case .containers: "Containers"
         }
     }
 
@@ -34,6 +36,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .traits: "Toggle, hint and long labels, to measure what speech capture includes"
         case .longList: "An off-screen row whose combined label has commas"
         case .adjustable: "A custom adjustable control and a slider (swipe up/down to change)"
+        case .containers: "Two cards VoiceOver treats as containers, between a heading and a button"
         }
     }
 
@@ -47,6 +50,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .traits: TraitsView()
         case .longList: LongListView()
         case .adjustable: AdjustableView()
+        case .containers: ContainersView()
         }
     }
 

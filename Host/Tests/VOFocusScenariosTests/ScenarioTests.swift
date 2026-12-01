@@ -94,6 +94,29 @@ import VOFocusKit
         }
     }
 
+    @Test func parsesContainerNavigation() throws {
+        let scenario = try Scenario.parse("""
+            name: x
+            app: {bundleId: a}
+            navigationStyle: grouped
+            steps:
+              - in: Ship to
+              - out:
+              - rotor: Containers
+            """)
+        #expect(scenario.navigationStyle == "grouped")
+        #expect(scenario.steps == [.moveIn(Expectation("Ship to")), .moveOut(nil), .rotor("Containers")])
+        // Flat is the default, so it's stored as nil.
+        let flat = try Scenario.parse("name: x\napp: {bundleId: a}\nnavigationStyle: Flat\nsteps: [next: ]")
+        #expect(flat.navigationStyle == nil)
+        #expect(throws: ScenarioError.self) {
+            try Scenario.parse("name: x\napp: {bundleId: a}\nnavigationStyle: tabs\nsteps: [next: ]")
+        }
+        #expect(throws: ScenarioError.self) {
+            try Scenario.parse("name: x\napp: {bundleId: a}\nsteps: [rotor: ]")
+        }
+    }
+
     @Test func substitutesEnvironmentVariables() throws {
         let text = try Scenario.substitute("bundleId: ${ID}.App", ["ID": "com.example"])
         #expect(text == "bundleId: com.example.App")
@@ -146,6 +169,21 @@ import VOFocusKit
         #expect(reparsed.arguments == ["-A", "b"])
         #expect(reparsed.retries == 1)
         #expect(written.contains(#"expect: "/Save/""#))
+    }
+
+    @Test func roundTripsContainerNavigation() throws {
+        let original = try Scenario.parse("""
+            name: Cards
+            app: {bundleId: a}
+            navigationStyle: grouped
+            steps:
+              - in: Ship to
+              - out:
+              - rotor: Containers
+            """)
+        let reparsed = try Scenario.parse(ScenarioWriter.yaml(for: original))
+        #expect(reparsed.navigationStyle == "grouped")
+        #expect(reparsed.steps == original.steps)
     }
 
     @Test func fillsInRecordedSpeech() throws {

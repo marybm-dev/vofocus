@@ -1,0 +1,22 @@
+name: Swiping reads every card; the Containers rotor skips from card to card
+app:
+  bundleId: ${DEMO_BUNDLE_ID}
+  install: ${DEMO_APP}
+  arguments: [-VOScenario, containers]
+steps:
+  # Flat navigation (the default): VoiceOver names a card as it enters it.
+  - walk:
+      - Checkout Heading
+      - Shipping card Ship to
+      - Edit address Button
+      - Choose speed Button
+      - Payment card Pay with
+      - Edit card Button
+      - Apply gift card Button
+      - Place order Button
+  # With the rotor on Containers, swiping down skips a whole card.
+  - rotor: Containers
+  - focus: {label: Checkout, expect: Checkout Heading}
+  - swipe: {direction: down, expect: Shipping card Ship to}
+  - swipe: {direction: down, expect: Payment card Pay with}
+  - swipe: {direction: up, expect: Shipping card Ship to}

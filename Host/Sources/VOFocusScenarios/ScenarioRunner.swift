@@ -142,6 +142,17 @@ public struct ScenarioRunner: Sendable {
         case .previous(let expectation):
             return check(expectation, try await client.move("previous").utterance)
 
+        case .moveIn(let expectation):
+            return check(expectation, try await client.move("in").utterance)
+
+        case .moveOut(let expectation):
+            return check(expectation, try await client.move("out").utterance)
+
+        case .rotor(let item):
+            let result = try await client.rotor(item)
+            return StepResult(step: step, outcome: .passed, detail: "\(result.utterance) (\(result.turns) turns)",
+                              observed: nil)
+
         case .current(let expectation):
             return check(expectation, try await client.currentSpeech().utterance)
 

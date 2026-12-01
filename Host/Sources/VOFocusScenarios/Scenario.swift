@@ -15,6 +15,10 @@ public struct Scenario: Sendable {
     public var deviceOnly: Bool
     /// How many times to rerun the scenario after a failure.
     public var retries: Int
+    /// VoiceOver's Navigation Style the scenario needs: "grouped" (each container one
+    /// stop, entered with `in`) or nil for the default, flat. Runs skip it unless
+    /// started with the same --navigation-style.
+    public var navigationStyle: String? = nil
     public var steps: [Step]
     public var file: URL?
 }
@@ -27,6 +31,12 @@ public enum Step: Sendable, Equatable {
     /// One swipe right or left.
     case next(Expectation?)
     case previous(Expectation?)
+    /// Into or out of a container: Navigation Style Grouped only.
+    case moveIn(Expectation?)
+    case moveOut(Expectation?)
+    /// Turn VoiceOver's rotor to a setting, such as Containers or Headings; a
+    /// following `swipe: down` then moves by it.
+    case rotor(String)
     /// What VoiceOver last said, without moving focus: where focus is after an action.
     case current(Expectation?)
     /// Move VoiceOver focus to an element.
@@ -49,6 +59,9 @@ public enum Step: Sendable, Equatable {
         case .walk: "walk"
         case .next: "next"
         case .previous: "previous"
+        case .moveIn: "in"
+        case .moveOut: "out"
+        case .rotor(let item): "rotor \(item)"
         case .current: "current"
         case .focus(let element, _): "focus \(element)"
         case .activate(let element): element.map { "activate \($0)" } ?? "activate"
@@ -159,8 +172,18 @@ extension Scenario {
             environment: ((app["environment"] as? [String: Any]) ?? [:]).mapValues { "\($0)" },
             deviceOnly: root["deviceOnly"] as? Bool ?? false,
             retries: root["retries"] as? Int ?? 0,
+            navigationStyle: try navigationStyle(root["navigationStyle"]),
             steps: steps,
             file: nil)
+    }
+
+    private static func navigationStyle(_ value: Any?) throws -> String? {
+        guard let value else { return nil }
+        let style = "\(value)".lowercased()
+        guard ["flat", "grouped"].contains(style) else {
+            throw ScenarioError("navigationStyle is flat or grouped")
+        }
+        return style == "flat" ? nil : style
     }
 }
 
@@ -177,6 +200,13 @@ extension Step {
             return .walk(list.map { Expectation("\($0)") })
         case "next": return .next(try expectation(value))
         case "previous": return .previous(try expectation(value))
+        case "in": return .moveIn(try expectation(value))
+        case "out": return .moveOut(try expectation(value))
+        case "rotor":
+            guard let item = value as? String, !item.isEmpty else {
+                throw ScenarioError("rotor takes a rotor setting as VoiceOver says it, such as Containers")
+            }
+            return .rotor(item)
         case "current": return .current(try expectation(value))
         case "focus":
             let (element, map) = try elementQuery(value, kind: kind)

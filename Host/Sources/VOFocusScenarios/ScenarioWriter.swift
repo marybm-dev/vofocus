@@ -18,6 +18,7 @@ public enum ScenarioWriter {
         }
         if scenario.deviceOnly { lines.append("deviceOnly: true") }
         if scenario.retries > 0 { lines.append("retries: \(scenario.retries)") }
+        if let style = scenario.navigationStyle { lines.append("navigationStyle: \(style)") }
         lines.append("steps:")
         for (index, step) in scenario.steps.enumerated() {
             let observed = result.flatMap { index < $0.steps.count ? $0.steps[index].observed : nil }
@@ -39,6 +40,9 @@ public enum ScenarioWriter {
             return ["  - walk:"] + stops.map { "      - \(quote($0))" }
         case .next(let expectation): return ["  - next:\(text(expectation))"]
         case .previous(let expectation): return ["  - previous:\(text(expectation))"]
+        case .moveIn(let expectation): return ["  - in:\(text(expectation))"]
+        case .moveOut(let expectation): return ["  - out:\(text(expectation))"]
+        case .rotor(let item): return ["  - rotor: \(quote(item))"]
         case .current(let expectation): return ["  - current:\(text(expectation))"]
         case .focus(let element, let expectation):
             var fields = elementFields(element)

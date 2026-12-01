@@ -106,7 +106,9 @@ claude mcp add vofocus --env VOFOCUS_ROOT="$PWD" -- "$PWD/Host/.build/release/vo
 | `app_install`, `app_launch` | Install a built `.app` (a Simulator build, or a signed device build); launch an app with VoiceOver on |
 | `vo_move`, `vo_walk` | Move VoiceOver one step; get the whole focus order |
 | `vo_focus`, `vo_activate` | Move VoiceOver to an element; activate (VoiceOver double tap) |
-| `vo_swipe` | VoiceOver's swipe up or down: adjust a slider or other adjustable control, or read the next custom action |
+| `vo_swipe` | VoiceOver's swipe up or down: adjust a slider or other adjustable control, read the next custom action, or move by the rotor's setting |
+| `vo_rotor` | Turn the rotor to a setting, such as Containers or Headings |
+| `vo_navigation_style` | Read VoiceOver's Navigation Style, or set it to flat or grouped (changes the device's Settings) |
 | `vo_speech` | What VoiceOver said, or wait until it says something (programmatic focus) |
 | `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline; plain XCUI actions |
 | `audio_start`, `audio_report` | Experimental: what VoiceOver actually said and played after each call ([below](#hear-what-voiceover-says-experimental)) |
@@ -196,6 +198,8 @@ curl -H "$AUTH" 'localhost:8740/vo/current?contains=Saved%20successfully&timeout
 | `GET /vo/current` | VoiceOver's last speech; `?contains=…&timeout=…` waits for it, e.g. after programmatic focus |
 | `POST /vo/focus` | Move VoiceOver to an element (a single tap with VoiceOver on) |
 | `POST /vo/activate` | Activate the focused element (VoiceOver double tap), or `{"element":…}` |
+| `POST /vo/rotor` | `{"item":"Containers"}`: turns the rotor until VoiceOver says that setting |
+| `GET`, `POST /settings/navigationStyle` | Reads VoiceOver's Navigation Style, or sets it: `{"style":"flat"\|"grouped"}`. Drives the Settings app with VoiceOver off, so it ends the session |
 | `POST /swipe` | `{"direction":"up"\|"down","element":…}`: VoiceOver's swipe up or down, made across the screen. Returns what VoiceOver said and the element's value |
 | `POST /tap`, `/doubleTap`, `/type` | Plain XCUI actions. With VoiceOver on, a tap only moves focus, and the response's `note` says so; use `/vo/activate` to activate |
 | `GET /tree` | The app's UI tree as JSON: type, identifier, label, value, frame |
@@ -222,6 +226,12 @@ Give at least an identifier or a label. Errors come back as `{"error": {"code", 
   rotor or an element's own VoiceOver activation. VOFocus can check that VoiceOver says
   "Actions available" and read each action's name with a swipe down. See
   [scenarios/README.md](scenarios/README.md#custom-actions).
+- **Moving into a container (`/vo/in`, `/vo/out`) needs Navigation Style Grouped.** In
+  the default, Flat, they fail with `navigationStyle`, and swiping goes through every
+  element of a container anyway. Skipping one in Flat takes the Containers rotor, which
+  VOFocus turns with VoiceOver's keyboard command: a synthesized rotate gesture turns
+  it on the Simulator but not on a device. See
+  [scenarios/README.md](scenarios/README.md#containers).
 - **VoiceOver occasionally swallows a move,** especially right after it lands in an app.
   `/vo/walk` retries a repeated element once before treating it as the end of the screen.
 - **Captured speech is complete on iOS 27.2:** label, trait, value and hint, with no
@@ -259,6 +269,7 @@ focus order deterministic.
 | `traits` | A toggle, a hint, long labels and a custom action: what speech capture includes |
 | `long-list` | An off-screen row whose combined label has commas, which VoiceOver speaks with extra spaces |
 | `adjustable` | A custom adjustable control and a slider, changed with VoiceOver's swipe up and down |
+| `containers` | A SwiftUI card and a UIKit card that VoiceOver treats as containers: walked flat, skipped with the rotor, and entered with grouped navigation |
 
 Every focus change is logged to `os.log` (subsystem `dev.vofocus.DemoApp`, category `focus`).
 

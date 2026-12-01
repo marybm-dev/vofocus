@@ -1,0 +1,19 @@
+name: With grouped navigation, each card is one stop, entered with in and left with out
+app:
+  bundleId: ${DEMO_BUNDLE_ID}
+  install: ${DEMO_APP}
+  arguments: [-VOScenario, containers]
+# Runs only with --navigation-style grouped, which sets it in Settings for the run.
+navigationStyle: grouped
+steps:
+  - walk: [Checkout Heading, Shipping card, Payment card, Place order Button]
+  - focus: {label: Checkout}
+  - next: Shipping card
+  - in: Ship to
+  - next: Edit address Button
+  - next: Choose speed Button
+  - out: Shipping card
+  - next: Payment card
+  - in: Pay with
+  - out: Payment card
+  - next: Place order Button

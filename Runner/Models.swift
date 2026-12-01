@@ -19,6 +19,27 @@ struct OptionalQueryRequest: Decodable {
     var element: ElementQuery?
 }
 
+struct RotorRequest: Decodable {
+    /// A rotor setting as VoiceOver says it, such as "Containers" or "Headings".
+    let item: String
+}
+
+struct RotorResult: Encodable {
+    let utterance: String
+    /// How many times the rotor turned to get there.
+    let turns: Int
+}
+
+struct NavigationStyleRequest: Decodable {
+    /// "flat" or "grouped".
+    let style: String
+}
+
+struct NavigationStyleResult: Encodable {
+    let style: String
+    let previous: String
+}
+
 struct SwipeRequest: Decodable {
     /// "up" or "down".
     let direction: String
@@ -137,6 +158,8 @@ enum RunnerError: Error {
     case notReachable(ElementQuery)
     case appNotRunning(String)
     case launchFailed(String, issues: [String])
+    case rotor(String)
+    case settings(String)
     case xcuiFailure([String])
 
     var response: HTTPResponse {
@@ -162,6 +185,10 @@ enum RunnerError: Error {
             .error("appNotRunning", "\(bundleId) isn't running in the foreground after launch; it may have crashed or been killed", status: 409)
         case .launchFailed(let bundleId, let issues):
             .error("launchFailed", "couldn't launch \(bundleId): \(issues.joined(separator: "; "))", status: 409)
+        case .rotor(let message):
+            .error("rotor", message, status: 409)
+        case .settings(let message):
+            .error("settings", message, status: 409)
         case .xcuiFailure(let issues):
             .error("xcuiFailure", issues.joined(separator: "; "), status: 500)
         case .focusUnresolved(let speech):
