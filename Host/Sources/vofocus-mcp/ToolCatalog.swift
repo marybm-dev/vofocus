@@ -266,9 +266,9 @@ enum ToolCatalog {
                 let state = try await manager.start(
                     wait: TimeInterval(arguments["wait"]?.intValue ?? 45),
                     freshSimulator: arguments["freshSimulator"]?.boolValue ?? true)
-                return describe(state, manager: manager)
+                return await describe(state, manager: manager)
             case "runner_status":
-                return describe(await manager.state(), manager: manager)
+                return await describe(await manager.state(), manager: manager)
             case "runner_stop":
                 await audio.stop(reason: "Stopped listening because the runner stopped.")
                 return text(await manager.stop())
@@ -356,13 +356,22 @@ enum ToolCatalog {
         return response.ok ? text(response.text) : failure(response.text)
     }
 
-    private static func describe(_ state: RunnerManager.State, manager: RunnerManager) -> CallTool.Result {
+    private static func describe(_ state: RunnerManager.State, manager: RunnerManager) async -> CallTool.Result {
+        if state == .starting, let error = await manager.lastLogError() {
+            return text("starting: the runner is still coming up. Last error in xcodebuild's log: \(error) "
+                        + "Call runner_status again shortly; if it doesn't move on, that error is why.")
+        }
         switch state {
         case .ready(let owned):
             let target = manager.configuration.targetDescription
             return text(owned ? "ready on \(target)" : "ready on \(target) (attached to a runner started elsewhere)")
         case .starting:
             return text("starting: the runner is still coming up. Call runner_status again shortly.")
+        case .finishing:
+            return text("""
+                finishing: the runner stopped and VoiceOver is off, but xcodebuild is still wrapping up \
+                with the device (up to 5 minutes). runner_start waits for it.
+                """)
         case .waitingForUser(let reason):
             return text("waiting: \(reason) Ask the user to do this, then call runner_status again.")
         case .stopped:

@@ -41,6 +41,7 @@ alongside VOFocus.
 brew install marybm-dev/tap/vofocus
 ```
 
+It's in its own tap, so `brew search vofocus` doesn't find it; use the full name above.
 Or from source:
 
 ```sh
@@ -52,13 +53,13 @@ The first time it starts, an installed VOFocus builds the runner (a few minutes)
 `~/Library/Caches/vofocus`. Everything below also works from the checkout, using
 `Host/.build/release/` and `build/` instead.
 
-For physical devices, save the Apple developer team that signs the runner (the Simulator
-needs nothing):
-
-```sh
-vofocus setup --team <your team ID>   # Xcode > Settings > Accounts shows it
-vofocus setup                         # shows the current settings and folders
-```
+The Simulator needs no setup. For an iPhone or iPad, run `vofocus setup` in a terminal.
+It asks which device to use and checks it (connected, trusts this Mac, Developer Mode
+on, unlocked), lists the teams signed in to Xcode with the one it recommends for
+signing the runner, saves the team you confirm, and prints the commands to run checks
+and to add a device server for your agent. Without a terminal (for an agent), it
+prints the same choices, and `vofocus setup --team <ID> --device <name or UDID>` takes
+them as flags.
 
 ## Run checks unattended (CLI)
 
@@ -99,6 +100,9 @@ claude mcp add vofocus -- "$(brew --prefix)/bin/vofocus-mcp"       # Homebrew
 claude mcp add vofocus -- ~/.local/bin/vofocus-mcp                 # install.sh
 claude mcp add vofocus --env VOFOCUS_ROOT="$PWD" -- "$PWD/Host/.build/release/vofocus-mcp"   # from a checkout
 ```
+
+Put the server's name before `--env`/`-e`, which takes several values and would swallow
+the name. Restart the agent session after adding or changing a server.
 
 | Tool | What it does |
 |---|---|

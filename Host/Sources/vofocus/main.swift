@@ -14,9 +14,11 @@ let usage = """
           Prints the YAML, or overwrites the file with --write. Review the result before
           approving it: the recording is whatever VoiceOver did, bugs included. Comments
           in the file aren't kept.
-      vofocus setup [--team <ID>] [--bundle-prefix <prefix>]
-          Save the Apple developer team that signs the runner for physical devices
-          (the Simulator needs none). Without --team, shows the current settings.
+      vofocus setup [--team <ID>] [--device <name or UDID>] [--bundle-prefix <prefix>]
+          Set up a physical device (the Simulator needs none). In a terminal, it walks
+          you through choosing the device and the team that signs the runner, checks
+          the device and prints the commands to use. With --team it saves that team;
+          with --device it checks that device. Otherwise it shows the current settings.
           The bundle prefix defaults to dev.vofocus.<team ID>.
       vofocus --version
 
@@ -152,11 +154,18 @@ func readyRunner(_ manager: RunnerManager) async throws -> RunnerClient {
             return try await manager.client()
         case .failed(let logTail):
             throw RuntimeError("The runner failed to start. End of its log:\n\(logTail)")
+        case .finishing:
+            note("  the last runner is still finishing with the device; waiting for it…")
         case .starting, .stopped:
             guard Date().timeIntervalSince(started) < 900 else {
                 throw RuntimeError("The runner didn't start within 15 minutes; see \(manager.configuration.logURL.path).")
             }
-            note("  still starting (\(Int(Date().timeIntervalSince(started))) s)…")
+            var line = "  still starting (\(Int(Date().timeIntervalSince(started))) s)…"
+            if let error = await manager.lastLogError(), error != lastNote {
+                line += "\n  last error in xcodebuild's log: \(error)"
+                lastNote = error
+            }
+            note(line)
         }
     }
 }
@@ -377,37 +386,173 @@ func recordCommand(_ options: Options) async throws -> Int32 {
 // MARK: - Setup
 
 /// Writes (or, without --team, shows) the signing settings runner.sh uses for devices.
-func setupCommand(_ options: Options) throws -> Int32 {
+func setupCommand(_ options: Options) async throws -> Int32 {
     guard options.paths.isEmpty else { throw UsageError("setup takes no file arguments") }
-    let url = Installation.signingConfigURL()
-    guard let team = options.team else {
-        guard options.bundlePrefix == nil else { throw UsageError("--bundle-prefix needs --team") }
-        if let saved = try? String(contentsOf: url, encoding: .utf8) {
-            print("Device signing (\(url.path)):")
-            for line in saved.split(separator: "\n") where !line.hasPrefix("//") { print("  \(line)") }
-        } else {
-            print("No device signing set up; the Simulator needs none. For a device, run:")
-            print("  vofocus setup --team <your team ID>")
-            print("Your team ID is in Xcode > Settings > Accounts, or at developer.apple.com/account.")
-        }
-        if let installation = Installation.locate() {
-            print("Runner files: \(installation.root.path)")
-            print("Builds, logs and tokens: \(installation.buildDirectory.path)")
-        }
+    if options.team == nil, options.bundlePrefix != nil { throw UsageError("--bundle-prefix needs --team") }
+    if options.team == nil, options.device == nil {
+        // A person at a terminal gets the guided setup; anything else (an agent, a
+        // script, brew test) gets the current settings and what to choose from.
+        if isatty(0) == 1 && isatty(1) == 1 { return try await guidedSetup(options) }
+        await printSetupStatus()
         return 0
     }
+    // Flags are the confirmation: save what was given and check the device.
+    if let team = options.team { try saveSigning(team: team, bundlePrefix: options.bundlePrefix) }
+    if let device = options.device {
+        let devices = (try? await DeviceCheck.physicalDevices()) ?? []
+        let found = devices.first { $0.udid == device || $0.name == device }
+        let ready = await printChecks(for: found?.name ?? device, udid: found?.udid ?? device)
+        printNextSteps(udid: found?.udid ?? device)
+        return ready ? 0 : 1
+    }
+    return 0
+}
+
+/// The interactive setup: device, checks, team, then the commands to use. Nothing is
+/// chosen without the person confirming it.
+func guidedSetup(_ options: Options) async throws -> Int32 {
+    print("VOFocus setup, for running checks on an iPhone or iPad. The Simulator needs none of it.\n")
+
+    // 1. The device.
+    let devices = (try? await DeviceCheck.physicalDevices()) ?? []
+    guard !devices.isEmpty else {
+        print("""
+            No iPhone or iPad is known to this Mac. Connect one with USB, unlock it and tap Trust, \
+            then run vofocus setup again.
+            """)
+        return 1
+    }
+    print("1. Device")
+    for (index, device) in devices.enumerated() {
+        print("   \(index + 1)) \(device.name)\(device.osVersion.map { ", iOS \($0)" } ?? "") (\(device.udid))")
+    }
+    guard let device = choose(from: devices, prompt: "   Which device?"),
+          confirm("   Use \(device.name) (\(device.udid))?") else {
+        print("Nothing saved.")
+        return 1
+    }
+
+    // 2. What the runner needs on it.
+    print("\n2. Checking \(device.name)…")
+    let ready = await printChecks(for: device.name, udid: device.udid)
+
+    // 3. The team that signs the runner.
+    print("\n3. Signing team")
+    let teams = await DeviceCheck.xcodeTeams()
+    if let saved = try? String(contentsOf: Installation.signingConfigURL(), encoding: .utf8),
+       let line = saved.split(separator: "\n").first(where: { $0.hasPrefix("DEVELOPMENT_TEAM") }) {
+        print("   Saved now: \(line)")
+    }
+    if teams.isEmpty {
+        print("""
+               Xcode has no signed-in accounts. Add your Apple Account in Xcode > Settings > Accounts \
+               (a free one works), then run vofocus setup again.
+            """)
+        return 1
+    }
+    print("   The runner is a UI test app signed with one of your teams. Teams in Xcode:")
+    for (index, team) in teams.enumerated() {
+        let recommended = index == 0 && team.isPersonal ? ", recommended" : ""
+        print("   \(index + 1)) \(team.name) (\(team.id)): \(team.note)\(recommended)")
+    }
+    guard let team = choose(from: teams, prompt: "   Which team?") else {
+        print("Nothing saved.")
+        return 1
+    }
+    if !team.isPersonal {
+        print("   Note: \(team.name) is an organization's team. Use it only if you're allowed to register apps in it.")
+    }
+    guard confirm("   Sign the VOFocus runner with \(team.name) (\(team.id))?") else {
+        print("Signing not changed.")
+        return 1
+    }
+    try saveSigning(team: team.id, bundlePrefix: options.bundlePrefix)
+
+    // 4. How to use it.
+    print("\n4. Using it")
+    printNextSteps(udid: device.udid)
+    if !ready { print("\nFix the problems under 2 first, then run vofocus setup again to check.") }
+    return ready ? 0 : 1
+}
+
+/// Prints each check for the device and returns whether it's ready.
+func printChecks(for name: String, udid: String) async -> Bool {
+    let problems = await DeviceCheck.problems(for: udid)
+    if problems.isEmpty {
+        print("   ✓ connected and trusts this Mac   ✓ Developer Mode on   ✓ unlocked")
+    } else {
+        for problem in problems { print("   ✗ \(problem)") }
+    }
+    print("   Also turn on Settings > Developer > Enable UI Automation on \(name); VOFocus can't check it.")
+    return problems.isEmpty
+}
+
+func printNextSteps(udid: String) {
+    let mcp = URL(filePath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+        .deletingLastPathComponent().appending(path: "vofocus-mcp").path
+    print("""
+           Run checks on it from a terminal or CI:
+             vofocus run <scenarios> --device \(udid)
+           Let an agent use it (the name comes before -e; a second port keeps the Simulator server too):
+             claude mcp add vofocus-device -e VOFOCUS_DEVICE=\(udid) -e VOFOCUS_PORT=8741 -- "\(mcp)"
+           Restart your agent session after adding it, so it loads the new server.
+        """)
+}
+
+func printSetupStatus() async {
+    let url = Installation.signingConfigURL()
+    if let saved = try? String(contentsOf: url, encoding: .utf8) {
+        print("Device signing (\(url.path)):")
+        for line in saved.split(separator: "\n") where !line.hasPrefix("//") { print("  \(line)") }
+    } else {
+        print("No device signing set up; the Simulator needs none. For a device, run vofocus setup in a terminal,")
+        print("or: vofocus setup --team <team ID> --device <name or UDID>")
+    }
+    let teams = await DeviceCheck.xcodeTeams()
+    if !teams.isEmpty {
+        print("Teams in Xcode (recommended first; confirm the choice with the user):")
+        for team in teams { print("  \(team.id)  \(team.name): \(team.note)") }
+    }
+    let devices = (try? await DeviceCheck.physicalDevices()) ?? []
+    if !devices.isEmpty {
+        print("Devices (confirm which one with the user):")
+        for device in devices { print("  \(device.udid)  \(device.name)\(device.osVersion.map { ", iOS \($0)" } ?? "")") }
+    }
+    if let installation = Installation.locate() {
+        print("Runner files: \(installation.root.path)")
+        print("Builds, logs and tokens: \(installation.buildDirectory.path)")
+    }
+}
+
+func saveSigning(team: String, bundlePrefix: String?) throws {
     guard team.range(of: #"^[A-Z0-9]{10}$"#, options: .regularExpression) != nil else {
         throw UsageError("--team needs a 10-character team ID such as ABCDE12345")
     }
-    if let prefix = options.bundlePrefix,
+    if let prefix = bundlePrefix,
        prefix.range(of: #"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$"#, options: .regularExpression) == nil {
         throw UsageError("--bundle-prefix needs a reverse-DNS prefix such as com.example.vofocus")
     }
+    let url = Installation.signingConfigURL()
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try Installation.signingConfig(team: team, bundlePrefix: options.bundlePrefix)
-        .write(to: url, atomically: true, encoding: .utf8)
-    print("Saved device signing to \(url.path). The next runner start on a device uses it.")
-    return 0
+    try Installation.signingConfig(team: team, bundlePrefix: bundlePrefix).write(to: url, atomically: true, encoding: .utf8)
+    print("   Saved signing to \(url.path). The next runner start on a device uses it.")
+}
+
+/// Asks for a number from a list; Return picks the first.
+func choose<T>(from items: [T], prompt: String) -> T? {
+    print("\(prompt) [1-\(items.count), Return for 1] ", terminator: "")
+    fflush(stdout)
+    guard let answer = readLine()?.trimmingCharacters(in: .whitespaces) else { return nil }
+    if answer.isEmpty { return items.first }
+    guard let number = Int(answer), (1...items.count).contains(number) else { return nil }
+    return items[number - 1]
+}
+
+/// Asks a yes/no question; only an explicit yes counts.
+func confirm(_ question: String) -> Bool {
+    print("\(question) [y/N] ", terminator: "")
+    fflush(stdout)
+    return ["y", "yes"].contains(readLine()?.trimmingCharacters(in: .whitespaces).lowercased() ?? "")
 }
 
 // MARK: - Main
@@ -439,7 +584,7 @@ do {
         let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--write", "--navigation-style"]
         exit(try await recordCommand(Options.parse(rest, allowed: allowed)))
     case "setup":
-        exit(try setupCommand(Options.parse(rest, allowed: ["--team", "--bundle-prefix"])))
+        exit(try await setupCommand(Options.parse(rest, allowed: ["--team", "--bundle-prefix", "--device"])))
     default:
         throw UsageError("unknown command \(command)")
     }

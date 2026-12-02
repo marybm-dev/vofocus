@@ -42,10 +42,15 @@ public actor RunnerManager {
         case ready(owned: Bool)
         /// The runner process exited before it was ready; the log tail says why.
         case failed(logTail: String)
+        /// The runner stopped (VoiceOver is off), but xcodebuild is still wrapping up
+        /// with the device. Starting another now would cut it off.
+        case finishing
     }
 
     public enum Failure: Error, CustomStringConvertible {
         case deviceUnreachable(String)
+        /// The device isn't ready for the runner; each entry says what to do.
+        case deviceNotReady([String])
         /// Another runner already answers on the port, so starting one would end it
         /// (a second `xcodebuild test` on a device stops the one running there).
         case portInUse(target: String, port: Int, reason: RunnerClient.Reachability)
@@ -54,6 +59,9 @@ public actor RunnerManager {
             switch self {
             case .deviceUnreachable(let device):
                 "Can't reach device \(device). Is it connected by cable, unlocked and trusted?"
+            case .deviceNotReady(let problems):
+                "The device isn't ready for VOFocus yet:\n" + problems.map { "- \($0)" }.joined(separator: "\n")
+                    + "\nThen start again. (`vofocus setup` checks all of this.)"
             case let .portInUse(target, port, reason):
                 (reason == .busy
                     ? "A runner is already running on \(target), port \(port), and is busy with a request. "
@@ -105,11 +113,13 @@ public actor RunnerManager {
             return .ready(owned: process?.isRunning == true)
         }
         if let process, process.isRunning {
+            if runnerReportedStop() { return .finishing }
             if let reason = blockingReason() { return .waitingForUser(reason) }
             return .starting
         }
         if exitedEarly {
-            return .failed(logTail: logTail())
+            let cause = lastLogError().map { "\n\nCause (from xcodebuild's log): \($0)" } ?? ""
+            return .failed(logTail: logTail() + cause)
         }
         return .stopped
     }
@@ -118,8 +128,16 @@ public actor RunnerManager {
     /// start (Simulator restart plus build) often takes longer; in that case this
     /// returns `.starting` and the runner keeps coming up in the background.
     public func start(wait: TimeInterval, freshSimulator: Bool = true) async throws -> State {
-        let current = await state()
+        var current = await state()
         if case .ready = current { return current }
+        // A device can't take a second xcodebuild while the last one is still wrapping
+        // up: both would be killed. Give the last one time to finish.
+        let finishDeadline = Date().addingTimeInterval(max(wait, 60))
+        while current == .finishing, Date() < finishDeadline {
+            try await Task.sleep(for: .seconds(1))
+            current = await state()
+        }
+        if current == .finishing { return current }
         if current != .starting {
             // Not ours and not answering with our token: make sure nothing else is
             // there before starting a runner that would stop it.
@@ -130,6 +148,12 @@ public actor RunnerManager {
                                             reason: reachability)
                 }
             }
+            // Before a build that takes minutes, check what would stop it on a device:
+            // connected, trusted, Developer Mode on, unlocked.
+            if process == nil, let device = configuration.device {
+                let problems = await DeviceCheck.problems(for: device)
+                if !problems.isEmpty { throw Failure.deviceNotReady(problems) }
+            }
             try launch(freshSimulator: freshSimulator)
         }
         let deadline = Date().addingTimeInterval(wait)
@@ -137,7 +161,7 @@ public actor RunnerManager {
             let now = await state()
             switch now {
             case .ready, .failed: return now
-            case .starting, .stopped, .waitingForUser: try await Task.sleep(for: .seconds(1))
+            case .starting, .stopped, .waitingForUser, .finishing: try await Task.sleep(for: .seconds(1))
             }
         }
         return await state()
@@ -157,13 +181,65 @@ public actor RunnerManager {
         while process.isRunning, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(500))
         }
-        if process.isRunning {
-            process.terminate()
+        guard process.isRunning else {
             self.process = nil
-            return "The runner didn't exit within \(Int(timeout)) s, so it was terminated."
+            return "Runner stopped (exit status \(process.terminationStatus))."
         }
+        if runnerReportedStop() {
+            // The runner is done and VoiceOver is off; xcodebuild is still finishing its
+            // test session with the device, which on some devices takes minutes. Killing
+            // it mid-conversation can leave the device's connection stuck, so let it be.
+            finishInBackground(process)
+            return """
+                Runner stopped and VoiceOver is off. xcodebuild is still wrapping up its test \
+                session with the device; VOFocus lets it finish (up to 5 more minutes) instead \
+                of cutting it off. runner_status says "finishing" until then.
+                """
+        }
+        process.terminate()
         self.process = nil
-        return "Runner stopped (exit status \(process.terminationStatus))."
+        return """
+            The runner didn't answer the shutdown within \(Int(timeout)) s, so it was terminated. \
+            VoiceOver may still be on: check Settings > Accessibility > VoiceOver.
+            """
+    }
+
+    /// Waits for a stopped runner's xcodebuild to exit, and interrupts it if it's still
+    /// running after five minutes.
+    private func finishInBackground(_ process: Process) {
+        Task {
+            let deadline = Date().addingTimeInterval(300)
+            while process.isRunning, Date() < deadline {
+                try? await Task.sleep(for: .seconds(2))
+            }
+            if process.isRunning {
+                // SIGINT, which runner.sh passes on to xcodebuild as gently as it can.
+                process.interrupt()
+                let log = configuration.logURL
+                let note = """
+                    VOFocus: xcodebuild was still running 5 minutes after the runner stopped, so it \
+                    was interrupted. If the device stops responding (devicectl fails), unplug it and \
+                    plug it back in.\n
+                    """
+                if let handle = try? FileHandle(forWritingTo: log) {
+                    handle.seekToEndOfFile()
+                    handle.write(Data(note.utf8))
+                    try? handle.close()
+                }
+            }
+            await self.clearFinished(process)
+        }
+    }
+
+    private func clearFinished(_ finished: Process) {
+        if process === finished, !finished.isRunning { process = nil }
+    }
+
+    /// Whether this run's runner said it stopped, which it does after turning
+    /// VoiceOver off.
+    private func runnerReportedStop() -> Bool {
+        guard let text = try? String(contentsOf: configuration.logURL, encoding: .utf8) else { return false }
+        return text.contains("VOFOCUS_STOPPED")
     }
 
     private func launch(freshSimulator: Bool) throws {
@@ -224,6 +300,56 @@ public actor RunnerManager {
         }
         return nil
     }
+
+    /// The last error xcodebuild reported in this start's full log, with what to do
+    /// about it when it's a known one; while starting, it's often the only clue.
+    public func lastLogError() -> String? {
+        let fullLog = configuration.fullLogURL
+        guard let launchedAt,
+              let modified = try? fullLog.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+              modified >= launchedAt,
+              let text = try? String(contentsOf: fullLog, encoding: .utf8)
+        else { return nil }
+        return Self.lastError(inLog: text)
+    }
+
+    static func lastError(inLog text: String) -> String? {
+        let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        var found: String?
+        for (index, line) in lines.enumerated() {
+            if line == "Testing failed:", index + 1 < lines.count {
+                found = lines[index + 1]
+            } else if line.contains("error:") && !line.contains("exit code 0 but produced no further output") {
+                found = line
+            }
+        }
+        guard let found else { return nil }
+        let message = String(found.prefix(400))
+        guard let hint = hints.first(where: { found.localizedCaseInsensitiveContains($0.key) })?.value else {
+            return message
+        }
+        return "\(message) \(hint)"
+    }
+
+    /// What to do about errors that starting on a device commonly hits.
+    static let hints: KeyValuePairs<String, String> = [
+        "enabling automation mode": """
+            The device didn't allow UI automation: turn on Settings > Developer > Enable UI \
+            Automation, keep it unlocked, and answer any prompt on it (it can ask for the passcode). \
+            If it keeps happening, restart the device.
+            """,
+        "not been explicitly trusted": """
+            Trust the developer on the device: Settings > General > VPN & Device Management, \
+            choose your developer certificate and tap Trust.
+            """,
+        "Untrusted Developer": """
+            Trust the developer on the device: Settings > General > VPN & Device Management, \
+            choose your developer certificate and tap Trust.
+            """,
+        "provisioning profile": "Signing needs a team: run vofocus setup.",
+        "No Account for Team": "Sign in to that team's account in Xcode > Settings > Accounts, or run vofocus setup.",
+        "device is locked": "Unlock the device and keep it unlocked while the runner starts.",
+    ]
 
     private func logTail(lines: Int = 25) -> String {
         guard let text = try? String(contentsOf: configuration.logURL, encoding: .utf8) else { return "" }

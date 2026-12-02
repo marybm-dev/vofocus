@@ -24,12 +24,15 @@ class Vofocus < Formula
       The first time it starts, VOFocus builds its runner with Xcode (a few minutes),
       into ~/Library/Caches/vofocus.
 
-      To use it from an agent:
+      To use it from an agent (on the Simulator):
         claude mcp add vofocus -- #{opt_bin}/vofocus-mcp
+      Then restart the agent session so it loads the server.
 
-      For physical devices, save your Apple developer team once:
-        vofocus setup --team <your team ID>
-      The Simulator needs no setup.
+      For an iPhone or iPad, run this in a terminal; it picks and checks the
+      device and the signing team, and prints the device server's command:
+        vofocus setup
+      With options, the server's name comes before -e:
+        claude mcp add vofocus-device -e VOFOCUS_DEVICE=<UDID> -e VOFOCUS_PORT=8741 -- #{opt_bin}/vofocus-mcp
     EOS
   end
 
