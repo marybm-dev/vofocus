@@ -27,13 +27,11 @@ guard let installation = Installation.locate() else {
 }
 
 let environment = ProcessInfo.processInfo.environment
-let manager = RunnerManager(configuration: .init(
+let target = Target(.init(
     installation: installation,
     port: environment["VOFOCUS_PORT"].flatMap(Int.init) ?? 8740,
     simulator: environment["VOFOCUS_SIMULATOR"] ?? "iPhone 18 Pro",
     device: environment["VOFOCUS_DEVICE"].flatMap { $0.isEmpty ? nil : $0 }))
-
-let audio = AudioTools(manager: manager, buildDirectory: installation.buildDirectory)
 
 /// Protocol versions this server accepts, newest first. It only uses tools, which
 /// work the same way in all of them.
@@ -95,7 +93,7 @@ func handle(_ method: String, _ params: [String: Value], id: Value) async -> Val
         guard let name = params["name"]?.stringValue else {
             return reply(id, errorCode: -32602, "tools/call needs a tool name")
         }
-        let result = await ToolCatalog.call(name, params["arguments"]?.objectValue ?? [:], manager: manager, audio: audio)
+        let result = await ToolCatalog.call(name, params["arguments"]?.objectValue ?? [:], target: target)
         return reply(id, result: result.json)
     default:
         return reply(id, errorCode: -32601, "Method not found: \(method)")
@@ -112,8 +110,7 @@ for signalNumber in [SIGTERM, SIGINT, SIGHUP] {
     source.setEventHandler {
         log("got signal \(signalNumber); stopping the runner if this server started it")
         Task {
-            await audio.stop(reason: "Stopped listening because the server exited.")
-            await manager.shutdownIfOwned()
+            await target.shutdown()
             exit(0)
         }
     }
@@ -121,7 +118,7 @@ for signalNumber in [SIGTERM, SIGINT, SIGHUP] {
     signalSources.append(source)
 }
 
-log("serving (runner files: \(installation.root.path), builds: \(installation.buildDirectory.path), target: \(manager.configuration.targetDescription))")
+log("serving (runner files: \(installation.root.path), builds: \(installation.buildDirectory.path), target: \(await target.manager.configuration.targetDescription))")
 
 // Requests run concurrently, so a long tool call (such as runner_start) doesn't hold
 // up pings or other calls.
@@ -145,5 +142,4 @@ do {
 for task in inFlight {
     await task.value
 }
-await audio.stop(reason: "Stopped listening because the server exited.")
-await manager.shutdownIfOwned()
+await target.shutdown()

@@ -493,9 +493,9 @@ func printNextSteps(udid: String) {
     print("""
            Run checks on it from a terminal or CI:
              vofocus run <scenarios> --device \(udid)
-           Let an agent use it (the name comes before -e; a second port keeps the Simulator server too):
-             claude mcp add vofocus-device -e VOFOCUS_DEVICE=\(udid) -e VOFOCUS_PORT=8741 -- "\(mcp)"
-           Restart your agent session after adding it, so it loads the new server.
+           Let an agent use it: add the server once (skip this if you have), then restart the agent
+           session. Ask it to use this device; it finds it with the devices tool.
+             claude mcp add vofocus -- "\(mcp)"
         """)
 }
 

@@ -38,18 +38,32 @@ enum ToolCatalog {
             name: "runner_start",
             description: """
                 Start the VOFocus runner, or attach to one already running. It runs on the iOS 27 \
-                Simulator, or on a connected device if the server was configured with VOFOCUS_DEVICE \
-                (the device must be unlocked). A first start builds the runner, which can take a few \
-                minutes; if it isn't ready within `wait` seconds this returns "starting" and you \
-                should call runner_status until it's "ready". Required before any other tool. \
-                Focus and announcement checks are only reliable on a device; the Simulator is flaky \
-                for them.
+                Simulator unless `device` names a connected iPhone or iPad (see the devices tool; \
+                confirm with the user which one) or the server was registered with VOFOCUS_DEVICE. \
+                Naming another target stops the runner on the current one first. A device must be \
+                unlocked, trust this Mac, and have Developer Mode and Settings > Developer > Enable \
+                UI Automation on; a device that isn't ready gets a list of what to fix. A first \
+                start builds the runner, which can take a few minutes; if it isn't ready within \
+                `wait` seconds this returns "starting" and you should call runner_status until \
+                it's "ready". Required before any other tool. Focus and announcement checks are \
+                only reliable on a device; the Simulator is flaky for them.
                 """,
             inputSchema: object([
+                "device": prop("string",
+                    "A connected device's name or UDID (from the devices tool), or \"simulator\". Omit for the server's default."),
                 "wait": prop("integer", "Seconds to wait for the runner (default 45)"),
                 "freshSimulator": prop("boolean",
                     "Simulator only: restart it first (default true). VoiceOver can get stuck in a state only a restart clears."),
             ])),
+        Tool(
+            name: "devices",
+            description: """
+                List the iPhones and iPads this Mac knows, with whether each is ready for the \
+                runner (trusts this Mac, Developer Mode on, unlocked) or what to fix, plus the \
+                Simulator and which target the tools use now. Ask the user which one to use, then \
+                pass it to runner_start as `device`.
+                """,
+            inputSchema: object([:])),
         Tool(
             name: "runner_status",
             description: "Whether the runner is starting, ready, stopped or failed (with the end of its log).",
@@ -231,11 +245,16 @@ enum ToolCatalog {
 
     // MARK: - Calls
 
-    static func call(
-        _ name: String, _ arguments: [String: Value], manager: RunnerManager, audio: AudioTools
-    ) async -> CallTool.Result {
+    static func call(_ name: String, _ arguments: [String: Value], target: Target) async -> CallTool.Result {
+        if name == "devices" { return await listDevices(target) }
+        // runner_start can name another device; switching stops the old runner first.
+        let switched = name == "runner_start" ? await target.select(arguments["device"]?.stringValue) : nil
+        let (manager, audio) = await target.current
         let started = Date()
-        let result = await perform(name, arguments, manager: manager, audio: audio)
+        var result = await perform(name, arguments, manager: manager, audio: audio)
+        if let switched, case .text(let text)? = result.content.first {
+            result = .init(content: [.text("\(switched) \(text)")], isError: result.isError)
+        }
         // While listening, note each call that can make VoiceOver speak.
         if name.hasPrefix("vo_") || name.hasPrefix("ui_tap") || name.hasPrefix("ui_type") || name == "app_launch" {
             var response: String?
@@ -243,6 +262,33 @@ enum ToolCatalog {
             await audio.log(label(name, arguments), started: started, response: response)
         }
         return result
+    }
+
+    /// The devices tool: each physical device with its readiness, checked in parallel.
+    static func listDevices(_ target: Target) async -> CallTool.Result {
+        let devices: [DeviceCheck.Device]
+        do {
+            devices = try await DeviceCheck.physicalDevices()
+        } catch {
+            return failure("couldn't list devices: \(error)")
+        }
+        let problems = await withTaskGroup(of: (String, [String]).self) { group in
+            for device in devices { group.addTask { (device.udid, await DeviceCheck.problems(for: device.udid)) } }
+            var byDevice: [String: [String]] = [:]
+            for await (udid, found) in group { byDevice[udid] = found }
+            return byDevice
+        }
+        let manager = await target.manager
+        var lines = ["Now using: \(manager.configuration.targetDescription)."]
+        lines.append("- simulator: Simulator \(manager.configuration.simulator), always available")
+        for device in devices {
+            let version = device.osVersion.map { ", iOS \($0)" } ?? ""
+            let state = problems[device.udid].map { $0.isEmpty ? "ready" : "not ready: " + $0.joined(separator: " ") } ?? "unknown"
+            lines.append("- \(device.udid): \(device.name)\(version), \(state)")
+        }
+        if devices.isEmpty { lines.append("No iPhone or iPad is known to this Mac; connect one with USB and unlock it.") }
+        lines.append("Ready also needs Settings > Developer > Enable UI Automation on, which can't be checked.")
+        return text(lines.joined(separator: "\n"))
     }
 
     /// A short description of a call, for the audio report: "vo_move next".

@@ -118,7 +118,7 @@ def main():
         client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         check("server identifies as vofocus", init["serverInfo"]["name"] == "vofocus", init)
         tools = [t["name"] for t in client.request("tools/list")["tools"]]
-        check("lists 18 tools", len(tools) == 18, tools)
+        check("lists 19 tools", len(tools) == 19, tools)
 
         print("== Runner")
         text, is_error = client.tool("vo_move", direction="next")

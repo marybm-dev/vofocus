@@ -28,11 +28,12 @@ class Vofocus < Formula
         claude mcp add vofocus -- #{opt_bin}/vofocus-mcp
       Then restart the agent session so it loads the server.
 
-      For an iPhone or iPad, run this in a terminal; it picks and checks the
-      device and the signing team, and prints the device server's command:
+      For an iPhone or iPad, run this once in a terminal; it checks the device
+      and saves the team that signs the runner:
         vofocus setup
-      With options, the server's name comes before -e:
-        claude mcp add vofocus-device -e VOFOCUS_DEVICE=<UDID> -e VOFOCUS_PORT=8741 -- #{opt_bin}/vofocus-mcp
+      Then ask the agent to use the device: the same server lists your devices
+      and starts on the one you confirm. With options, the server's name comes
+      before -e, as in: claude mcp add vofocus -e VOFOCUS_PORT=8741 -- ...
     EOS
   end
 

@@ -81,7 +81,7 @@ public enum DeviceCheck {
     /// Asking for the lock state also opens the connection to the device, so it doubles
     /// as a reachability check.
     static func lockState(_ udid: String) async -> LockState {
-        guard let data = try? await devicectlJSON(["device", "info", "lockState", "--device", udid], timeout: 30) else {
+        guard let data = try? await devicectlJSON(["device", "info", "lockState", "--device", udid], timeout: 15) else {
             return .unreachable("devicectl couldn't connect to it")
         }
         struct Reply: Decodable {

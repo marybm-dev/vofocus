@@ -130,15 +130,13 @@ installed), `VOFOCUS_BUILD_DIR` (where the runner is built and its logs and toke
 `VOFOCUS_PORT` (8740), `VOFOCUS_SIMULATOR` ("iPhone 18 Pro"), `VOFOCUS_DEVICE` and
 `DEVELOPER_DIR`.
 
-**On a device:** set `VOFOCUS_DEVICE` to a connected device's UDID (from
-`xcrun devicectl list devices`) or name. The server reaches the runner over the
-CoreDevice tunnel, with no port forwarding. To keep both targets available, register a
-second server on another port:
-
-```sh
-claude mcp add vofocus-device --env VOFOCUS_DEVICE=<UDID> --env VOFOCUS_PORT=8741 \
-  -- "$(brew --prefix)/bin/vofocus-mcp"
-```
+**On a device:** one server covers the Simulator and your devices. The `devices` tool
+lists the iPhones and iPads this Mac knows and whether each is ready; the agent asks
+you which to use and passes it to `runner_start` as `device` (`"simulator"` switches
+back). Nothing is saved: each session starts on the Simulator, or on `VOFOCUS_DEVICE`
+if you registered the server with one. The server reaches the runner over the
+CoreDevice tunnel, with no port forwarding. Run `vofocus setup` once first, to choose
+the team that signs the runner.
 
 `scripts/mcp_smoke.py` checks the whole flow end to end, on the Simulator or (with
 `VOFOCUS_DEVICE`) a device.
