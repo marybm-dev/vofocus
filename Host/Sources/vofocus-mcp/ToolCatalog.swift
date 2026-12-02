@@ -335,7 +335,8 @@ enum ToolCatalog {
                    await manager.isInstalled(bundleId: bundleId) == false {
                     return failure(manager.notInstalledMessage(bundleId))
                 }
-                return try await forward(manager, "POST", "/session", body: arguments)
+                return try await forward(manager, "POST", "/session", body: arguments,
+                                         timeout: RunnerClient.launchTimeout)
             case "vo_move":
                 let direction = arguments["direction"]?.stringValue ?? ""
                 guard ["next", "previous", "in", "out"].contains(direction) else {
@@ -395,10 +396,10 @@ enum ToolCatalog {
     /// Sends a request to the runner and returns its JSON as the tool's text.
     private static func forward(
         _ manager: RunnerManager, _ method: String, _ path: String,
-        query: [String: String] = [:], body: [String: Value]? = nil
+        query: [String: String] = [:], body: [String: Value]? = nil, timeout: TimeInterval = 120
     ) async throws -> CallTool.Result {
         let data = try body.map { try JSONEncoder().encode(Value.object($0)) }
-        let response = try await manager.client().send(method, path, query: query, body: data)
+        let response = try await manager.client().send(method, path, query: query, body: data, timeout: timeout)
         return response.ok ? text(response.text) : failure(response.text)
     }
 

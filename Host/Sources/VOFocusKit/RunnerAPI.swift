@@ -66,7 +66,8 @@ extension RunnerClient {
 
     public func launch(bundleId: String, arguments: [String] = [], environment: [String: String] = [:]) async throws -> Session {
         struct Body: Encodable { let bundleId: String; let arguments: [String]; let environment: [String: String] }
-        return try await call("POST", "/session", body: Body(bundleId: bundleId, arguments: arguments, environment: environment))
+        return try await call("POST", "/session", body: Body(bundleId: bundleId, arguments: arguments, environment: environment),
+                              timeout: Self.launchTimeout)
     }
 
     /// The whole focus order, from the first element.
@@ -165,11 +166,15 @@ extension RunnerClient {
         let error: Detail
     }
 
+    /// A launch can take minutes on a slow CI Simulator: when XCUI fails to terminate
+    /// the old copy of the app, the runner waits for it and then launches again.
+    public static let launchTimeout: TimeInterval = 300
+
     private func call<Body: Encodable, Result: Decodable>(
-        _ method: String, _ path: String, body: Body?
+        _ method: String, _ path: String, body: Body?, timeout: TimeInterval = 120
     ) async throws -> Result {
         let data = try body.map { try JSONEncoder().encode($0) }
-        let response = try await send(method, path, body: data)
+        let response = try await send(method, path, body: data, timeout: timeout)
         guard response.ok else {
             let detail = try? JSONDecoder().decode(ErrorBody.self, from: response.body).error
             throw RunnerFailure(status: response.status, code: detail?.code ?? "http\(response.status)",
