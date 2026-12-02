@@ -61,6 +61,49 @@ public struct Installation: Sendable, Equatable {
         }
     }
 
+    /// The full path of `name` installed beside the running executable, for commands
+    /// that other tools store, like `claude mcp add`. Keeps the folder the user ran it
+    /// from (Homebrew's `bin`, which survives upgrades) rather than resolving symlinks
+    /// into the versioned Cellar, and falls back to the resolved folder.
+    ///
+    /// `invokedAs` is `argv[0]`: a bare name when run from `$PATH`, which must be looked
+    /// up there, not taken relative to the current directory.
+    public static func sibling(
+        _ name: String,
+        invokedAs: String = CommandLine.arguments[0],
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        currentDirectory: URL = URL(filePath: FileManager.default.currentDirectoryPath),
+        executable: URL? = Bundle.main.executableURL
+    ) -> String? {
+        let files = FileManager.default
+        // By text: Foundation's standardizing follows symlinks when there's a "..".
+        func absolute(_ path: String) -> URL {
+            let full = path.hasPrefix("/") ? path : currentDirectory.path(percentEncoded: false) + "/" + path
+            var parts: [Substring] = []
+            for part in full.split(separator: "/") where part != "." {
+                if part == ".." { _ = parts.popLast() } else { parts.append(part) }
+            }
+            return URL(filePath: "/" + parts.joined(separator: "/"))
+        }
+        var launched: [URL] = []
+        if invokedAs.contains("/") {
+            launched.append(absolute(invokedAs))
+        } else {
+            for folder in (environment["PATH"] ?? "").split(separator: ":") where !folder.isEmpty {
+                let candidate = absolute(String(folder)).appending(path: invokedAs)
+                if files.isExecutableFile(atPath: candidate.path) { launched.append(candidate); break }
+            }
+        }
+        if let executable { launched.append(executable) }
+        for url in launched {
+            for folder in [url.deletingLastPathComponent(), url.resolvingSymlinksInPath().deletingLastPathComponent()] {
+                let path = folder.appending(path: name).path
+                if files.isExecutableFile(atPath: path) { return path }
+            }
+        }
+        return nil
+    }
+
     public static let notFoundMessage = """
         Can't find VOFocus's runner files. Run from inside a VOFocus checkout, set \
         VOFOCUS_ROOT to one, or reinstall (an installed vofocus looks in ../share/vofocus).

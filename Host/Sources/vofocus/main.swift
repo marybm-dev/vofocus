@@ -488,8 +488,7 @@ func printChecks(for name: String, udid: String) async -> Bool {
 }
 
 func printNextSteps(udid: String) {
-    let mcp = URL(filePath: CommandLine.arguments[0]).resolvingSymlinksInPath()
-        .deletingLastPathComponent().appending(path: "vofocus-mcp").path
+    let mcp = Installation.sibling("vofocus-mcp") ?? "vofocus-mcp"
     print("""
            Run checks on it from a terminal or CI:
              vofocus run <scenarios> --device \(udid)

@@ -67,4 +67,36 @@ private extension String {
     func trimmingSuffix(_ suffix: String) -> String {
         hasSuffix(suffix) ? String(dropLast(suffix.count)) : self
     }
+
+    /// Homebrew: real binaries in a versioned Cellar folder, symlinks in bin, run by
+    /// bare name from some other directory.
+    @Test func siblingKeepsTheFolderOnPath() throws {
+        let base = FileManager.default.temporaryDirectory
+            .appending(path: "vofocus-tests-\(UUID().uuidString)").resolvingSymlinksInPath()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let cellar = base.appending(path: "Cellar/vofocus/0.1.3/bin")
+        let bin = base.appending(path: "bin")
+        let elsewhere = base.appending(path: "tmp")
+        for folder in [cellar, bin, elsewhere] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        for name in ["vofocus", "vofocus-mcp"] {
+            FileManager.default.createFile(atPath: cellar.appending(path: name).path, contents: Data(),
+                                           attributes: [.posixPermissions: 0o755])
+            try FileManager.default.createSymbolicLink(at: bin.appending(path: name),
+                                                       withDestinationURL: cellar.appending(path: name))
+        }
+        let expected = bin.appending(path: "vofocus-mcp").path
+        let fromPath = Installation.sibling("vofocus-mcp", invokedAs: "vofocus",
+                                            environment: ["PATH": "/usr/bin:\(bin.path)"],
+                                            currentDirectory: elsewhere, executable: nil)
+        #expect(fromPath == expected)
+        // A relative path is taken from the current directory.
+        let relative = Installation.sibling("vofocus-mcp", invokedAs: "../bin/vofocus", environment: [:],
+                                            currentDirectory: elsewhere, executable: nil)
+        #expect(relative == expected)
+        // Nothing beside the executable: no guess.
+        #expect(Installation.sibling("vofocus-mcp", invokedAs: "vofocus", environment: ["PATH": "/usr/bin"],
+                                     currentDirectory: elsewhere, executable: nil) == nil)
+    }
 }
