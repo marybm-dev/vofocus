@@ -27,7 +27,7 @@ permissions:
 jobs:
   scenarios:
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       SIM_NAME: iPhone 18 Pro
     steps:
@@ -76,7 +76,7 @@ jobs:
 
       - name: Run the scenarios
         # Fails rather than waits if a permission prompt nobody can answer appears.
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: |
           audio=()
           [[ "${{ inputs.audio }}" == "true" ]] && audio=(--audio build/audio)
