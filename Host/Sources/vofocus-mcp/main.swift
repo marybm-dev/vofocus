@@ -15,6 +15,8 @@ import VOFocusKit
 //   VOFOCUS_DEVICE     run on this connected device (name or UDID) instead of a Simulator
 //   VOFOCUS_DEVICES    devices an agent may choose with runner_start, by name or UDID,
 //                      comma-separated (default: any ready device; "simulator": none)
+//   VOFOCUS_VERBOSE_LOG  1: the runner log also gets XCUI failure details, which can
+//                      include on-screen text (default: only that a call failed)
 //   DEVELOPER_DIR      Xcode to use (default: xcode-select)
 //
 // stdout carries the protocol, so anything else goes to stderr.

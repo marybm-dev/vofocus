@@ -1,6 +1,11 @@
 import Synchronization
 import XCTest
 
+/// VOFOCUS_VERBOSE_LOG=1: the log also gets XCUI failure details, which can include
+/// on-screen text (element labels). Off by default: the log is kept after the session
+/// and CI uploads it.
+let verboseLog = ProcessInfo.processInfo.environment["VOFOCUS_VERBOSE_LOG"] == "1"
+
 /// The runner's entry point: one test that serves HTTP until told to stop.
 ///
 /// Start it with `scripts/runner.sh`, or directly:
@@ -12,15 +17,17 @@ import XCTest
 /// Every request must send `Authorization: Bearer <secret>`. Without
 /// VOFOCUS_TOKEN it makes up a token and prints it. It prints
 /// `VOFOCUS_READY port=<n>` once it's listening. On a device, VOFOCUS_LISTEN_ADDRESS
-/// limits it to that address (the CoreDevice tunnel's).
+/// limits it to that address (the CoreDevice tunnel's). VOFOCUS_VERBOSE_LOG=1 also
+/// prints XCUI failure details, which can include on-screen text.
 final class RunnerTests: XCTestCase {
     /// While a request is handled, failures go to IssueCollector, so one failed XCUI
     /// call becomes an error response instead of ending the runner.
     override func record(_ issue: XCTIssue) {
         if IssueCollector.shared.take(issue) {
-            // The details go back in the response; they can include element labels,
-            // which the log (kept, and uploaded by CI) shouldn't.
-            print("VOFOCUS xcui failure (details in the response)")
+            // The details go back in the response. They can include on-screen text,
+            // which the log (kept, and uploaded by CI) has only when asked for.
+            print(verboseLog ? "VOFOCUS xcui failure: \(issue.compactDescription)"
+                             : "VOFOCUS xcui failure (details in the response; VOFOCUS_VERBOSE_LOG=1 logs them)")
             return
         }
         super.record(issue)

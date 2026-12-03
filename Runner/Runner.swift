@@ -285,8 +285,9 @@ final class Runner {
     private func launch(_ app: XCUIApplication, _ bundleId: String) throws {
         var issues = IssueCollector.shared.collect { app.launch() }
         if issues.contains(where: { $0.contains("Failed to terminate") }) {
-            // Not the issue text, which can name elements: the log is kept and uploaded by CI.
-            print("VOFOCUS launch: failed to terminate the running copy; trying once more")
+            // The issue text can name elements, so it's logged only when asked for.
+            print(verboseLog ? "VOFOCUS launch: \(issues.joined(separator: "; ")); trying once more"
+                             : "VOFOCUS launch: failed to terminate the running copy; trying once more")
             settle(2)
             issues = IssueCollector.shared.collect { app.launch() }
         }

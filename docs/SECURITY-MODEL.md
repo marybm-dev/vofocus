@@ -127,14 +127,18 @@ security design.
 | Data | Where | Kept |
 | --- | --- | --- |
 | Runner token | `build/runner-<port>[-<device>].token` (checkout) or `~/Library/Caches/vofocus` (installed), mode `0600` | Replaced each run |
-| Runner log (requests: method, path, status, time; that an XCUI call failed, without its text) | Same build folder | Previous run kept |
+| Runner log (requests: method, path, status, time; that an XCUI call failed, without its text unless `VOFOCUS_VERBOSE_LOG=1`) | Same build folder | Previous run kept |
 | `xcodebuild` log (build and test output, including signing errors, which can name the team) | Same build folder | Previous run kept |
 | Runner pid file | Same build folder | While `runner.sh` runs |
 | Scenario results, JUnit | Printed, or the file you name | Until you delete it |
 | Audio recordings (WAV) and timelines (JSON), only with `--audio` or `audio_start` | The folder you name, or `<build>/audio/` for the MCP server | Until you delete them |
 
 Request bodies (text typed into the app, element labels) aren't logged, nor are XCUI
-failure descriptions, which go only to the client in the response. Scenario results
+failure descriptions, which go only to the client in the response. For debugging,
+`VOFOCUS_VERBOSE_LOG=1` writes those descriptions to the runner log too. They can
+include element labels, which on a device signed in to real accounts can be personal
+data (names, message previews), so leave it off where logs are kept or uploaded, as
+in CI. Scenario results
 include what VoiceOver said, which is the app's on-screen text.
 
 ## Permissions

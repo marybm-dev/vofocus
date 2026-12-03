@@ -98,7 +98,8 @@ fi
 # script can stop the runner properly (below).
 set -m
 TEST_RUNNER_VOFOCUS_PORT="$PORT" TEST_RUNNER_VOFOCUS_TOKEN="$TOKEN" \
-  TEST_RUNNER_VOFOCUS_LISTEN_ADDRESS="$LISTEN_ADDRESS" xcodebuild test-without-building \
+  TEST_RUNNER_VOFOCUS_LISTEN_ADDRESS="$LISTEN_ADDRESS" \
+  TEST_RUNNER_VOFOCUS_VERBOSE_LOG="${VOFOCUS_VERBOSE_LOG:-}" xcodebuild test-without-building \
   -project VOFocus.xcodeproj -scheme VOFocusRunner \
   -destination "$DESTINATION" -derivedDataPath "$DERIVED" \
   -only-testing:VOFocusRunner/RunnerTests/testRunServer 2>&1 \

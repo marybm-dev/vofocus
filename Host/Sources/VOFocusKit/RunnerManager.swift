@@ -42,8 +42,8 @@ public actor RunnerManager {
         public var startNote: String? {
             device.map { device in
                 """
-                Watch \(device): each time the runner starts, it asks for the passcode to allow UI \
-                automation, and the start fails if nobody answers.
+                Watch \(device): it may ask for its passcode to allow UI automation, usually on the \
+                first start after it was locked or restarted, and the start fails if nobody answers.
                 """
             }
         }
@@ -359,7 +359,7 @@ public actor RunnerManager {
                     try? handle.close()
                 }
             }
-            await self.clearFinished(process)
+            self.clearFinished(process)
         }
     }
 
@@ -469,7 +469,8 @@ public actor RunnerManager {
     static let hints: KeyValuePairs<String, String> = [
         "enabling automation mode": """
             The device didn't allow UI automation in time. Usually nobody entered the passcode \
-            it asks for each time the runner starts: start again and watch the device. Otherwise \
+            it asks for (on the first start after it was locked or restarted): start again and \
+            watch the device. Otherwise \
             check that Settings > Developer > Enable UI Automation is on and the device stays \
             unlocked. If it keeps happening, restart the device.
             """,

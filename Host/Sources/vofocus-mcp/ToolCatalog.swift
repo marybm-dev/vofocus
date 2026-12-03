@@ -42,8 +42,9 @@ enum ToolCatalog {
                 confirm with the user which one) or the server was registered with VOFOCUS_DEVICE. \
                 Naming another target checks it, then stops the runner on the current one. A device \
                 must be unlocked, trust this Mac, and have Developer Mode and Settings > Developer > \
-                Enable UI Automation on; a device that isn't ready gets a list of what to fix. Each \
-                start on a device asks for the passcode on it: tell the user to watch for it. A first \
+                Enable UI Automation on; a device that isn't ready gets a list of what to fix. A \
+                device may ask for its passcode to allow UI automation (usually on the first start \
+                after it was locked or restarted): tell the user to watch for it. A first \
                 start builds the runner, which can take a few minutes; if it isn't ready within \
                 `wait` seconds this returns "starting" and you should call runner_status until \
                 it's "ready". Required before any other tool. Focus and announcement checks are \
@@ -310,7 +311,8 @@ enum ToolCatalog {
         if devices.isEmpty { lines.append("No iPhone or iPad is known to this Mac; connect one with USB and unlock it.") }
         lines.append("""
             Ready also needs Settings > Developer > Enable UI Automation on, which can't be checked. \
-            Each start on a device asks for its passcode there, so tell the user to watch for it.
+            A device may ask for its passcode on the first start after it was locked or restarted, \
+            so tell the user to watch for it.
             """)
         return text(lines.joined(separator: "\n"))
     }
