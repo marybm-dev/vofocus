@@ -417,6 +417,8 @@ enum ToolCatalog {
             return failure(error.description)
         } catch let error as AudioToolError {
             return failure(error.description)
+        } catch let error as RunnerFailure {
+            return failure("\(error.code): \(error.code == "xcuiFailure" ? RunnerFailure.brief(error.message) : error.message)")
         } catch {
             return failure(String(describing: error))
         }
@@ -429,7 +431,11 @@ enum ToolCatalog {
     ) async throws -> CallTool.Result {
         let data = try body.map { try JSONEncoder().encode(Value.object($0)) }
         let response = try await manager.client().send(method, path, query: query, body: data, timeout: timeout)
-        return response.ok ? text(response.text) : failure(response.text)
+        guard response.ok else {
+            let brief = RunnerFailure.briefResponse(response.body).flatMap { String(data: $0, encoding: .utf8) }
+            return failure(brief ?? response.text)
+        }
+        return text(response.text)
     }
 
     private static func describe(_ state: RunnerManager.State, manager: RunnerManager) async -> CallTool.Result {

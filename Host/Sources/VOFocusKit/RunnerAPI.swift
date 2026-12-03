@@ -30,6 +30,29 @@ public struct RunnerFailure: Error, CustomStringConvertible, Sendable {
     public let message: String
 
     public var description: String { "\(code): \(message)" }
+
+    /// An XCUI failure's message as XCTest writes it can go on to describe the element,
+    /// its path and every query step's output: often thousands of characters, with every
+    /// label on screen. This keeps what went wrong, for agents.
+    public static func brief(_ message: String) -> String {
+        let sections = ["Element debug description:", "Element subtree:", "Path to element:", "Query chain:"]
+        let cut = sections.compactMap { message.range(of: "\n" + $0)?.lowerBound }.min()
+        guard let cut else { return message }
+        return message[..<cut].trimmingCharacters(in: .whitespacesAndNewlines)
+            + " (XCTest's description of the screen was left out; ui_tree shows what's there.)"
+    }
+
+    /// A runner error response (`{"error": {"code", "message"}}`) with an XCUI failure's
+    /// message shortened by `brief`. Anything else comes back unchanged.
+    public static func briefResponse(_ body: Data) -> Data? {
+        guard var root = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              var error = root["error"] as? [String: Any],
+              error["code"] as? String == "xcuiFailure",
+              let message = error["message"] as? String else { return nil }
+        error["message"] = brief(message)
+        root["error"] = error
+        return try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+    }
 }
 
 /// Typed calls to the runner's HTTP API.

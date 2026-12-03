@@ -134,7 +134,10 @@ security design.
 | Audio recordings (WAV) and timelines (JSON), only with `--audio` or `audio_start` | The folder you name, or `<build>/audio/` for the MCP server | Until you delete them |
 
 Request bodies (text typed into the app, element labels) aren't logged, nor are XCUI
-failure descriptions, which go only to the client in the response. For debugging,
+failure descriptions, which go back to the client in the response. A scenario run
+prints a failed step's description and puts it in the JUnit report, as `xcodebuild
+test` does for any UI test; the MCP server gives agents only its first part, without
+XCTest's description of the screen. For debugging,
 `VOFOCUS_VERBOSE_LOG=1` writes those descriptions to the runner log too. They can
 include element labels, which on a device signed in to real accounts can be personal
 data (names, message previews), so leave it off where logs are kept or uploaded, as
@@ -200,5 +203,6 @@ Things to know:
   `xcodebuild`'s log while the runner starts, and, if it runs `vofocus setup` itself
   (not in a terminal), the IDs and names of the development teams in Xcode, which can
   include an employer's.
-- **CI artifacts:** they can include VoiceOver's speech (the app's on-screen text)
-  and, with audio on, recordings. Treat them like screenshots of the app.
+- **CI output and artifacts:** they can include VoiceOver's speech (the app's
+  on-screen text), failed steps' XCUI descriptions (which can list the screen's
+  labels) and, with audio on, recordings. Treat them like screenshots of the app.
