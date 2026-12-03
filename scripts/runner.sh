@@ -120,6 +120,12 @@ stop_runner() {
     kill %1 2> /dev/null || true
   fi
 }
-trap 'stop_runner; exit 130' INT
+# A VOFocus host that started this script handles Ctrl-C itself (it puts settings back
+# first, then stops the runner), so the terminal's Ctrl-C mustn't stop it here too.
+if [[ "${VOFOCUS_HOST_HANDLES_INT:-}" == 1 ]]; then
+  trap '' INT
+else
+  trap 'stop_runner; exit 130' INT
+fi
 trap 'stop_runner; exit 143' TERM HUP
 wait %1

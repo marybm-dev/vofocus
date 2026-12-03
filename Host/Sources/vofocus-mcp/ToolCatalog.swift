@@ -40,9 +40,10 @@ enum ToolCatalog {
                 Start the VOFocus runner, or attach to one already running. It runs on the iOS 27 \
                 Simulator unless `device` names a connected iPhone or iPad (see the devices tool; \
                 confirm with the user which one) or the server was registered with VOFOCUS_DEVICE. \
-                Naming another target stops the runner on the current one first. A device must be \
-                unlocked, trust this Mac, and have Developer Mode and Settings > Developer > Enable \
-                UI Automation on; a device that isn't ready gets a list of what to fix. A first \
+                Naming another target checks it, then stops the runner on the current one. A device \
+                must be unlocked, trust this Mac, and have Developer Mode and Settings > Developer > \
+                Enable UI Automation on; a device that isn't ready gets a list of what to fix. Each \
+                start on a device asks for the passcode on it: tell the user to watch for it. A first \
                 start builds the runner, which can take a few minutes; if it isn't ready within \
                 `wait` seconds this returns "starting" and you should call runner_status until \
                 it's "ready". Required before any other tool. Focus and announcement checks are \
@@ -178,8 +179,9 @@ enum ToolCatalog {
             name: "vo_navigation_style",
             description: """
                 Read VoiceOver's Navigation Style, or set it to flat or grouped. This changes a \
-                setting in the Simulator's or device's Settings app, which stays changed until set \
-                back, so only set it when asked to check grouped navigation, and set it back after. \
+                setting in the Simulator's or device's Settings app, so only set it when asked to \
+                check grouped navigation. runner_stop (and the server, when the session ends) puts \
+                the original back. \
                 Flat (the default): swiping goes through every element of a container. Grouped: each \
                 container is one stop, entered and left with vo_move in/out. Ends the current app \
                 session (call app_launch again). English Settings only.
@@ -247,8 +249,24 @@ enum ToolCatalog {
 
     static func call(_ name: String, _ arguments: [String: Value], target: Target) async -> CallTool.Result {
         if name == "devices" { return await listDevices(target) }
+        // One at a time: a switch that interleaved with another start could leave a
+        // runner running that nothing stops.
+        if name == "runner_start" || name == "runner_stop" {
+            return await target.serialized { await callTool(name, arguments, target: target) }
+        }
+        return await callTool(name, arguments, target: target)
+    }
+
+    private static func callTool(_ name: String, _ arguments: [String: Value], target: Target) async -> CallTool.Result {
         // runner_start can name another device; switching stops the old runner first.
-        let switched = name == "runner_start" ? await target.select(arguments["device"]?.stringValue) : nil
+        var switched: String?
+        if name == "runner_start" {
+            switch await target.select(arguments["device"]?.stringValue) {
+            case .unchanged: break
+            case .switched(let note): switched = note
+            case .refused(let reason): return failure(reason)
+            }
+        }
         let (manager, audio) = await target.current
         let started = Date()
         var result = await perform(name, arguments, manager: manager, audio: audio)
@@ -279,15 +297,21 @@ enum ToolCatalog {
             return byDevice
         }
         let manager = await target.manager
+        var allowed: [String: Bool] = [:]
+        for device in devices { allowed[device.udid] = await target.allows(device) }
         var lines = ["Now using: \(manager.configuration.targetDescription)."]
         lines.append("- simulator: Simulator \(manager.configuration.simulator), always available")
         for device in devices {
             let version = device.osVersion.map { ", iOS \($0)" } ?? ""
-            let state = problems[device.udid].map { $0.isEmpty ? "ready" : "not ready: " + $0.joined(separator: " ") } ?? "unknown"
+            var state = problems[device.udid].map { $0.isEmpty ? "ready" : "not ready: " + $0.joined(separator: " ") } ?? "unknown"
+            if allowed[device.udid] == false { state = "not allowed by this server's VOFOCUS_DEVICES" }
             lines.append("- \(device.udid): \(device.name)\(version), \(state)")
         }
         if devices.isEmpty { lines.append("No iPhone or iPad is known to this Mac; connect one with USB and unlock it.") }
-        lines.append("Ready also needs Settings > Developer > Enable UI Automation on, which can't be checked.")
+        lines.append("""
+            Ready also needs Settings > Developer > Enable UI Automation on, which can't be checked. \
+            Each start on a device asks for its passcode there, so tell the user to watch for it.
+            """)
         return text(lines.joined(separator: "\n"))
     }
 
@@ -362,10 +386,13 @@ enum ToolCatalog {
             case "vo_rotor":
                 return try await forward(manager, "POST", "/vo/rotor", body: arguments)
             case "vo_navigation_style":
-                if arguments["style"] == nil {
+                guard let style = arguments["style"]?.stringValue else {
                     return try await forward(manager, "GET", "/settings/navigationStyle")
                 }
-                return try await forward(manager, "POST", "/settings/navigationStyle", body: arguments)
+                guard ["flat", "grouped"].contains(style) else { return failure("style must be flat or grouped") }
+                // Through the manager, which puts the original back when the runner stops.
+                let result = try await manager.setNavigationStyle(style)
+                return text(#"{"style":"\#(result.style)","previous":"\#(result.previous)"}"#)
             case "vo_activate":
                 return try await forward(manager, "POST", "/vo/activate", body: arguments)
             case "ui_tree":
@@ -413,7 +440,8 @@ enum ToolCatalog {
             let target = manager.configuration.targetDescription
             return text(owned ? "ready on \(target)" : "ready on \(target) (attached to a runner started elsewhere)")
         case .starting:
-            return text("starting: the runner is still coming up. Call runner_status again shortly.")
+            let note = manager.configuration.startNote.map { " " + $0 + " Tell the user." } ?? ""
+            return text("starting: the runner is still coming up.\(note) Call runner_status again shortly.")
         case .finishing:
             return text("""
                 finishing: the runner stopped and VoiceOver is off, but xcodebuild is still wrapping up \

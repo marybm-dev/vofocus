@@ -285,7 +285,8 @@ final class Runner {
     private func launch(_ app: XCUIApplication, _ bundleId: String) throws {
         var issues = IssueCollector.shared.collect { app.launch() }
         if issues.contains(where: { $0.contains("Failed to terminate") }) {
-            print("VOFOCUS launch: \(issues.joined(separator: "; ")); trying once more")
+            // Not the issue text, which can name elements: the log is kept and uploaded by CI.
+            print("VOFOCUS launch: failed to terminate the running copy; trying once more")
             settle(2)
             issues = IssueCollector.shared.collect { app.launch() }
         }
@@ -613,7 +614,8 @@ final class Runner {
         bundleId = nil
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         try launch(settings, "com.apple.Preferences")
-        defer { settings.terminate() }
+        // Closing Settings can't undo the change, so a failure to close it isn't the request's.
+        defer { _ = IssueCollector.shared.collect { settings.terminate() } }
 
         try reveal(settings.buttons["Accessibility"], in: settings).tap()
         try reveal(settings.cells.matching(NSPredicate(format: "label BEGINSWITH 'VoiceOver,'")).firstMatch,

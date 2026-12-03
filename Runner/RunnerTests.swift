@@ -18,7 +18,9 @@ final class RunnerTests: XCTestCase {
     /// call becomes an error response instead of ending the runner.
     override func record(_ issue: XCTIssue) {
         if IssueCollector.shared.take(issue) {
-            print("VOFOCUS xcui failure: \(issue.compactDescription)")
+            // The details go back in the response; they can include element labels,
+            // which the log (kept, and uploaded by CI) shouldn't.
+            print("VOFOCUS xcui failure (details in the response)")
             return
         }
         super.record(issue)

@@ -31,6 +31,22 @@ public actor RunnerManager {
         var fullLogURL: URL {
             installation.buildDirectory.appending(path: "runner\(RunnerClient.fileSuffix(device: device)).log")
         }
+
+        /// runner.sh's process ID while it runs, so another VOFocus (or this one, after
+        /// a restart) can tell a runner is still starting or finishing on this target.
+        var pidURL: URL {
+            installation.buildDirectory.appending(path: "runner-\(port)\(RunnerClient.fileSuffix(device: device)).pid")
+        }
+
+        /// What the person at the device needs to know while the runner starts there.
+        public var startNote: String? {
+            device.map { device in
+                """
+                Watch \(device): each time the runner starts, it asks for the passcode to allow UI \
+                automation, and the start fails if nobody answers.
+                """
+            }
+        }
     }
 
     public enum State: Sendable, Equatable {
@@ -76,6 +92,13 @@ public actor RunnerManager {
     private var process: Process?
     private var exitedEarly = false
     private var launchedAt: Date?
+    /// A runner.sh this manager told to stop because its runner can't come up, or
+    /// because it was still finishing long after the runner stopped.
+    private var stoppedProcessID: pid_t?
+    /// Lets a stopped runner's xcodebuild finish (see finishInBackground).
+    private var finishing: Task<Void, Never>?
+    /// The Navigation Style to put back, when this manager changed it.
+    private var originalNavigationStyle: String?
 
     public init(configuration: Configuration) {
         self.configuration = configuration
@@ -112,16 +135,84 @@ public actor RunnerManager {
         if await isUp() {
             return .ready(owned: process?.isRunning == true)
         }
-        if let process, process.isRunning {
-            if runnerReportedStop() { return .finishing }
+        if let pid = await runnerProcessID() {
+            if runnerReportedStop() {
+                // Nothing interrupts a finishing xcodebuild whose VOFocus has exited, so
+                // whoever looks next does, on the same schedule as finishInBackground.
+                if process == nil, let stopped = modified(configuration.logURL),
+                   Date().timeIntervalSince(stopped) > Self.finishLimit {
+                    stopRunnerProcess(pid)
+                }
+                return .finishing
+            }
+            if testSessionFailed() {
+                // xcodebuild says the test failed, so the runner won't come up, but on some
+                // devices it doesn't exit. Stop it rather than wait on it forever.
+                stopRunnerProcess(pid)
+                return .failed(logTail: failureReport())
+            }
             if let reason = blockingReason() { return .waitingForUser(reason) }
             return .starting
         }
         if exitedEarly {
-            let cause = lastLogError().map { "\n\nCause (from xcodebuild's log): \($0)" } ?? ""
-            return .failed(logTail: logTail() + cause)
+            return .failed(logTail: failureReport())
         }
         return .stopped
+    }
+
+    private func failureReport() -> String {
+        logTail() + (lastLogError().map { "\n\nCause (from xcodebuild's log): \($0)" } ?? "")
+    }
+
+    /// runner.sh's process for this target: this manager's, or one another VOFocus
+    /// started (or left behind when it exited), found through the pid file.
+    private func runnerProcessID() async -> pid_t? {
+        if let process, process.isRunning { return process.processIdentifier }
+        guard let text = try? String(contentsOf: configuration.pidURL, encoding: .utf8) else { return nil }
+        guard let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 1, kill(pid, 0) == 0 else {
+            try? FileManager.default.removeItem(at: configuration.pidURL)  // Left by a runner that's gone.
+            return nil
+        }
+        guard let command = try? await Shell.run(["ps", "-p", String(pid), "-o", "command="]),
+              command.status == 0, command.text.contains("scripts/runner.sh")
+        else { return nil }
+        // Only while nothing answers on the port: a runner that answers with another
+        // token or is busy is someone else's to use, which start() reports.
+        if let client = try? await client(), await client.reachability() != .down { return nil }
+        return pid
+    }
+
+    /// Asks runner.sh to stop (SIGTERM: it asks the runner to shut down, then stops
+    /// xcodebuild), once per process.
+    private func stopRunnerProcess(_ pid: pid_t) {
+        guard stoppedProcessID != pid else { return }
+        stoppedProcessID = pid
+        kill(pid, SIGTERM)
+    }
+
+    /// When this start's runner was launched, or another VOFocus's (its pid file).
+    private var launchTime: Date? {
+        launchedAt ?? modified(configuration.pidURL)
+    }
+
+    private func modified(_ url: URL) -> Date? {
+        try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+    }
+
+    /// This start's full log, or nil if there's none newer than the launch.
+    private func fullLogText() -> String? {
+        guard let launchTime, let changed = modified(configuration.fullLogURL), changed >= launchTime else { return nil }
+        return try? String(contentsOf: configuration.fullLogURL, encoding: .utf8)
+    }
+
+    /// xcodebuild reported the test as failed: the runner is gone or never came up.
+    private func testSessionFailed() -> Bool {
+        guard let text = fullLogText() else { return false }
+        return Self.testFailed(inLog: text)
+    }
+
+    static func testFailed(inLog text: String) -> Bool {
+        ["Testing failed:", "** TEST EXECUTE FAILED **", "** TEST FAILED **"].contains { text.contains($0) }
     }
 
     /// Starts the runner if needed and waits up to `wait` seconds for it. A first
@@ -138,6 +229,14 @@ public actor RunnerManager {
             current = await state()
         }
         if current == .finishing { return current }
+        if case .failed = current {
+            // A runner.sh that was just told to stop may still be stopping xcodebuild;
+            // a second xcodebuild on the same device would cut it off.
+            let exitDeadline = Date().addingTimeInterval(60)
+            while await runnerProcessID() != nil, Date() < exitDeadline {
+                try await Task.sleep(for: .seconds(1))
+            }
+        }
         if current != .starting {
             // Not ours and not answering with our token: make sure nothing else is
             // there before starting a runner that would stop it.
@@ -170,10 +269,29 @@ public actor RunnerManager {
     /// Asks the runner to shut down and waits for xcodebuild to exit, so whatever
     /// runs next (another runner, a Simulator restart) doesn't cut it short.
     public func stop(timeout: TimeInterval = 90) async -> String {
-        let wasUp = await isUp()
-        if wasUp, let client = try? await client() {
-            _ = try? await client.send("POST", "/shutdown", timeout: 10)
+        let reachability = await (try? await client())?.reachability() ?? .down
+        if reachability != .up { cachedClient = nil }
+        let wasUp = reachability == .up
+        let ours = process?.isRunning == true
+        // Ours and still building or starting: nothing to shut down yet, and VoiceOver
+        // isn't on. runner.sh stops xcodebuild on SIGTERM.
+        if ours, reachability == .down, !runnerReportedStop(), let process {
+            process.terminate()
+            await waitForExit(process, seconds: 45)
+            self.process = nil
+            return "Stopped the runner, which wasn't answering yet (runner.sh asks it to shut down first, in case it is up)."
         }
+        // Ours but busy with a request (Ctrl-C mid-walk): the runner handles one at a
+        // time, so the shutdown waits behind it.
+        let busy = ours && reachability == .busy
+        let restored = wasUp || busy ? await restoreNavigationStyle().map { $0 + " " } ?? "" : ""
+        if wasUp || busy, let client = try? await client() {
+            _ = try? await client.send("POST", "/shutdown", timeout: busy ? 60 : 10)
+        }
+        return restored + (await finishStopping(wasUp: wasUp, timeout: timeout))
+    }
+
+    private func finishStopping(wasUp: Bool, timeout: TimeInterval) async -> String {
         guard let process else {
             return wasUp ? "Asked the runner to shut down (it was started elsewhere)." : "No runner was running."
         }
@@ -196,7 +314,10 @@ public actor RunnerManager {
                 of cutting it off. runner_status says "finishing" until then.
                 """
         }
+        // SIGTERM to runner.sh, which tries the shutdown once more, then stops xcodebuild.
+        // Wait for it, so a host that exits next doesn't leave it running.
         process.terminate()
+        await waitForExit(process, seconds: 45)
         self.process = nil
         return """
             The runner didn't answer the shutdown within \(Int(timeout)) s, so it was terminated. \
@@ -204,17 +325,28 @@ public actor RunnerManager {
             """
     }
 
-    /// Waits for a stopped runner's xcodebuild to exit, and interrupts it if it's still
-    /// running after five minutes.
+    private func waitForExit(_ process: Process, seconds: TimeInterval) async {
+        let deadline = Date().addingTimeInterval(seconds)
+        while process.isRunning, Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
+    /// How long a stopped runner's xcodebuild may take to finish with the device.
+    static let finishLimit: TimeInterval = 300
+
+    /// Waits for a stopped runner's xcodebuild to exit, and stops it if it's still
+    /// running after five minutes. A host that exits waits for this first
+    /// (shutdownIfOwned), so xcodebuild isn't left running with no limit.
     private func finishInBackground(_ process: Process) {
-        Task {
-            let deadline = Date().addingTimeInterval(300)
+        finishing = Task {
+            let deadline = Date().addingTimeInterval(Self.finishLimit)
             while process.isRunning, Date() < deadline {
                 try? await Task.sleep(for: .seconds(2))
             }
             if process.isRunning {
-                // SIGINT, which runner.sh passes on to xcodebuild as gently as it can.
-                process.interrupt()
+                // SIGTERM, which runner.sh passes on to xcodebuild.
+                process.terminate()
                 let log = configuration.logURL
                 let note = """
                     VOFocus: xcodebuild was still running 5 minutes after the runner stopped, so it \
@@ -233,13 +365,20 @@ public actor RunnerManager {
 
     private func clearFinished(_ finished: Process) {
         if process === finished, !finished.isRunning { process = nil }
+        finishing = nil
     }
 
     /// Whether this run's runner said it stopped, which it does after turning
     /// VoiceOver off.
     private func runnerReportedStop() -> Bool {
         guard let text = try? String(contentsOf: configuration.logURL, encoding: .utf8) else { return false }
-        return text.contains("VOFOCUS_STOPPED")
+        return Self.reportedStop(inLog: text)
+    }
+
+    /// The runner's own line, not a mention of it: other log lines can carry text
+    /// from requests.
+    static func reportedStop(inLog text: String) -> Bool {
+        text.split(whereSeparator: \.isNewline).contains { $0.trimmingCharacters(in: .whitespaces) == "VOFOCUS_STOPPED" }
     }
 
     private func launch(freshSimulator: Bool) throws {
@@ -258,6 +397,8 @@ public actor RunnerManager {
             "VOFOCUS_BUILD_DIR": configuration.installation.buildDirectory.path,
             "SIM_NAME": configuration.simulator,
             "FRESH_SIM": freshSimulator ? "1" : "0",
+            // The host handles Ctrl-C itself: it puts settings back before stopping.
+            "VOFOCUS_HOST_HANDLES_INT": "1",
         ])
         // Never inherit stdout: for an MCP server it carries the protocol.
         process.standardOutput = handle
@@ -271,10 +412,14 @@ public actor RunnerManager {
         launchedAt = Date()
         try process.run()
         self.process = process
+        try? String(process.processIdentifier).write(to: configuration.pidURL, atomically: true, encoding: .utf8)
     }
 
     private func markExited() async {
         guard let process else { return }
+        if (try? String(contentsOf: configuration.pidURL, encoding: .utf8)) == String(process.processIdentifier) {
+            try? FileManager.default.removeItem(at: configuration.pidURL)
+        }
         // Exiting before ever answering on the port is a failed start.
         if !(await isUp()) && process.terminationStatus != 0 {
             exitedEarly = true
@@ -287,13 +432,8 @@ public actor RunnerManager {
     private func blockingReason() -> String? {
         // runner.sh passes only VOFocus lines through to our log; xcodebuild's own
         // messages, such as the locked-device one, are in its full log.
-        let fullLog = configuration.fullLogURL
         // Ignore a log left over from an earlier run.
-        guard let launchedAt,
-              let modified = try? fullLog.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
-              modified >= launchedAt
-        else { return nil }
-        let tail = (try? String(contentsOf: fullLog, encoding: .utf8))?.suffix(6000) ?? ""
+        guard let tail = fullLogText()?.suffix(6000) else { return nil }
         if tail.contains("device is locked") {
             let device = configuration.device ?? "the device"
             return "Unlock \(device) to continue: Xcode can't start the runner while it's locked."
@@ -304,13 +444,7 @@ public actor RunnerManager {
     /// The last error xcodebuild reported in this start's full log, with what to do
     /// about it when it's a known one; while starting, it's often the only clue.
     public func lastLogError() -> String? {
-        let fullLog = configuration.fullLogURL
-        guard let launchedAt,
-              let modified = try? fullLog.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
-              modified >= launchedAt,
-              let text = try? String(contentsOf: fullLog, encoding: .utf8)
-        else { return nil }
-        return Self.lastError(inLog: text)
+        fullLogText().flatMap(Self.lastError(inLog:))
     }
 
     static func lastError(inLog text: String) -> String? {
@@ -334,9 +468,10 @@ public actor RunnerManager {
     /// What to do about errors that starting on a device commonly hits.
     static let hints: KeyValuePairs<String, String> = [
         "enabling automation mode": """
-            The device didn't allow UI automation: turn on Settings > Developer > Enable UI \
-            Automation, keep it unlocked, and answer any prompt on it (it can ask for the passcode). \
-            If it keeps happening, restart the device.
+            The device didn't allow UI automation in time. Usually nobody entered the passcode \
+            it asks for each time the runner starts: start again and watch the device. Otherwise \
+            check that Settings > Developer > Enable UI Automation is on and the device stays \
+            unlocked. If it keeps happening, restart the device.
             """,
         "not been explicitly trusted": """
             Trust the developer on the device: Settings > General > VPN & Device Management, \
@@ -432,10 +567,49 @@ public actor RunnerManager {
         return nil
     }
 
-    /// Stops the runner if this manager started it. Call when the host process exits.
-    public func shutdownIfOwned() async {
-        if process != nil {
-            _ = await stop(timeout: 30)
+    // MARK: - Navigation Style
+
+    /// Sets VoiceOver's Navigation Style and remembers the original, which stop() and
+    /// shutdownIfOwned() put back.
+    public func setNavigationStyle(_ style: String) async throws -> RunnerClient.NavigationStyle {
+        let result = try await client().navigationStyle(set: style)
+        if originalNavigationStyle == nil {
+            if result.previous != result.style { originalNavigationStyle = result.previous }
+        } else if originalNavigationStyle == result.style {
+            originalNavigationStyle = nil  // Set back already.
         }
+        return result
+    }
+
+    /// Puts back the Navigation Style this manager changed. Returns what happened, or
+    /// nil if it changed nothing.
+    public func restoreNavigationStyle() async -> String? {
+        guard let original = originalNavigationStyle else { return nil }
+        // Cleared first: a second caller while this one waits (Ctrl-C during the run's
+        // own cleanup) has nothing to do.
+        originalNavigationStyle = nil
+        do {
+            _ = try await client().navigationStyle(set: original)
+            return "Put VoiceOver's Navigation Style back to \(original)."
+        } catch {
+            originalNavigationStyle = original
+            return """
+                Couldn't put VoiceOver's Navigation Style back to \(original) (\(error)): change it in \
+                Settings > Accessibility > VoiceOver > Navigation Style.
+                """
+        }
+    }
+
+    /// Call when the host process exits: puts back the Navigation Style if this
+    /// manager changed it, stops the runner if this manager started it, and waits for
+    /// a stopped runner's xcodebuild to finish with the device (up to 5 minutes), so
+    /// it isn't left running. `progress` hears what it's waiting for.
+    public func shutdownIfOwned(progress: (@Sendable (String) -> Void)? = nil) async {
+        if let restored = await restoreNavigationStyle() { progress?(restored) }
+        if process != nil {
+            let message = await stop(timeout: 30)
+            if !message.hasPrefix("Runner stopped") { progress?(message) }
+        }
+        await finishing?.value
     }
 }

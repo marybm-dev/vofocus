@@ -22,4 +22,40 @@ import Testing
     @Test func keepsAnUnknownErrorAsIs() {
         #expect(RunnerManager.lastError(inLog: "x\nerror: Something new\ny") == "error: Something new")
     }
+
+    @Test func stopNeedsTheRunnersOwnLine() {
+        #expect(RunnerManager.reportedStop(inLog: "VOFOCUS POST /shutdown -> 200 (3 ms)\r\nVOFOCUS_STOPPED\r\n"))
+        #expect(RunnerManager.reportedStop(inLog: "a\nVOFOCUS_STOPPED"))
+        // A label or bundle ID that mentions it isn't the runner stopping.
+        #expect(!RunnerManager.reportedStop(inLog: "VOFOCUS launch: com.example.VOFOCUS_STOPPED failed"))
+        #expect(!RunnerManager.reportedStop(inLog: ""))
+    }
+
+    @Test func recognizesAFailedTestSession() {
+        #expect(RunnerManager.testFailed(inLog: "Testing failed:\n\tsomething"))
+        #expect(RunnerManager.testFailed(inLog: "** TEST EXECUTE FAILED **"))
+        #expect(!RunnerManager.testFailed(inLog: "VOFOCUS_READY port=8740\n** TEST EXECUTE SUCCEEDED **"))
+    }
+}
+
+@Suite struct AllowlistTests {
+    let phone = DeviceCheck.Device(name: "Test iPhone", udid: "00000000-0000000000000001", osVersion: "27.2",
+                                   paired: true, developerMode: true)
+
+    @Test func unsetAllowsAnyDevice() {
+        #expect(DeviceCheck.allowlist(nil) == nil)
+        #expect(DeviceCheck.allowlist(" , ") == nil)
+        #expect(DeviceCheck.allows(phone, allowlist: nil))
+    }
+
+    @Test func matchesByNameOrUDID() {
+        #expect(DeviceCheck.allowlist("Test iPhone, 00000000-0000000000000009") == ["Test iPhone", "00000000-0000000000000009"])
+        #expect(DeviceCheck.allows(phone, allowlist: ["Test iPhone"]))
+        #expect(DeviceCheck.allows(phone, allowlist: ["00000000-0000000000000001"]))
+        #expect(!DeviceCheck.allows(phone, allowlist: ["simulator"]))
+    }
+
+    @Test func theServersOwnDeviceIsAlwaysAllowed() {
+        #expect(DeviceCheck.allows(phone, allowlist: ["simulator"], fixed: "Test iPhone"))
+    }
 }

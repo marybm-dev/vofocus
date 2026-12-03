@@ -68,16 +68,38 @@ security design.
   - Launch installed apps by bundle ID.
   - Tap, type, swipe and read the accessibility tree of the app under test.
   - Turn VoiceOver on and off.
-  - Read what VoiceOver says.
+  - Read what VoiceOver says, and turn its rotor.
+  - Change VoiceOver's **Navigation Style** (flat or grouped) by driving the Settings
+    app. The setting persists, so the CLI and MCP server remember the original and
+    put it back when the runner stops, when the MCP session ends, and on Ctrl-C.
+  - **Errors:** a failed XCUI call comes back in the response with XCUITest's
+    description, which can include element labels.
   - **Scope:** this is XCUITest's normal reach on a device in developer mode with
     UI Automation enabled. It isn't more than that.
 - **Lifetime:** the runner stops on `POST /shutdown`, when the CLI finishes (unless
   `--keep-runner`), when the MCP server exits, or when the test process is stopped.
+  - **Finishing:** on some devices `xcodebuild` takes minutes to close its test
+    session after the runner has stopped and turned VoiceOver off. VOFocus lets it
+    finish, for up to 5 minutes, then stops it. A CLI or MCP server that exits
+    meanwhile waits for it first. If it's killed instead, the next VOFocus to start
+    on that device finds the leftover `runner.sh` through its pid file
+    (`runner-<port>[-<device>].pid`, checked to be `runner.sh`) and waits for it, or
+    stops it once the limit has passed.
+  - **A failed start:** when `xcodebuild` reports the test failed but doesn't exit,
+    VOFocus stops it instead of waiting on it.
 
 ## Commands VOFocus runs on the Mac
 
-- **Fixed tools:** the CLI and MCP server run only `xcrun` (`simctl`, `devicectl`),
-  `xcodebuild`, `scripts/runner.sh` and `plutil`.
+- **Fixed tools:** the CLI and MCP server run only:
+  - `xcrun simctl` and `xcrun devicectl` (Simulators, devices, installs, readiness
+    checks),
+  - `scripts/runner.sh` (with `bash`),
+  - `defaults export com.apple.dt.Xcode` (`vofocus setup` only, to list the
+    development teams Xcode knows),
+  - `ps` (to confirm a pid file belongs to `runner.sh`).
+- **In the scripts:** `xcodebuild`, `xcodegen` and `plutil` (building), `openssl rand`
+  (the token), `curl` (`POST /shutdown` to the runner, on loopback or the tunnel),
+  and `codesign` and `PlistBuddy` (`brand-runner.sh`).
 - **No shell:** arguments are passed as an argument list, never through a shell.
 - **Scenario values:** a scenario's values (an app path to install, launch arguments,
   `${VARIABLE}` from the environment) become arguments or request fields. They're
@@ -105,19 +127,22 @@ security design.
 | Data | Where | Kept |
 | --- | --- | --- |
 | Runner token | `build/runner-<port>[-<device>].token` (checkout) or `~/Library/Caches/vofocus` (installed), mode `0600` | Replaced each run |
-| Runner log (requests: method, path, status, time) | Same build folder | Previous run kept |
+| Runner log (requests: method, path, status, time; that an XCUI call failed, without its text) | Same build folder | Previous run kept |
+| `xcodebuild` log (build and test output, including signing errors, which can name the team) | Same build folder | Previous run kept |
+| Runner pid file | Same build folder | While `runner.sh` runs |
 | Scenario results, JUnit | Printed, or the file you name | Until you delete it |
 | Audio recordings (WAV) and timelines (JSON), only with `--audio` or `audio_start` | The folder you name, or `<build>/audio/` for the MCP server | Until you delete them |
 
-Request bodies (text typed into the app, element labels) aren't logged. Scenario
-results include what VoiceOver said, which is the app's on-screen text.
+Request bodies (text typed into the app, element labels) aren't logged, nor are XCUI
+failure descriptions, which go only to the client in the response. Scenario results
+include what VoiceOver said, which is the app's on-screen text.
 
 ## Permissions
 
 | Permission | Needed for | Granted to |
 | --- | --- | --- |
 | Settings → Developer → **Enable UI Automation** (device) | Running the XCUITest runner on a device | The device |
-| A development team that can sign apps (device) | Installing the runner on a device | `vofocus setup` saves the team ID to `~/.config/vofocus/signing.xcconfig` |
+| A development team that can sign apps (device) | Installing the runner on a device | `vofocus setup` reads the teams' IDs, names and types from Xcode's preferences, and saves the chosen team ID to `~/.config/vofocus/signing.xcconfig` |
 | **System audio recording** (macOS) | Audio on the Simulator: recording VoiceOver's two Simulator processes, never the microphone | The app that runs VOFocus (such as Terminal) |
 | **Camera** (macOS) | Audio on a device: macOS lists a USB-connected iPhone's audio under camera access. No camera is opened, and macOS shows the camera indicator while recording | The app that runs VOFocus |
 
@@ -133,14 +158,17 @@ See [AUDIO.md](AUDIO.md#privacy).
 
 ## Supply chain
 
-- **Dependencies:** Yams 5.4.0, pinned by commit in `Host/Package.resolved`. There
+- **Dependencies:** Yams 6.2.2, pinned by commit in `Host/Package.resolved`. There
   are no other third-party packages; the JSON-RPC (MCP) layer and the option parsing
   are written in this repository.
 - **Build tools:** Xcode 27 and XcodeGen, which generates the Xcode project.
 - **Install:** the Homebrew formula builds from a tagged source archive checked by
   SHA-256 ([RELEASING.md](RELEASING.md)).
-- **CI:** the workflow's actions are pinned to commit SHAs, and its token can only
-  read the repository. Dependabot proposes updates.
+- **CI:** the workflows' actions are pinned to commit SHAs, their token can only read
+  the repository, and checkout doesn't keep it. Dependabot proposes updates. Every
+  push and pull request runs `scripts/check-private-ids.sh`, which fails on a real
+  device UDID in the repository (on a Mac it also checks the names and UDIDs of the
+  devices that Mac knows).
 
 ## Using it at a company
 
@@ -156,5 +184,17 @@ Things to know:
 
 - **Agent control:** an agent with the MCP server can drive the Simulator or device
   like a UI test can. Give agents the same trust you'd give a UI test suite.
+- **Which device:** with `runner_start`'s `device`, an agent can choose any iPhone or
+  iPad this Mac knows that is paired, in Developer Mode and unlocked, including
+  someone's own phone if it was ever set up for development, and the runner is signed
+  with the saved team to install there. To limit that, register the server with
+  `VOFOCUS_DEVICES` (names or UDIDs, comma-separated). `VOFOCUS_DEVICES=simulator`
+  allows no device. A device set with `VOFOCUS_DEVICE` is always allowed. An agent
+  with a shell can still run `vofocus run --device`, so this is for setups that limit
+  agents through MCP tools.
+- **What the agent sees:** device names and UDIDs (the `devices` tool), errors from
+  `xcodebuild`'s log while the runner starts, and, if it runs `vofocus setup` itself
+  (not in a terminal), the IDs and names of the development teams in Xcode, which can
+  include an employer's.
 - **CI artifacts:** they can include VoiceOver's speech (the app's on-screen text)
   and, with audio on, recordings. Treat them like screenshots of the app.

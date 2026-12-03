@@ -104,6 +104,25 @@ public enum DeviceCheck {
         return try? Data(contentsOf: json)
     }
 
+    // MARK: - Allowed devices
+
+    /// Parses an allowlist such as VOFOCUS_DEVICES: names or UDIDs separated by commas.
+    /// Unset or empty allows any device (nil); "simulator" alone allows none.
+    public static func allowlist(_ value: String?) -> [String]? {
+        let entries = (value ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        return entries.isEmpty ? nil : entries
+    }
+
+    /// Whether `allowlist` (nil: anything) lets `device` be chosen. `fixed`, a device
+    /// configured by whoever set up the server, is always allowed.
+    public static func allows(_ device: Device, allowlist: [String]?, fixed: String? = nil) -> Bool {
+        guard let allowlist else { return true }
+        let ids = [device.name, device.udid]
+        if let fixed, ids.contains(fixed) { return true }
+        return allowlist.contains { ids.contains($0) }
+    }
+
     // MARK: - Teams
 
     public struct Team: Sendable, Equatable {

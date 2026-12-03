@@ -127,8 +127,8 @@ SIGHUP). It leaves alone a runner it didn't start, such as one from `scripts/run
 
 **Settings** (environment): `VOFOCUS_ROOT` (a checkout to use; not needed when
 installed), `VOFOCUS_BUILD_DIR` (where the runner is built and its logs and tokens go),
-`VOFOCUS_PORT` (8740), `VOFOCUS_SIMULATOR` ("iPhone 18 Pro"), `VOFOCUS_DEVICE` and
-`DEVELOPER_DIR`.
+`VOFOCUS_PORT` (8740), `VOFOCUS_SIMULATOR` ("iPhone 18 Pro"), `VOFOCUS_DEVICE`,
+`VOFOCUS_DEVICES` (see below) and `DEVELOPER_DIR`.
 
 **On a device:** one server covers the Simulator and your devices. The `devices` tool
 lists the iPhones and iPads this Mac knows and whether each is ready; the agent asks
@@ -136,7 +136,10 @@ you which to use and passes it to `runner_start` as `device` (`"simulator"` swit
 back). Nothing is saved: each session starts on the Simulator, or on `VOFOCUS_DEVICE`
 if you registered the server with one. The server reaches the runner over the
 CoreDevice tunnel, with no port forwarding. Run `vofocus setup` once first, to choose
-the team that signs the runner.
+the team that signs the runner. Each start asks for the device's passcode on the device
+to allow UI automation, so keep an eye on it. To limit which devices an agent can
+choose, set `VOFOCUS_DEVICES` to their names or UDIDs, comma-separated
+([security model](docs/SECURITY-MODEL.md#using-it-at-a-company)).
 
 `scripts/mcp_smoke.py` checks the whole flow end to end, on the Simulator or (with
 `VOFOCUS_DEVICE`) a device.

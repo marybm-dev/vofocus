@@ -139,6 +139,7 @@ func note(_ message: String) {
 /// Starts the runner (or attaches to one) and waits until it's ready.
 func readyRunner(_ manager: RunnerManager) async throws -> RunnerClient {
     note("Starting the runner on \(manager.configuration.targetDescription)…")
+    if let startNote = manager.configuration.startNote { note(startNote) }
     let started = Date()
     var lastNote: String?
     while true {
@@ -208,29 +209,20 @@ func missingApp(_ scenario: Scenario, _ manager: RunnerManager) async -> Scenari
 // MARK: - Navigation Style
 
 /// With --navigation-style, sets VoiceOver's Navigation Style in the device's Settings
-/// for the run. Returns the style to put back afterwards, or nil if nothing changed.
-func applyNavigationStyle(_ options: Options, _ client: RunnerClient) async throws -> String? {
-    guard let wanted = options.navigationStyle else { return nil }
-    let result = try await client.navigationStyle(set: wanted)
+/// for the run. The manager remembers the original and puts it back
+/// (restoreNavigationStyle, or when the runner stops, also after Ctrl-C).
+func applyNavigationStyle(_ options: Options, _ manager: RunnerManager) async throws {
+    guard let wanted = options.navigationStyle else { return }
+    let result = try await manager.setNavigationStyle(wanted)
     guard result.previous != result.style else {
         note("VoiceOver's Navigation Style is already \(wanted).")
-        return nil
+        return
     }
     note("Set VoiceOver's Navigation Style to \(wanted) (was \(result.previous)); it's put back after the run.")
-    return result.previous
 }
 
-func restoreNavigationStyle(_ previous: String?, _ client: RunnerClient) async {
-    guard let previous else { return }
-    do {
-        _ = try await client.navigationStyle(set: previous)
-        note("Put VoiceOver's Navigation Style back to \(previous).")
-    } catch {
-        note("""
-            Couldn't put VoiceOver's Navigation Style back to \(previous): \(error). Change it in \
-            Settings > Accessibility > VoiceOver > Navigation Style.
-            """)
-    }
+func restoreNavigationStyle(_ manager: RunnerManager) async {
+    if let message = await manager.restoreNavigationStyle() { note(message) }
 }
 
 /// Why a scenario can't run with this run's Navigation Style, or nil if it can.
@@ -245,14 +237,60 @@ func navigationStyleMismatch(_ scenario: Scenario, _ options: Options) -> String
 /// --keep-runner), also when `body` throws: a failed install or a runner that never
 /// came up would otherwise leave it running, with VoiceOver on.
 func stoppingRunner<T>(_ manager: RunnerManager, _ options: Options, _ body: () async throws -> T) async throws -> T {
+    let interrupts = handleInterrupts(manager, options)
+    defer {
+        interrupts.cancel()
+        signal(SIGINT, SIG_DFL)
+    }
     do {
         let value = try await body()
-        if !options.keepRunner { await manager.shutdownIfOwned() }
+        await stopIfInterrupted()
+        if !options.keepRunner { await manager.shutdownIfOwned(progress: note) }
         return value
     } catch {
-        if !options.keepRunner { await manager.shutdownIfOwned() }
+        await stopIfInterrupted()
+        if !options.keepRunner { await manager.shutdownIfOwned(progress: note) }
         throw error
     }
+}
+
+/// Set on the first Ctrl-C. Only the signal handler's serial queue sets it.
+final class Flag: @unchecked Sendable { var isSet = false }
+let interrupted = Flag()
+
+/// After Ctrl-C, the run's own results are beside the point: wait for the handler,
+/// which cleans up and exits with 130.
+func stopIfInterrupted() async {
+    while interrupted.isSet { try? await Task.sleep(for: .seconds(60)) }
+}
+
+/// Ctrl-C during a run puts back what the run changed and stops the runner (so
+/// VoiceOver turns off) before quitting; runner.sh leaves Ctrl-C to us. A second
+/// Ctrl-C quits at once.
+func handleInterrupts(_ manager: RunnerManager, _ options: Options) -> any DispatchSourceSignal {
+    signal(SIGINT, SIG_IGN)
+    let stopping = interrupted
+    let source = DispatchSource.makeSignalSource(signal: SIGINT, queue: DispatchQueue(label: "vofocus.interrupts"))
+    source.setEventHandler {
+        if stopping.isSet {
+            note("Quitting now. VoiceOver may still be on: turn it off in Settings > Accessibility > VoiceOver.")
+            exit(130)
+        }
+        stopping.isSet = true
+        note(options.keepRunner
+             ? "Stopping: putting settings back (Ctrl-C again to quit now)…"
+             : "Stopping: putting settings back and turning VoiceOver off (Ctrl-C again to quit now)…")
+        Task {
+            if options.keepRunner {
+                await restoreNavigationStyle(manager)
+            } else {
+                await manager.shutdownIfOwned(progress: note)
+            }
+            exit(130)
+        }
+    }
+    source.resume()
+    return source
 }
 
 // MARK: - Commands
@@ -278,13 +316,13 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
     let onDevice = manager.configuration.device != nil
     let client = try await readyRunner(manager)
     let runner = ScenarioRunner(client: client)
-    let restoreStyle = try await applyNavigationStyle(options, client)
     do {
+        try await applyNavigationStyle(options, manager)
         let results = try await runScenarios(scenarios, options, manager, runner, onDevice: onDevice)
-        await restoreNavigationStyle(restoreStyle, client)
+        await restoreNavigationStyle(manager)
         return results
     } catch {
-        await restoreNavigationStyle(restoreStyle, client)
+        await restoreNavigationStyle(manager)
         throw error
     }
 }
@@ -300,6 +338,7 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
     }
 
     for scenario in scenarios {
+        if interrupted.isSet { break }
         if scenario.deviceOnly && !onDevice {
             let skipped = ScenarioResult(scenario: scenario, steps: [], seconds: 0, skipped: "device only", attempts: 0)
             Report.print(skipped)
@@ -330,9 +369,10 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
             } else {
                 result = await runner.run(scenario)
             }
-        } while !result.passed && attempts <= max(options.retries, scenario.retries)
+        } while !result.passed && attempts <= max(options.retries, scenario.retries) && !interrupted.isSet
         result = ScenarioResult(scenario: result.scenario, steps: result.steps, seconds: result.seconds,
                                 skipped: nil, attempts: attempts, started: result.started)
+        if interrupted.isSet { break }
         Report.print(result)
         if let report = heard as? AudioReport { report.print(for: result) }
         results.append(result)
@@ -354,16 +394,16 @@ func recordCommand(_ options: Options) async throws -> Int32 {
     }
     let result = try await stoppingRunner(manager, options) {
         let client = try await readyRunner(manager)
-        let restoreStyle = try await applyNavigationStyle(options, client)
         let runner = ScenarioRunner(client: client)
         do {
+            try await applyNavigationStyle(options, manager)
             try await installIfNeeded(scenario, manager: manager)
             var result = await missingApp(scenario, manager)
             if result == nil { result = await runner.run(scenario) }
-            await restoreNavigationStyle(restoreStyle, client)
+            await restoreNavigationStyle(manager)
             return result!
         } catch {
-            await restoreNavigationStyle(restoreStyle, client)
+            await restoreNavigationStyle(manager)
             throw error
         }
     }
