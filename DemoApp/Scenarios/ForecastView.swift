@@ -8,7 +8,8 @@ import SwiftUI
 /// - With `-VOTip YES`, a tip bubble ("Tap for More Detail") sits over Saturday's row,
 ///   so a tap on the row lands on the tip and nothing opens.
 ///
-/// The rows start below the fold, after an hourly list.
+/// The rows start below the fold, after a 24-item hourly container: the rotor's
+/// Containers (or Headings) setting gets past it in one swipe.
 struct ForecastView: View {
     struct Day: Identifiable {
         let name: String
@@ -37,9 +38,13 @@ struct ForecastView: View {
                 Text("Forecast")
                     .font(.title)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(0..<24, id: \.self) { hour in
-                    Text("\(hour):00, \(50 + hour % 8)°")
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(0..<24, id: \.self) { hour in
+                        Text("\(hour):00, \(50 + hour % 8)°")
+                    }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Hourly Forecast")
                 Text("10-Day Forecast")
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
@@ -48,6 +53,8 @@ struct ForecastView: View {
                         row(day)
                     }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Daily Forecast")
                 .overlay(alignment: .top) {
                     if showsTip { tip.offset(y: rowHeight + 10) }
                 }

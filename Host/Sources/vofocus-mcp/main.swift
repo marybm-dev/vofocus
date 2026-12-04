@@ -57,8 +57,10 @@ let instructions = """
     focus, so VoiceOver just reads the element again. If vo_activate's note says something \
     covers the element, close that first. On an adjustable element (a slider, a date or \
     day picker, a page control) vo_swipe up/down changes the value, such as the next day, \
-    without going back to a list. vo_rotor Headings, then vo_swipe down, jumps from \
-    heading to heading. Use vo_walk when the order is what you're checking, with max to \
+    without going back to a list. To get past a long container, such as a list, \
+    collection or carousel, don't swipe through every item: vo_rotor Containers, then vo_swipe down, \
+    jumps to the next container; vo_rotor Headings does the same from heading to \
+    heading. Use vo_walk when the order is what you're checking, with max to \
     keep it short.
 
     To hear what VoiceOver actually says and plays (Simulator, experimental, a few seconds \

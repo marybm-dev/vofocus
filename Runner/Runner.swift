@@ -538,29 +538,33 @@ final class Runner {
         }
         var notes: [String] = []
         if !covering.isEmpty {
-            notes.append("""
-                Something covers it where VOFocus taps (its center): \(covering.joined(separator: ", ")). \
-                The tap may have gone to that instead; VoiceOver's own double tap would still reach \
-                the element. Close or move what covers it, then activate again.
+            let covers = "Something covers it where VOFocus taps (its center): \(covering.joined(separator: ", "))."
+            notes.append(changed ? """
+                \(covers) The screen changed, so the tap probably reached the element anyway; \
+                vo_speech or ui_tree shows what opened.
+                """ : """
+                \(covers) The tap may have gone to that instead; VoiceOver's own double tap would \
+                still reach the element. Close or move what covers it, then activate again.
                 """)
         }
         if !changed { notes.append("Nothing on screen changed after the double tap.") }
         return Activated(heard: heard, screenChanged: changed, note: notes.isEmpty ? nil : notes.joined(separator: " "))
     }
 
-    /// The app's elements (type, label, value, frame), for telling whether the screen
-    /// changed. Nil without a snapshot, which counts as no change.
+    /// The app's elements (type, label, value), sorted, for telling whether the screen
+    /// changed. Frames are left out: XCUI scrolls the element into view before tapping,
+    /// which moves everything without anything opening. Nil without a snapshot, which
+    /// counts as no change.
     private static func fingerprint(_ app: XCUIApplication) -> [String]? {
         guard let root = try? app.snapshot() else { return nil }
         var lines: [String] = []
         func visit(_ node: any XCUIElementSnapshot) {
-            let f = node.frame
             let value = node.value.map { "\($0)" } ?? ""
-            lines.append("\(node.elementType.rawValue)|\(node.label)|\(value)|\(Int(f.minX)),\(Int(f.minY)),\(Int(f.width)),\(Int(f.height))")
+            lines.append("\(node.elementType.rawValue)|\(node.label)|\(value)")
             node.children.forEach(visit)
         }
         visit(root)
-        return lines
+        return lines.sorted()
     }
 
     /// Finds the element VoiceOver is on by matching its last speech against labels

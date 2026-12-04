@@ -94,8 +94,10 @@ struct ElementSurroundings {
     /// innermost first. VoiceOver often reads a row by its container's label ("Saturday,
     /// Mostly Clear, …") while XCUI shows the button inside ("Sat, 46°, 59°").
     let labels: [String]
-    /// Elements after it in the tree that cover its center, which is where XCUI taps:
-    /// usually something floating over it, such as a tip or a banner.
+    /// Other elements that cover its center, which is where XCUI taps: usually
+    /// something floating over it, such as a tip or a banner. The tree's order isn't
+    /// the drawing order (SwiftUI sorts it for VoiceOver), so ones before it count too,
+    /// unless they enclose its whole frame, as a background behind it does.
     let coveredBy: [String]
 
     init?(of element: XCUIElement, in app: XCUIApplication) {
@@ -118,31 +120,29 @@ struct ElementSurroundings {
         func describable(_ node: any XCUIElementSnapshot) -> Bool {
             !node.label.isEmpty || !node.identifier.isEmpty || node.children.contains(where: describable)
         }
+        func find(_ node: any XCUIElementSnapshot) {
+            guard found == nil else { return }
+            if isTarget(node) { found = path; return }
+            path.append(node)
+            node.children.forEach(find)
+            path.removeLast()
+        }
+        find(root)
+        guard let ancestors = found else { return nil }
+
+        var passed = false
         func visit(_ node: any XCUIElementSnapshot) {
-            if found == nil {
-                if isTarget(node) {
-                    found = path
-                    return  // Its own subtree doesn't cover it.
-                }
-                path.append(node)
-                node.children.forEach(visit)
-                path.removeLast()
-                return
-            }
-            // After the element in the tree, so drawn over it.
-            guard node.frame.contains(center) else {
-                node.children.forEach(visit)
-                return
-            }
+            if isTarget(node) { passed = true; return }  // Its own subtree doesn't cover it.
+            let isAncestor = ancestors.contains { $0 === node }
             let area = node.frame.width * node.frame.height
-            if area < screenArea / 2, describable(node) {
+            if !isAncestor, node.frame.contains(center), area < screenArea / 2, describable(node),
+               passed || !node.frame.insetBy(dx: -1, dy: -1).contains(frame) {
                 covering.append(node)  // The outermost one; its contents go in its description.
             } else {
                 node.children.forEach(visit)
             }
         }
         visit(root)
-        guard let ancestors = found else { return nil }
 
         let area = frame.width * frame.height
         let enclosing = ancestors.reversed().filter { node in
