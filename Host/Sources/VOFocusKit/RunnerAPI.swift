@@ -118,9 +118,22 @@ extension RunnerClient {
     /// a runner older than this, or with VoiceOver off).
     @discardableResult
     public func activate(_ element: ElementQuery?) async throws -> [String] {
+        try await activation(element).heard ?? []
+    }
+
+    public struct Activation: Decodable, Sendable {
+        /// Each new thing VoiceOver said while activating, in order.
+        public let heard: [String]?
+        /// Whether anything on screen changed (nil from older runners).
+        public let screenChanged: Bool?
+        /// What may have gone wrong, such as something covering the element.
+        public let note: String?
+    }
+
+    /// Activates an element (or the one VoiceOver is on) and returns what happened.
+    public func activation(_ element: ElementQuery?) async throws -> Activation {
         struct Body: Encodable { let element: ElementQuery? }
-        let result: Heard = try await call("POST", "/vo/activate", body: Body(element: element))
-        return result.heard ?? []
+        return try await call("POST", "/vo/activate", body: Body(element: element))
     }
 
     public struct SwipeResult: Decodable, Sendable {

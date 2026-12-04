@@ -102,7 +102,9 @@ claude mcp add vofocus --env VOFOCUS_ROOT="$PWD" -- "$PWD/Host/.build/release/vo
 ```
 
 Put the server's name before `--env`/`-e`, which takes several values and would swallow
-the name. Restart the agent session after adding or changing a server.
+the name. Restart the agent session after adding or changing a server, and after
+`brew upgrade vofocus` or a rebuild: a running server keeps its old version until then.
+It notices when that happens and says so in its tool results.
 
 | Tool | What it does |
 |---|---|

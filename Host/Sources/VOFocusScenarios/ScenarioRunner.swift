@@ -160,8 +160,11 @@ public struct ScenarioRunner: Sendable {
             return check(expectation, try await client.focus(element).utterance)
 
         case .activate(let element):
-            var result = StepResult(step: step, outcome: .passed, detail: "", observed: nil)
-            result.heard = try await client.activate(element)
+            // The note says when something covered the element, which explains a later
+            // step's failure.
+            let activation = try await client.activation(element)
+            var result = StepResult(step: step, outcome: .passed, detail: activation.note ?? "", observed: nil)
+            result.heard = activation.heard ?? []
             return result
 
         case .speech(let expectation, let timeout):

@@ -168,6 +168,17 @@ def main():
         text, is_error = client.tool("ui_tree")
         check("ui_tree outline shows the error text", 'staticText "Name is required" #error' in text, text)
 
+        print("== Covered element")
+        # A tip covers Saturday's row: the double tap goes to the tip, and the response
+        # has to say so instead of looking like it worked.
+        tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "forecast", "-VOTip", "YES"])
+        covered, is_error = tool_json(client, "vo_activate", element={"label": "Sat, 46°, 59°"})
+        check("vo_activate names what covers the row", not is_error and "TipView" in (covered.get("note") or ""), covered)
+        check("vo_activate says nothing changed", covered.get("screenChanged") is False, covered)
+        tool_json(client, "vo_activate", element={"identifier": "tip.close"})
+        opened, is_error = tool_json(client, "vo_activate", element={"label": "Sat, 46°, 59°"})
+        check("with the tip closed, the row opens", not is_error and opened.get("screenChanged") is True, opened)
+
         if os.environ.get("SKIP_AUDIO") != "1":
             print("== Audio (experimental; SKIP_AUDIO=1 skips)")
             tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "traits"])

@@ -134,7 +134,11 @@ enum ToolCatalog {
             ])),
         Tool(
             name: "vo_focus",
-            description: "Move VoiceOver focus to an element (a single tap with VoiceOver on) and return what it said.",
+            description: """
+                Move VoiceOver focus to an element (a single tap with VoiceOver on) and return what it \
+                said. This only moves focus, so VoiceOver reads the element again; to press or open it, \
+                use vo_activate.
+                """,
             inputSchema: object(["element": element], required: ["element"])),
         Tool(
             name: "vo_activate",
@@ -146,7 +150,12 @@ enum ToolCatalog {
                 accessibilityActivate(). Returns `heard`: what VoiceOver said meanwhile, in order, \
                 which catches an announcement that the next speech ("selected", "on") replaces \
                 before vo_speech could see it. Follow with vo_speech (contains) to see where focus \
-                went. Known gap: SwiftUI toggles don't change this way.
+                went. Also returns `screenChanged`, and a `note` when something covers the element \
+                where XCUI taps (such as a tip or banner: close it and try again) or nothing changed. \
+                Name the element by the label VoiceOver speaks or by the one in ui_tree: an element \
+                inside a row VoiceOver reads as one (ui_tree's "Sat, 46°, 59°" in a row VoiceOver \
+                calls "Saturday, Mostly Clear, …") is found either way. Known gap: SwiftUI toggles \
+                don't change this way.
                 """,
             inputSchema: object(["element": element])),
         Tool(

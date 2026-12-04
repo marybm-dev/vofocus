@@ -113,7 +113,7 @@ final class Runner {
                 target = try focusedElement(in: app)
                 try requireHittable(target, ElementQuery(label: target.label))
             }
-            return .json(Activated(heard: collectingSpeech { target.doubleTap() }))
+            return .json(doubleTap(target, in: app))
 
         case ("POST", "/tap"):
             let query = try decode(QueryRequest.self, from: request).element
@@ -121,13 +121,14 @@ final class Runner {
             try requireHittable(element, query)
             element.tap()
             guard vo.isEnabled else { return .json(OK()) }
-            return .json(Noted(note: "VoiceOver is on, so this tap only moved VoiceOver focus to the element; it didn't activate it. Use /vo/activate to activate."))
+            return .json(Noted(note: "VoiceOver is on, so this tap only moved VoiceOver focus to the element; it didn't activate it. To activate it, use vo_activate (POST /vo/activate)."))
 
         case ("POST", "/doubleTap"):
             let query = try decode(QueryRequest.self, from: request).element
-            let element = try ElementLookup.resolve(query, in: requireApp())
+            let app = try requireApp()
+            let element = try ElementLookup.resolve(query, in: app)
             try requireHittable(element, query)
-            return .json(Activated(heard: collectingSpeech { element.doubleTap() }))
+            return .json(doubleTap(element, in: app))
 
         case ("POST", "/swipe"):
             // A one-finger swipe up or down. XCUIVoiceOverService has no increment,
@@ -150,7 +151,7 @@ final class Runner {
             switch body.direction {
             case "up": app.swipeUp()
             case "down": app.swipeDown()
-            default: throw RunnerError.badRequest("direction must be up or down (left and right are /vo/next and /vo/previous)")
+            default: throw RunnerError.badRequest("direction must be up or down (for left and right, use vo_move next and previous: POST /vo/next, /vo/previous)")
             }
             Thread.sleep(forTimeInterval: 0.8)
             let speech = vo.isEnabled ? (try? vo.currentSpeech())?.utterance : nil
@@ -242,7 +243,7 @@ final class Runner {
                 }
                 utterance = heard
             } catch let error as XCUIVoiceOverService.Error where error.code == .noSpeech {
-                note = "VoiceOver didn't announce \(app.label.isEmpty ? "the app" : app.label) within 20 s, so where it landed is unknown. Use /vo/current or /vo/walk to find out."
+                note = "VoiceOver didn't announce \(app.label.isEmpty ? "the app" : app.label) within 20 s, so where it landed is unknown. vo_speech or vo_walk (GET /vo/current, POST /vo/walk) shows it."
             }
             settle(1.5)
         } else if vo.isEnabled {
@@ -264,7 +265,7 @@ final class Runner {
             } catch let error as XCUIVoiceOverService.Error where error.code == .noSpeech {
                 // The app can launch fine without VoiceOver announcing it, for example
                 // right after the app was killed. That's no reason to fail the session.
-                note = "VoiceOver didn't announce \(appName.isEmpty ? "the app" : appName) within 20 s, so where it landed is unknown. Use /vo/current or /vo/walk to find out."
+                note = "VoiceOver didn't announce \(appName.isEmpty ? "the app" : appName) within 20 s, so where it landed is unknown. vo_speech or vo_walk (GET /vo/current, POST /vo/walk) shows it."
             }
             // VoiceOver can still pull focus back to its first landing for a moment.
             settle(1.5)
@@ -492,29 +493,74 @@ final class Runner {
 
     /// Moves VoiceOver focus to an element: with a tap when the element can be tapped
     /// (a single tap with VoiceOver on moves focus), otherwise by swiping through the
-    /// screen as a VoiceOver user would, until VoiceOver says the element's label.
+    /// screen as a VoiceOver user would, until VoiceOver says the element's label or
+    /// that of the container it reads it as. It swipes toward the element first (back
+    /// if it's above the middle of the screen), then the other way.
     private func moveFocus(to element: XCUIElement, query: ElementQuery) throws -> String {
         if canTap(element) {
             let before = try? vo.currentSpeech().utterance
             element.tap()
             return try waitForNewSpeech(after: before, timeout: 3)
         }
-        let label = element.label
-        guard !label.isEmpty else { throw RunnerError.notHittable(query, frame: element.frame) }
-        var last = try vo.moveBackward().utterance
-        for _ in 0..<80 {
-            let speech = try vo.moveBackward().utterance
-            if Self.isSameElement(last, speech) { break }
-            last = speech
+        let app = try requireApp()
+        let labels = ElementSurroundings(of: element, in: app)?.labels
+            ?? (element.label.isEmpty ? [] : [element.label])
+        guard !labels.isEmpty else { throw RunnerError.notHittable(query, frame: element.frame) }
+        func isIt(_ speech: String) -> Bool { labels.contains { Self.speech(speech, contains: $0) } }
+
+        var last = (try? vo.currentSpeech().utterance) ?? ""
+        if isIt(last) { return last }
+        let above = element.frame.midY < app.frame.midY
+        for backward in above ? [true, false] : [false, true] {
+            for _ in 0..<150 {
+                let speech = try (backward ? vo.moveBackward() : vo.moveForward()).utterance
+                if isIt(speech) { return speech }
+                if Self.isSameElement(last, speech) { break }  // At the edge: VoiceOver repeats.
+                last = speech
+            }
         }
-        if Self.speech(last, contains: label) { return last }
-        for _ in 0..<80 {
-            let speech = try vo.moveForward().utterance
-            if Self.speech(speech, contains: label) { return speech }
-            if Self.isSameElement(last, speech) { break }
-            last = speech
+        throw RunnerError.notReachable(query, readAs: Array(labels.dropFirst()))
+    }
+
+    /// Double taps an element (with VoiceOver on, its focus is already there) and
+    /// reports what VoiceOver said. XCUI taps the element's center, so something drawn
+    /// over it gets the tap instead, though VoiceOver's own double tap would reach the
+    /// element: the response names what covers it and says whether the screen changed.
+    private func doubleTap(_ element: XCUIElement, in app: XCUIApplication) -> Activated {
+        let covering = ElementSurroundings(of: element, in: app)?.coveredBy ?? []
+        let before = Self.fingerprint(app)
+        let heard = collectingSpeech { element.doubleTap() }
+        var changed = Self.fingerprint(app) != before
+        let deadline = Date().addingTimeInterval(1.5)
+        while !changed, Date() < deadline {  // Sheets and pushed screens animate in.
+            settle(0.3)
+            changed = Self.fingerprint(app) != before
         }
-        throw RunnerError.notReachable(query)
+        var notes: [String] = []
+        if !covering.isEmpty {
+            notes.append("""
+                Something covers it where VOFocus taps (its center): \(covering.joined(separator: ", ")). \
+                The tap may have gone to that instead; VoiceOver's own double tap would still reach \
+                the element. Close or move what covers it, then activate again.
+                """)
+        }
+        if !changed { notes.append("Nothing on screen changed after the double tap.") }
+        return Activated(heard: heard, screenChanged: changed, note: notes.isEmpty ? nil : notes.joined(separator: " "))
+    }
+
+    /// The app's elements (type, label, value, frame), for telling whether the screen
+    /// changed. Nil without a snapshot, which counts as no change.
+    private static func fingerprint(_ app: XCUIApplication) -> [String]? {
+        guard let root = try? app.snapshot() else { return nil }
+        var lines: [String] = []
+        func visit(_ node: any XCUIElementSnapshot) {
+            let f = node.frame
+            let value = node.value.map { "\($0)" } ?? ""
+            lines.append("\(node.elementType.rawValue)|\(node.label)|\(value)|\(Int(f.minX)),\(Int(f.minY)),\(Int(f.width)),\(Int(f.height))")
+            node.children.forEach(visit)
+        }
+        visit(root)
+        return lines
     }
 
     /// Finds the element VoiceOver is on by matching its last speech against labels
@@ -679,6 +725,8 @@ final class Runner {
         guard vo.isEnabled else { body(); return [] }
         let log = SpeechLog(service: vo, before: try? vo.currentSpeech().utterance)
         let thread = Thread { log.poll() }
+        // The main thread waits for it in finish(): the same priority avoids an inversion.
+        thread.qualityOfService = .userInteractive
         thread.start()
         body()
         // Catch speech that starts as the call returns.

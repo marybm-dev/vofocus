@@ -90,7 +90,7 @@ enum CallTool {
         enum Content: Sendable {
             case text(String)
         }
-        let content: [Content]
+        var content: [Content]
         let isError: Bool
 
         var json: Value {

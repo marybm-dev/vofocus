@@ -125,6 +125,11 @@ struct Activated: Encodable {
     /// Each new thing VoiceOver said while activating (or double tapping, or
     /// typing), in order: what the app announced, then usually the new state.
     let heard: [String]
+    /// Whether anything on screen (elements, labels, values, frames) changed within
+    /// about 1.5 s; nil when there was no snapshot to compare.
+    var screenChanged: Bool? = nil
+    /// What might have gone wrong, such as something covering the element.
+    var note: String? = nil
 }
 
 struct OK: Encodable {
@@ -155,7 +160,7 @@ enum RunnerError: Error {
     case speechTimeout(expected: String, last: String?)
     case focusUnresolved(String)
     case notHittable(ElementQuery, frame: CGRect)
-    case notReachable(ElementQuery)
+    case notReachable(ElementQuery, readAs: [String])
     case appNotRunning(String)
     case launchFailed(String, issues: [String])
     case rotor(String)
@@ -179,8 +184,12 @@ enum RunnerError: Error {
             .error("notHittable",
                    "\(query) can't be tapped: its frame \(NSCoder.string(for: frame)) is off screen or covered",
                    status: 409)
-        case .notReachable(let query):
-            .error("notReachable", "VoiceOver never reached \(query) by swiping through the screen", status: 409)
+        case .notReachable(let query, let readAs):
+            .error("notReachable", """
+                VoiceOver never reached \(query) by swiping through the screen\
+                \(readAs.isEmpty ? "" : " (also listening for \(readAs.map { "\"\($0)\"" }.joined(separator: " or ")))"). \
+                VoiceOver may read it by another label: vo_walk lists what it says at each stop.
+                """, status: 409)
         case .appNotRunning(let bundleId):
             .error("appNotRunning", "\(bundleId) isn't running in the foreground after launch; it may have crashed or been killed", status: 409)
         case .launchFailed(let bundleId, let issues):
@@ -193,7 +202,11 @@ enum RunnerError: Error {
             .error("xcuiFailure", issues.joined(separator: "; "), status: 500)
         case .focusUnresolved(let speech):
             .error("focusUnresolved",
-                   "couldn't match VoiceOver's speech \"\(speech)\" to an element; pass {\"element\": …}",
+                   """
+                   couldn't match VoiceOver's last speech "\(speech)" to an element: it may be a system \
+                   announcement or read differently from the element's label. Pass {"element": …} \
+                   (ui_tree shows the labels).
+                   """,
                    status: 409)
         }
     }

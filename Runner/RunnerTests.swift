@@ -23,6 +23,12 @@ final class RunnerTests: XCTestCase {
     /// While a request is handled, failures go to IssueCollector, so one failed XCUI
     /// call becomes an error response instead of ending the runner.
     override func record(_ issue: XCTIssue) {
+        // The Thread Performance Checker's warnings say nothing about the app or the
+        // request, so they don't fail it (or end the runner).
+        if issue.compactDescription.contains("priority inversion") {
+            print("VOFOCUS thread performance warning (ignored)")
+            return
+        }
         if IssueCollector.shared.take(issue) {
             // The details go back in the response. They can include on-screen text,
             // which the log (kept, and uploaded by CI) has only when asked for.

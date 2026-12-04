@@ -216,7 +216,7 @@ public actor SimulatorAudioRecorder: VoiceOverAudioRecorder {
             guard pid > 0, parentPID(pid) == parent else { continue }
             var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
             guard proc_pidpath(pid, &path, UInt32(path.count)) > 0,
-                  (String(cString: path) as NSString).lastPathComponent == name else { continue }
+                  (String(decoding: path.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self) as NSString).lastPathComponent == name else { continue }
             if best == nil || pid > best!.pid { best = (object, pid) }
         }
         return best?.object

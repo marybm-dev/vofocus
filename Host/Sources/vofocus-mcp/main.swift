@@ -48,7 +48,19 @@ let instructions = """
     When you're finished, call runner_stop: it turns VoiceOver off and stops the runner \
     app, leaving the Simulator or device as you found it. Don't leave VoiceOver on for \
     someone to find on their phone. If this server started the runner, it also stops it \
-    when the session ends, but stop it yourself as soon as you're done. \
+    when the session ends, but stop it yourself as soon as you're done.
+
+    Getting around efficiently: each VoiceOver move takes about half a second, so don't \
+    walk a whole screen to find something. Call ui_tree (one call, the whole screen) to \
+    find the element, then vo_activate it by label or identifier; VOFocus moves VoiceOver \
+    there first. To open or press something use vo_activate: vo_focus and ui_tap only move \
+    focus, so VoiceOver just reads the element again. If vo_activate's note says something \
+    covers the element, close that first. On an adjustable element (a slider, a date or \
+    day picker, a page control) vo_swipe up/down changes the value, such as the next day, \
+    without going back to a list. vo_rotor Headings, then vo_swipe down, jumps from \
+    heading to heading. Use vo_walk when the order is what you're checking, with max to \
+    keep it short.
+
     To hear what VoiceOver actually says and plays (Simulator, experimental, a few seconds \
     slower), wrap the calls you care about in audio_start and audio_report.
     """
@@ -78,6 +90,18 @@ func reply(_ id: Value, errorCode: Int, _ message: String) -> Value {
     ["jsonrpc": "2.0", "id": id, "error": ["code": .int(errorCode), "message": .string(message)]]
 }
 
+/// Notices `brew upgrade` or a rebuild replacing this server on disk: this process keeps
+/// running the old version until the agent reconnects.
+let updateWatch = Installation.sibling("vofocus-mcp").map { UpdateWatch(URL(filePath: $0)) }
+
+func updateNote() -> String {
+    """
+    Note: VOFocus has been updated on disk since this server started (this one is \
+    \(Installation.version)). Ask the user to restart the agent, or reconnect the vofocus \
+    MCP server (in Claude Code: /mcp), to use the new version.
+    """
+}
+
 /// Handles one request and returns its reply.
 func handle(_ method: String, _ params: [String: Value], id: Value) async -> Value {
     switch method {
@@ -98,7 +122,11 @@ func handle(_ method: String, _ params: [String: Value], id: Value) async -> Val
         guard let name = params["name"]?.stringValue else {
             return reply(id, errorCode: -32602, "tools/call needs a tool name")
         }
-        let result = await ToolCatalog.call(name, params["arguments"]?.objectValue ?? [:], target: target)
+        var result = await ToolCatalog.call(name, params["arguments"]?.objectValue ?? [:], target: target)
+        // Said once, and again on every runner_start and runner_status.
+        if let updateWatch, await updateWatch.shouldTell(always: ["runner_start", "runner_status"].contains(name)) {
+            result.content.append(.text(updateNote()))
+        }
         return reply(id, result: result.json)
     default:
         return reply(id, errorCode: -32601, "Method not found: \(method)")

@@ -85,3 +85,93 @@ struct TreeNode: Encodable {
         children = kids.isEmpty ? nil : kids
     }
 }
+
+/// Where an element sits in a snapshot of the app: the labels VoiceOver may read it by,
+/// and what's drawn over the point where XCUI taps it.
+@MainActor
+struct ElementSurroundings {
+    /// The element's own label, then those of enclosing elements of about its size,
+    /// innermost first. VoiceOver often reads a row by its container's label ("Saturday,
+    /// Mostly Clear, …") while XCUI shows the button inside ("Sat, 46°, 59°").
+    let labels: [String]
+    /// Elements after it in the tree that cover its center, which is where XCUI taps:
+    /// usually something floating over it, such as a tip or a banner.
+    let coveredBy: [String]
+
+    init?(of element: XCUIElement, in app: XCUIApplication) {
+        guard let root = try? app.snapshot() else { return nil }
+        let type = element.elementType, label = element.label
+        let identifier = element.identifier, frame = element.frame
+        guard !frame.isNull, !frame.isEmpty else { return nil }
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        let screenArea = app.frame.width * app.frame.height
+
+        var path: [any XCUIElementSnapshot] = []
+        var found: [any XCUIElementSnapshot]?
+        var covering: [any XCUIElementSnapshot] = []
+
+        func isTarget(_ node: any XCUIElementSnapshot) -> Bool {
+            node.elementType == type && node.label == label && node.identifier == identifier
+                && abs(node.frame.minX - frame.minX) < 1 && abs(node.frame.minY - frame.minY) < 1
+                && abs(node.frame.width - frame.width) < 1 && abs(node.frame.height - frame.height) < 1
+        }
+        func describable(_ node: any XCUIElementSnapshot) -> Bool {
+            !node.label.isEmpty || !node.identifier.isEmpty || node.children.contains(where: describable)
+        }
+        func visit(_ node: any XCUIElementSnapshot) {
+            if found == nil {
+                if isTarget(node) {
+                    found = path
+                    return  // Its own subtree doesn't cover it.
+                }
+                path.append(node)
+                node.children.forEach(visit)
+                path.removeLast()
+                return
+            }
+            // After the element in the tree, so drawn over it.
+            guard node.frame.contains(center) else {
+                node.children.forEach(visit)
+                return
+            }
+            let area = node.frame.width * node.frame.height
+            if area < screenArea / 2, describable(node) {
+                covering.append(node)  // The outermost one; its contents go in its description.
+            } else {
+                node.children.forEach(visit)
+            }
+        }
+        visit(root)
+        guard let ancestors = found else { return nil }
+
+        let area = frame.width * frame.height
+        let enclosing = ancestors.reversed().filter { node in
+            !node.label.isEmpty && node.elementType != .application
+                && node.frame.insetBy(dx: -1, dy: -1).contains(frame)
+                && node.frame.width * node.frame.height <= area * 1.5
+        }
+        var labels = label.isEmpty ? [] : [label]
+        for node in enclosing where !labels.contains(node.label) { labels.append(node.label) }
+        self.labels = labels
+        coveredBy = covering.prefix(3).map(Self.describe)
+    }
+
+    /// "other #TipView (Tap for More Detail; button "Close" #tip.close)".
+    private static func describe(_ node: any XCUIElementSnapshot) -> String {
+        func name(_ node: any XCUIElementSnapshot) -> String {
+            var parts = [ElementLookup.namesByType[node.elementType] ?? "element"]
+            if !node.label.isEmpty { parts.append("\"\(node.label)\"") }
+            if !node.identifier.isEmpty { parts.append("#\(node.identifier)") }
+            return parts.joined(separator: " ")
+        }
+        var texts: [String] = [], buttons: [String] = []
+        func collect(_ node: any XCUIElementSnapshot) {
+            if node.elementType == .button { buttons.append(name(node)) }
+            else if node.elementType == .staticText, !node.label.isEmpty { texts.append(node.label) }
+            node.children.forEach(collect)
+        }
+        node.children.forEach(collect)
+        let inside = (texts.prefix(2) + buttons.prefix(2)).joined(separator: "; ")
+        return inside.isEmpty ? name(node) : "\(name(node)) (\(inside))"
+    }
+}

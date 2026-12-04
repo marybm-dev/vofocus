@@ -1,0 +1,13 @@
+name: Opening a day row VoiceOver reads by another label than XCUI's
+app:
+  bundleId: ${DEMO_BUNDLE_ID}
+  install: ${DEMO_APP}
+  arguments: [-VOScenario, forecast]
+retries: 2
+steps:
+  # XCUI shows the button inside the row ("Sat, 46°, 59°"); VoiceOver reads the row as
+  # "Saturday, Mostly Clear, …". The row starts below the screen, so the runner has to
+  # swipe to it and recognize it by the row's label.
+  - activate: {label: "Sat, 46°, 59°"}
+  - speech: Close
+  - next: Saturday Detail
