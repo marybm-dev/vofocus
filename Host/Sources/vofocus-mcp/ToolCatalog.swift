@@ -248,7 +248,12 @@ enum ToolCatalog {
             ])),
         Tool(
             name: "ui_type",
-            description: "Type text into an element, or into whatever has keyboard focus.",
+            description: """
+                Type text into an element, or into whatever has keyboard focus (vo_activate a \
+                text field first). Returns what VoiceOver said and the field's value afterwards. \
+                On a device the text goes in as from a hardware keyboard, so iOS may hide the \
+                on-screen keyboard (VoiceOver says "Keyboard hidden"); the text is still typed.
+                """,
             inputSchema: object([
                 "text": prop("string", "Text to type"),
                 "element": element,

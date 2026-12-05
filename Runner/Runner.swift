@@ -165,10 +165,18 @@ final class Runner {
                 try requireHittable(element, query)
                 return element
             }
-            let heard = collectingSpeech {
-                if let element { element.typeText(body.text) } else { app.typeText(body.text) }
-            }
-            return .json(Activated(heard: heard))
+            // Without an element, type into whatever has keyboard focus, waiting a moment
+            // for a keyboard that's still coming up.
+            let field = try element ?? Self.keyboardFocus(in: app, timeout: 2)
+            let heard = collectingSpeech { field.typeText(body.text) }
+            // On a device, XCUI types the way a hardware keyboard does, and iOS then
+            // hides the on-screen keyboard.
+            let note = heard.contains("Keyboard hidden") ? """
+                The text was typed as from a hardware keyboard, so iOS hid the on-screen \
+                keyboard and VoiceOver said "Keyboard hidden". value shows what the field holds.
+                """ : nil
+            let value = field.exists ? field.value as? String : nil
+            return .json(Typed(heard: heard, value: value, note: note))
 
         case ("GET", "/tree"):
             return .json(try ElementLookup.tree(of: requireApp()))
@@ -576,6 +584,13 @@ final class Runner {
         }
         if !changed { notes.append("Nothing on screen changed after the double tap.") }
         return Activated(heard: heard, screenChanged: changed, note: notes.isEmpty ? nil : notes.joined(separator: " "))
+    }
+
+    /// The element with keyboard focus, polling until `timeout`.
+    private static func keyboardFocus(in app: XCUIApplication, timeout: TimeInterval) throws -> XCUIElement {
+        let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        if focused.waitForExistence(timeout: timeout) { return focused }
+        throw RunnerError.noKeyboardFocus
     }
 
     /// The app's elements (type, label, value), sorted, for telling whether the screen

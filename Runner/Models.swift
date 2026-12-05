@@ -132,6 +132,14 @@ struct Activated: Encodable {
     var note: String? = nil
 }
 
+/// What typing heard, and the text field's value afterwards.
+struct Typed: Encodable {
+    let heard: [String]
+    /// The field's value after typing, so the caller can tell the text went in.
+    var value: String? = nil
+    var note: String? = nil
+}
+
 struct OK: Encodable {
     let ok = true
 }
@@ -166,6 +174,7 @@ enum RunnerError: Error {
     case rotor(String)
     case settings(String)
     case xcuiFailure([String])
+    case noKeyboardFocus
 
     var response: HTTPResponse {
         switch self {
@@ -200,6 +209,11 @@ enum RunnerError: Error {
             .error("settings", message, status: 409)
         case .xcuiFailure(let issues):
             .error("xcuiFailure", issues.joined(separator: "; "), status: 500)
+        case .noKeyboardFocus:
+            .error("noKeyboardFocus", """
+                nothing has keyboard focus to type into. Activate the text field first \
+                (vo_activate, which brings up the keyboard), or pass {"element": …}.
+                """, status: 409)
         case .focusUnresolved(let speech):
             .error("focusUnresolved",
                    """
