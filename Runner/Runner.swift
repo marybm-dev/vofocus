@@ -254,14 +254,11 @@ final class Runner {
             _ = app.wait(for: .runningForeground, timeout: 10)
             settle(2.0)
         } else {
+            let stale = try? vo.currentSpeech().utterance
             try enableVoiceOver()
-            // On landing in the app, VoiceOver says the app's name first. Waiting for
-            // that skips stray speech such as the status bar clock.
             let appName = app.label
             do {
-                utterance = try waitForNewSpeech(after: nil, timeout: 20) {
-                    appName.isEmpty || $0.hasPrefix(appName)
-                }
+                utterance = try waitForLanding(appName: appName, stale: stale)
             } catch let error as XCUIVoiceOverService.Error where error.code == .noSpeech {
                 // The app can launch fine without VoiceOver announcing it, for example
                 // right after the app was killed. That's no reason to fail the session.
@@ -327,6 +324,36 @@ final class Runner {
 
     /// VoiceOver's own announcements, which never describe an element.
     private static let systemAnnouncements: Set<String> = ["VoiceOver on", "VoiceOver off"]
+
+    /// Waits for VoiceOver to land in the app after it turns on. It usually says the
+    /// app's name, then the element; waiting for that skips stray speech such as the
+    /// status bar clock. Some screens don't start that way: on a device, an app that
+    /// opens on a search field with the keyboard up was heard as just "Search field Is
+    /// editing …", and waiting for the name took the whole timeout. So after `grace`,
+    /// other new speech counts once it has stayed the same for a moment.
+    private func waitForLanding(appName: String, stale: String?,
+                                timeout: TimeInterval = 20, grace: TimeInterval = 4) throws -> String {
+        let start = Date()
+        var candidate: (speech: String, since: Date)?
+        repeat {
+            var heard: String?
+            do { heard = try vo.currentSpeech().utterance }
+            catch let error as XCUIVoiceOverService.Error where error.code == .noSpeech {}  // Not yet.
+            if let speech = heard, !speech.isEmpty, !Self.systemAnnouncements.contains(speech) {
+                if appName.isEmpty || speech.hasPrefix(appName) { return speech }
+                if speech != stale {
+                    if candidate?.speech != speech { candidate = (speech, Date()) }
+                    if let candidate, Date().timeIntervalSince(start) >= grace,
+                       Date().timeIntervalSince(candidate.since) >= 1.5 {
+                        return candidate.speech
+                    }
+                }
+            }
+            settle(0.25)
+        } while Date().timeIntervalSince(start) < timeout
+        if let candidate { return candidate.speech }
+        throw XCUIVoiceOverService.Error(.noSpeech)
+    }
 
     /// Waits until VoiceOver says something new: not a system announcement, not
     /// `previous`, and accepted by `isWanted`. If nothing new comes (for example a

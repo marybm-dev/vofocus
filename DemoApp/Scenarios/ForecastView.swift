@@ -8,6 +8,10 @@ import SwiftUI
 /// - With `-VOTip YES`, a tip bubble ("Tap for More Detail") sits over Saturday's row,
 ///   so a tap on the row lands on the tip and nothing opens.
 ///
+/// - With `-VOSearch YES`, it opens with a search field focused and the keyboard up,
+///   as a weather app does when it was left mid-search. VoiceOver then starts on the
+///   field without saying the app's name.
+///
 /// The rows start below the fold, after a 24-item hourly container: the rotor's
 /// Containers (or Headings) setting gets past it in one swipe.
 struct ForecastView: View {
@@ -30,11 +34,20 @@ struct ForecastView: View {
 
     @State private var opened: Day?
     @State private var showsTip = UserDefaults.standard.bool(forKey: "VOTip")
+    @State private var query = ""
+    @FocusState private var searching: Bool
+    private let startsInSearch = UserDefaults.standard.bool(forKey: "VOSearch")
     private let rowHeight: CGFloat = 52
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if startsInSearch {
+                    TextField("Search for a city", text: $query)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($searching)
+                        .accessibilityIdentifier("search")
+                }
                 Text("Forecast")
                     .font(.title)
                     .accessibilityAddTraits(.isHeader)
@@ -62,6 +75,7 @@ struct ForecastView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
+        .onAppear { if startsInSearch { searching = true } }
         .sheet(item: $opened) { day in
             VStack(spacing: 16) {
                 Button("Close") { opened = nil }

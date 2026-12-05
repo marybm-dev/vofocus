@@ -81,12 +81,15 @@ device_tunnel_ip() {
 device_base_url() {
   local ip
   ip=$(device_tunnel_ip "$1") || return 1
-  if [[ -z "$ip" ]]; then
-    # The tunnel closes when the Mac hasn't used it for a while, and "info details"
-    # doesn't reopen it. Asking for the lock state does.
-    xcrun devicectl device info lockState --device "$1" --timeout 15 > /dev/null 2>&1 || true
+  # The tunnel closes when the Mac hasn't used it for a while, and "info details"
+  # doesn't reopen it. Asking for the lock state does, though the first ask after a
+  # long idle can fail ("Connection reset by peer"), so try a few times.
+  local attempt
+  for attempt in 1 2 3; do
+    [[ -n "$ip" ]] && break
+    xcrun devicectl device info lockState --device "$1" --timeout 15 > /dev/null 2>&1 || sleep 2
     ip=$(device_tunnel_ip "$1") || return 1
-  fi
+  done
   [[ -n "$ip" ]] || {
     echo "Device \"$1\" has no tunnel address yet: unlock it, check the cable, and try again." >&2
     return 1
