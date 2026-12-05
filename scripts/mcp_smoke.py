@@ -173,14 +173,18 @@ def main():
         # has to say so instead of looking like it worked.
         tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "forecast", "-VOTip", "YES"])
         covered, is_error = tool_json(client, "vo_activate", element={"label": "Sat, 46°, 59°"})
-        check("vo_activate names what covers the row", not is_error and "TipView" in (covered.get("note") or ""), covered)
         if not DEVICE:
+            check("vo_activate names what covers the row", not is_error and "TipView" in (covered.get("note") or ""), covered)
             check("vo_activate says nothing changed", covered.get("screenChanged") is False, covered)
         else:
-            # On a device the tap gets past the demo's tip and the sheet opens; either
-            # way the response has to say which happened.
-            check("vo_activate says whether the screen changed", isinstance(covered.get("screenChanged"), bool), covered)
-            if covered.get("screenChanged"):
+            # On a device the tap gets past the demo's tip and the sheet opens, and a
+            # tap that changed the screen gets no covered note. Either outcome must be
+            # stated: nothing changed and the tip named, or changed without a note.
+            changed = covered.get("screenChanged")
+            check("vo_activate reports the outcome",
+                  not is_error and ((changed is False and "TipView" in (covered.get("note") or ""))
+                                    or (changed is True and not covered.get("note"))), covered)
+            if changed:
                 tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "forecast", "-VOTip", "YES"])
         tool_json(client, "vo_activate", element={"identifier": "tip.close"})
         opened, is_error = tool_json(client, "vo_activate", element={"label": "Sat, 46°, 59°"})

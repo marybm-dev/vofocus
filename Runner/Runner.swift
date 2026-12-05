@@ -558,10 +558,14 @@ final class Runner {
     }
 
     /// Double taps an element (with VoiceOver on, its focus is already there) and
-    /// reports what VoiceOver said. XCUI taps the element's center, so something drawn
-    /// over it gets the tap instead, though VoiceOver's own double tap would reach the
-    /// element: the response names what covers it and says whether the screen changed.
+    /// reports what VoiceOver said and whether the screen changed. XCUI taps the
+    /// element's center, so something drawn over it gets the tap instead, though
+    /// VoiceOver's own double tap would reach the element. When nothing changed, the
+    /// note names what covers that point. Only then: neither the tree's order (a search
+    /// result list came before the saved cities it covered) nor isHittable (true under
+    /// a tip) tells reliably what's on top, so after a change it would be noise.
     private func doubleTap(_ element: XCUIElement, in app: XCUIApplication) -> Activated {
+        // Before the tap: afterwards the element may be gone.
         let covering = ElementSurroundings(of: element, in: app)?.coveredBy ?? []
         let before = Self.fingerprint(app)
         let heard = collectingSpeech { element.doubleTap() }
@@ -571,19 +575,16 @@ final class Runner {
             settle(0.3)
             changed = Self.fingerprint(app) != before
         }
-        var notes: [String] = []
+        guard !changed else { return Activated(heard: heard, screenChanged: true) }
+        var note = "Nothing on screen changed after the double tap."
         if !covering.isEmpty {
-            let covers = "Something covers it where VOFocus taps (its center): \(covering.joined(separator: ", "))."
-            notes.append(changed ? """
-                \(covers) The screen changed, so the tap probably reached the element anyway; \
-                vo_speech or ui_tree shows what opened.
-                """ : """
-                \(covers) The tap may have gone to that instead; VoiceOver's own double tap would \
-                still reach the element. Close or move what covers it, then activate again.
-                """)
+            note += """
+                 Something covers it where VOFocus taps (its center): \(covering.joined(separator: ", ")). \
+                The tap may have gone to that instead; VoiceOver's own double tap would still reach \
+                the element. Close or move what covers it, then activate again.
+                """
         }
-        if !changed { notes.append("Nothing on screen changed after the double tap.") }
-        return Activated(heard: heard, screenChanged: changed, note: notes.isEmpty ? nil : notes.joined(separator: " "))
+        return Activated(heard: heard, screenChanged: false, note: note)
     }
 
     /// The element with keyboard focus, polling until `timeout`.
