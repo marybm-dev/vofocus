@@ -10,6 +10,15 @@ public enum DeviceCheck {
         /// The device trusts this Mac.
         public let paired: Bool
         public let developerMode: Bool
+        /// What kind of device it is, such as "iPhone 17e" (devicectl's marketing name, or
+        /// its product type like "iPhone18,5" when it has none).
+        public var model: String? = nil
+
+        /// "Test iPhone (iPhone 17e)", or just the name when it already says the model.
+        public var nameAndModel: String {
+            guard let model, !name.localizedCaseInsensitiveContains(model) else { return name }
+            return "\(name) (\(model))"
+        }
     }
 
     /// Physical iPhones and iPads that devicectl knows (connected now or not).
@@ -22,7 +31,10 @@ public enum DeviceCheck {
         struct Listing: Decodable {
             struct Result: Decodable { let devices: [Entry] }
             struct Entry: Decodable {
-                struct Hardware: Decodable { let reality: String?; let platform: String?; let udid: String? }
+                struct Hardware: Decodable {
+                    let reality: String?; let platform: String?; let udid: String?
+                    let marketingName: String?; let productType: String?
+                }
                 struct Properties: Decodable { let name: String?; let osVersionNumber: String?; let developerModeStatus: String? }
                 struct Connection: Decodable { let pairingState: String? }
                 let hardwareProperties: Hardware
@@ -38,7 +50,8 @@ public enum DeviceCheck {
             return Device(name: entry.deviceProperties.name ?? udid, udid: udid,
                           osVersion: entry.deviceProperties.osVersionNumber,
                           paired: entry.connectionProperties.pairingState == "paired",
-                          developerMode: entry.deviceProperties.developerModeStatus == "enabled")
+                          developerMode: entry.deviceProperties.developerModeStatus == "enabled",
+                          model: hardware.marketingName ?? hardware.productType)
         }
     }
 

@@ -33,4 +33,95 @@ import Testing
         let outline = try TreeFormatter.outline(fromJSON: Data(json.utf8))
         #expect(outline == "other #card [0,0,10,10]\n  button \"OK\" [1,1,5,5]")
     }
+
+    static let forecast = Data("""
+        {"type":"application","label":"Forecast","frame":[0,0,402,874],"children":[
+          {"type":"window","frame":[0,0,402,874],"children":[
+            {"type":"other","label":"Hourly Forecast","frame":[0,100,402,120],"children":[
+              {"type":"button","label":"Now, 52°","frame":[0,100,60,120]},
+              {"type":"button","label":"1PM, 54°","frame":[60,100,60,120]}
+            ]},
+            {"type":"other","label":"Daily Forecast","frame":[0,240,402,300],"children":[
+              {"type":"button","label":"Today, 41°, 59°","frame":[0,240,402,44]},
+              {"type":"button","label":"Sun, 35°, 55°","frame":[0,284,402,44]}
+            ]},
+            {"type":"image","label":"Search","frame":[20,500,25,24]},
+            {"type":"other","label":"Search","frame":[0,490,402,80],"children":[
+              {"type":"searchField","label":"Search","value":"Springfield","frame":[16,500,370,36]}
+            ]},
+            {"type":"toolbar","label":"Above Keyboard","frame":[0,560,402,40]},
+            {"type":"other","identifier":"inputView","frame":[0,580,402,294]}
+          ]},
+          {"type":"window","frame":[0,0,402,874],"children":[
+            {"type":"other","frame":[0,580,402,294],"children":[
+              {"type":"other","frame":[0,600,402,216],"children":[
+                {"type":"keyboard","frame":[0,600,402,216],"children":[
+                  {"type":"key","label":"q","frame":[0,610,40,40]}
+                ]}
+              ]},
+              {"type":"other","frame":[0,600,402,274],"children":[
+                {"type":"button","label":"Next keyboard","frame":[8,810,68,60]},
+                {"type":"button","label":"Dictate","identifier":"dictation","frame":[316,810,68,60]}
+              ]}
+            ]}
+          ]}
+        ]}
+        """.utf8)
+
+    @Test func leavesOutTheKeyboardUnlessAsked() throws {
+        let outline = try TreeFormatter.outline(fromJSON: Self.forecast)
+        #expect(!outline.contains("key \"q\""))
+        #expect(!outline.contains("Next keyboard") && !outline.contains("Dictate") && !outline.contains("inputView"))
+        #expect(outline.contains("toolbar \"Above Keyboard\""))
+        #expect(outline.hasSuffix("(The on-screen keyboard is left out; pass keyboard: true to see its keys.)"))
+        let withKeys = try TreeFormatter.outline(fromJSON: Self.forecast, filter: .init(keyboard: true))
+        #expect(withKeys.contains("key \"q\"") && withKeys.contains("Dictate"))
+        #expect(!withKeys.contains("left out"))
+    }
+
+    @Test func showsOneSection() throws {
+        let outline = try TreeFormatter.outline(fromJSON: Self.forecast, filter: .init(within: "daily forecast"))
+        #expect(outline == """
+        other "Daily Forecast" [0,240,402,300]
+          button "Today, 41°, 59°" [0,240,402,44]
+          button "Sun, 35°, 55°" [0,284,402,44]
+        """)
+    }
+
+    @Test func keepsMatchesWithWhatsAroundThem() throws {
+        let outline = try TreeFormatter.outline(fromJSON: Self.forecast, filter: .init(contains: "35°"))
+        #expect(outline == """
+        application "Forecast" [0,0,402,874]
+          other "Daily Forecast" [0,240,402,300]
+            button "Sun, 35°, 55°" [0,284,402,44]
+        (The on-screen keyboard is left out; pass keyboard: true to see its keys.)
+        """)
+        let byValue = try TreeFormatter.outline(fromJSON: Self.forecast, filter: .init(contains: "springfield", type: "searchField"))
+        #expect(byValue.contains("searchField \"Search\" = Springfield"))
+        #expect(!byValue.contains("button"))
+    }
+
+    @Test func filtersByTypeWithinASection() throws {
+        let outline = try TreeFormatter.outline(fromJSON: Self.forecast, filter: .init(within: "Hourly Forecast", type: "Button"))
+        #expect(outline == """
+        other "Hourly Forecast" [0,100,402,120]
+          button "Now, 52°" [0,100,60,120]
+          button "1PM, 54°" [60,100,60,120]
+        """)
+    }
+
+    @Test func withinPrefersASectionToAnIconOfTheSameName() throws {
+        let outline = try TreeFormatter.outline(fromJSON: Self.forecast, filter: .init(within: "search"))
+        #expect(outline == """
+        other "Search" [0,490,402,80]
+          searchField "Search" = Springfield [16,500,370,36]
+        """)
+    }
+
+    @Test func saysWhenNothingMatches() throws {
+        let missing = try TreeFormatter.outline(fromJSON: Self.forecast, filter: .init(within: "Radar"))
+        #expect(missing.hasPrefix("No element is labeled or identified \"Radar\""))
+        let none = try TreeFormatter.outline(fromJSON: Self.forecast, filter: .init(contains: "snow", type: "cell"))
+        #expect(none.hasPrefix("No element of type cell containing \"snow\"."))
+    }
 }

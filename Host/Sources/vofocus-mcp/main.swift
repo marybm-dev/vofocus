@@ -51,8 +51,8 @@ let instructions = """
     when the session ends, but stop it yourself as soon as you're done.
 
     Getting around efficiently: each VoiceOver move takes about half a second, so don't \
-    walk a whole screen to find something. Call ui_tree (one call, the whole screen) to \
-    find the element, then vo_activate it by label or identifier; VOFocus moves VoiceOver \
+    walk a whole screen to find something. Call ui_tree (one call, the whole screen; within, contains or type \
+    narrow it) to find the element, then vo_activate it by label or identifier; VOFocus moves VoiceOver \
     there first. To open or press something use vo_activate: vo_focus and ui_tap only move \
     focus, so VoiceOver just reads the element again. If vo_activate's note says something \
     covers the element, close that first. On an adjustable element (a slider, a date or \

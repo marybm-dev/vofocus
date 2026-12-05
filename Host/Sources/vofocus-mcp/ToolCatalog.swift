@@ -204,10 +204,18 @@ enum ToolCatalog {
             name: "ui_tree",
             description: """
                 The app's UI as an indented outline: type, "label", #identifier, = value, [x,y,w,h]. \
-                Unlabeled containers are left out. This is the XCUI tree, not VoiceOver's order; use \
-                vo_walk for that.
+                Unlabeled containers and the on-screen keyboard are left out. This is the XCUI \
+                tree, not VoiceOver's order; use vo_walk for that. A busy screen can be long: \
+                narrow it with within (one section), contains or type. Elements around a match \
+                stay for context.
                 """,
-            inputSchema: object([:])),
+            inputSchema: object([
+                "within": prop("string",
+                    "Only the part under the first element with this label or identifier, such as a section (\"Daily Forecast\")"),
+                "contains": prop("string", "Only elements whose label, identifier or value contains this (ignoring case)"),
+                "type": prop("string", "Only elements of this type, such as button, cell, textField or staticText"),
+                "keyboard": prop("boolean", "Include the on-screen keyboard's keys (default false)"),
+            ], required: [])),
         Tool(
             name: "ui_tap",
             description: """
@@ -320,7 +328,7 @@ enum ToolCatalog {
             let version = device.osVersion.map { ", iOS \($0)" } ?? ""
             var state = problems[device.udid].map { $0.isEmpty ? "ready" : "not ready: " + $0.joined(separator: " ") } ?? "unknown"
             if allowed[device.udid] == false { state = "not allowed by this server's VOFOCUS_DEVICES" }
-            lines.append("- \(device.udid): \(device.name)\(version), \(state)")
+            lines.append("- \(device.udid): \(device.nameAndModel)\(version), \(state)")
         }
         if devices.isEmpty { lines.append("No iPhone or iPad is known to this Mac; connect one with USB and unlock it.") }
         lines.append("""
@@ -414,7 +422,10 @@ enum ToolCatalog {
             case "ui_tree":
                 let response = try await manager.client().send("GET", "/tree")
                 guard response.ok else { return failure(response.text) }
-                return text(try TreeFormatter.outline(fromJSON: response.body))
+                let filter = TreeFormatter.Filter(
+                    within: arguments["within"]?.stringValue, contains: arguments["contains"]?.stringValue,
+                    type: arguments["type"]?.stringValue, keyboard: arguments["keyboard"]?.boolValue ?? false)
+                return text(try TreeFormatter.outline(fromJSON: response.body, filter: filter))
             case "ui_tap":
                 let path = arguments["double"]?.boolValue == true ? "/doubleTap" : "/tap"
                 var body = arguments

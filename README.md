@@ -116,7 +116,7 @@ It notices when that happens and says so in its tool results.
 | `vo_rotor` | Turn the rotor to a setting, such as Containers or Headings |
 | `vo_navigation_style` | Read VoiceOver's Navigation Style, or set it to flat or grouped (changes the device's Settings) |
 | `vo_speech` | What VoiceOver said, or wait until it says something (programmatic focus) |
-| `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline; plain XCUI actions |
+| `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline (narrow it to one section, some text or a type; the keyboard is left out unless asked for); plain XCUI actions |
 | `audio_start`, `audio_report` | Experimental: what VoiceOver actually said and played after each call ([below](#hear-what-voiceover-says-experimental)) |
 
 A typical check: `runner_start` → `app_launch` (with launch arguments that open the
@@ -134,7 +134,7 @@ installed), `VOFOCUS_BUILD_DIR` (where the runner is built and its logs and toke
 which can include on-screen text; the CLI reads it too) and `DEVELOPER_DIR`.
 
 **On a device:** one server covers the Simulator and your devices. The `devices` tool
-lists the iPhones and iPads this Mac knows and whether each is ready; the agent asks
+lists the iPhones and iPads this Mac knows, with each one's model and whether it's ready; the agent asks
 you which to use and passes it to `runner_start` as `device` (`"simulator"` switches
 back). Nothing is saved: each session starts on the Simulator, or on `VOFOCUS_DEVICE`
 if you registered the server with one. The server reaches the runner over the

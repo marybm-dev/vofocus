@@ -464,7 +464,7 @@ func guidedSetup(_ options: Options) async throws -> Int32 {
     }
     print("1. Device")
     for (index, device) in devices.enumerated() {
-        print("   \(index + 1)) \(device.name)\(device.osVersion.map { ", iOS \($0)" } ?? "") (\(device.udid))")
+        print("   \(index + 1)) \(device.nameAndModel)\(device.osVersion.map { ", iOS \($0)" } ?? "") (\(device.udid))")
     }
     guard let device = choose(from: devices, prompt: "   Which device?"),
           confirm("   Use \(device.name) (\(device.udid))?") else {
@@ -555,7 +555,7 @@ func printSetupStatus() async {
     let devices = (try? await DeviceCheck.physicalDevices()) ?? []
     if !devices.isEmpty {
         print("Devices (confirm which one with the user):")
-        for device in devices { print("  \(device.udid)  \(device.name)\(device.osVersion.map { ", iOS \($0)" } ?? "")") }
+        for device in devices { print("  \(device.udid)  \(device.nameAndModel)\(device.osVersion.map { ", iOS \($0)" } ?? "")") }
     }
     if let installation = Installation.locate() {
         print("Runner files: \(installation.root.path)")
