@@ -97,7 +97,8 @@ struct ElementSurroundings {
     /// Other elements that cover its center, which is where XCUI taps: usually
     /// something floating over it, such as a tip or a banner. The tree's order isn't
     /// the drawing order (SwiftUI sorts it for VoiceOver), so ones before it count too,
-    /// unless they enclose its whole frame, as a background behind it does.
+    /// unless they enclose its whole frame, as a background behind it does. Ones
+    /// outside the area of an element around them (scrolled out of a list) don't count.
     let coveredBy: [String]
 
     init?(of element: XCUIElement, in app: XCUIApplication) {
@@ -130,19 +131,24 @@ struct ElementSurroundings {
         find(root)
         guard let ancestors = found else { return nil }
 
+        // `visible` is where a node can show: inside every element around it. A list
+        // cell scrolled past its list's area (under a toolbar, say) isn't drawn at the
+        // tap point even though its frame says so.
         var passed = false
-        func visit(_ node: any XCUIElementSnapshot) {
+        func visit(_ node: any XCUIElementSnapshot, visible: CGRect) {
             if isTarget(node) { passed = true; return }  // Its own subtree doesn't cover it.
             let isAncestor = ancestors.contains { $0 === node }
             let area = node.frame.width * node.frame.height
-            if !isAncestor, node.frame.contains(center), area < screenArea / 2, describable(node),
+            if !isAncestor, node.frame.contains(center), visible.contains(center),
+               area < screenArea / 2, describable(node),
                passed || !node.frame.insetBy(dx: -1, dy: -1).contains(frame) {
                 covering.append(node)  // The outermost one; its contents go in its description.
             } else {
-                node.children.forEach(visit)
+                let inner = node.frame.isEmpty ? visible : visible.intersection(node.frame.insetBy(dx: -1, dy: -1))
+                for child in node.children { visit(child, visible: inner) }
             }
         }
-        visit(root)
+        visit(root, visible: root.frame.insetBy(dx: -1, dy: -1))
 
         let area = frame.width * frame.height
         let enclosing = ancestors.reversed().filter { node in
