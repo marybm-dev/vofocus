@@ -15,9 +15,11 @@ public enum DeviceSpeech {
 
     /// Adds `speechCutOff` (the speech that's probably cut off) to a runner response
     /// that has any in its `utterance` or `heard` fields, anywhere in it. Nil when
-    /// there's none, or the body isn't a JSON object.
+    /// there's none, or the body isn't a JSON object. The rest of the response is kept
+    /// byte for byte (re-encoding it would turn 2.8 into 2.7999999999999998).
     public static func marking(_ body: Data) -> Data? {
-        guard var object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else { return nil }
+        guard let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+              object["speechCutOff"] == nil else { return nil }
         var cut: [String] = []
         func scan(_ value: Any, key: String?) {
             switch value {
@@ -34,9 +36,15 @@ public enum DeviceSpeech {
             }
         }
         scan(object, key: nil)
-        guard !cut.isEmpty else { return nil }
-        object["speechCutOff"] = ["speech": cut, "note": note] as [String: Any]
-        return try? JSONSerialization.data(withJSONObject: object,
-                                           options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        guard !cut.isEmpty,
+              let text = String(data: body, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              text.hasSuffix("}"),
+              let added = try? JSONSerialization.data(
+                withJSONObject: ["speech": cut, "note": note] as [String: Any],
+                options: [.sortedKeys, .withoutEscapingSlashes]),
+              let addedText = String(data: added, encoding: .utf8) else { return nil }
+        let start = text.dropLast().trimmingCharacters(in: .whitespacesAndNewlines)
+        let separator = start.hasSuffix("{") ? "" : ","
+        return Data("\(start)\(separator)\n  \"speechCutOff\" : \(addedText)\n}".utf8)
     }
 }

@@ -15,6 +15,14 @@ struct DeviceSpeechTests {
         #expect(object["heard"] as? [String] == ["insertion point at end", cut])
     }
 
+    @Test func keepsTheRestByteForByte() throws {
+        let body = Data("{\n  \"readyAfter\" : 2.8,\n  \"utterance\" : \"\(cut)\"\n}".utf8)
+        let marked = try #require(DeviceSpeech.marking(body))
+        let text = try #require(String(data: marked, encoding: .utf8))
+        #expect(text.hasPrefix("{\n  \"readyAfter\" : 2.8,\n  \"utterance\" : \"\(cut)\",\n  \"speechCutOff\" : {"))
+        #expect((try? JSONSerialization.jsonObject(with: marked)) != nil)
+    }
+
     @Test func findsNestedUtterances() throws {
         let body = try JSONSerialization.data(withJSONObject: ["stops": [["utterance": cut], ["utterance": "One Button"]]])
         #expect(DeviceSpeech.marking(body) != nil)

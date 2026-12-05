@@ -245,10 +245,11 @@ Give at least an identifier or a label. Errors come back as `{"error": {"code", 
   `/vo/walk` retries a repeated element once before treating it as the end of the screen.
 - **Captured speech is complete on the iOS 27.2 Simulator:** label, trait, value and
   hint, with no length limit. A value change captures just the new value ("on").
-- **On a device, captured speech stops at 64 characters** (seen on iOS 27.2.1 and
-  27.3), so "Character mode" can come back as "Character m". The MCP server marks
-  speech of exactly that length as probably cut off (`speechCutOff`); `ui_tree` has the
-  full label and value.
+- **On a device, VoiceOver's last speech stops at 64 characters** (seen on iOS 27.2.1
+  and 27.3), so "Character mode" can come back as "Character m". That's what `vo_speech`,
+  `app_launch` and the speech heard while activating or typing report; `vo_move` and
+  `vo_walk` get each element's speech whole. The MCP server marks speech of exactly 64
+  characters as probably cut off (`speechCutOff`); `ui_tree` has the full label and value.
 - **iOS 27.0 has bugs, fixed in 27.2:** speech is capped at 64 characters on the
   Simulator too, and turning VoiceOver off and on within one test process breaks it
   until the Simulator restarts.

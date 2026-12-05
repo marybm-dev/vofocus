@@ -61,9 +61,9 @@ let instructions = """
     collection or carousel, don't swipe through every item: vo_rotor Containers, then vo_swipe down, \
     jumps to the next container; vo_rotor Headings does the same from heading to \
     heading. Use vo_walk when the order is what you're checking, with max to \
-    keep it short. On a device, VoiceOver's speech as VOFocus captures it stops at 64 \
-    characters; responses mark speech that's probably cut off (speechCutOff), and ui_tree \
-    has the full label and value.
+    keep it short. On a device, VoiceOver's last speech (vo_speech, app_launch, what \
+    vo_activate and ui_type heard) stops at 64 characters; responses mark speech that's \
+    probably cut off (speechCutOff). vo_move, vo_walk and ui_tree give it whole.
 
     To hear what VoiceOver actually says and plays (Simulator, experimental, a few seconds \
     slower), wrap the calls you care about in audio_start and audio_report.
