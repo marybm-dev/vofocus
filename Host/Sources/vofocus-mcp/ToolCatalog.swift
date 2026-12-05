@@ -449,6 +449,11 @@ enum ToolCatalog {
             let brief = RunnerFailure.briefResponse(response.body).flatMap { String(data: $0, encoding: .utf8) }
             return failure(brief ?? response.text)
         }
+        // On a device, speech stops at 64 characters; say so where it probably did.
+        if manager.configuration.device != nil, let marked = DeviceSpeech.marking(response.body),
+           let markedText = String(data: marked, encoding: .utf8) {
+            return text(markedText)
+        }
         return text(response.text)
     }
 
