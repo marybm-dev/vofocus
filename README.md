@@ -116,7 +116,7 @@ It notices when that happens and says so in its tool results.
 | `vo_rotor` | Turn the rotor to a setting, such as Containers or Headings |
 | `vo_navigation_style` | Read VoiceOver's Navigation Style, or set it to flat or grouped (changes the device's Settings) |
 | `vo_speech` | What VoiceOver said, or wait until it says something (programmatic focus) |
-| `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline (narrow it to one section, some text or a type; the keyboard is left out unless asked for); plain XCUI actions |
+| `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline, off-screen elements included (narrow it to one section, some text or a type; the keyboard is left out unless asked for, and very long runs are shortened); plain XCUI actions |
 | `audio_start`, `audio_report` | Experimental: what VoiceOver actually said and played after each call ([below](#hear-what-voiceover-says-experimental)) |
 
 A typical check: `runner_start` → `app_launch` (with launch arguments that open the

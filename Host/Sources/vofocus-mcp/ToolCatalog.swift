@@ -205,9 +205,11 @@ enum ToolCatalog {
             description: """
                 The app's UI as an indented outline: type, "label", #identifier, = value, [x,y,w,h]. \
                 Unlabeled containers and the on-screen keyboard are left out. This is the XCUI \
-                tree, not VoiceOver's order; use vo_walk for that. A busy screen can be long: \
-                narrow it with within (one section), contains or type. Elements around a match \
-                stay for context.
+                tree, not VoiceOver's order; use vo_walk for that. Off-screen elements are \
+                included, so it shows what's further down a list without scrolling. A busy screen \
+                can be long: narrow it with within (one section), contains or type. Elements \
+                around a match stay for context. In the whole-screen outline, a run of over 30 \
+                elements of one type shows its first 10; a filtered outline shows them all.
                 """,
             inputSchema: object([
                 "within": prop("string",
@@ -296,6 +298,13 @@ enum ToolCatalog {
         if let switched, case .text(let text)? = result.content.first {
             result = .init(content: [.text("\(switched) \(text)")], isError: result.isError)
         }
+        // Started on the Simulator without asking for it while a device is ready: say so,
+        // since the user may have meant their phone.
+        if name == "runner_start", !result.isError, arguments["device"] == nil,
+           manager.configuration.device == nil, let note = await readyDevicesNote(target),
+           case .text(let text)? = result.content.first {
+            result.content[0] = .text("\(text). \(note)")
+        }
         // While listening, note each call that can make VoiceOver speak.
         if name.hasPrefix("vo_") || name.hasPrefix("ui_tap") || name.hasPrefix("ui_type") || name == "app_launch" {
             var response: String?
@@ -303,6 +312,29 @@ enum ToolCatalog {
             await audio.log(label(name, arguments), started: started, response: response)
         }
         return result
+    }
+
+    /// Names the devices ready for the runner, or nil when there are none.
+    static func readyDevicesNote(_ target: Target) async -> String? {
+        guard let devices = try? await DeviceCheck.physicalDevices() else { return nil }
+        var candidates: [DeviceCheck.Device] = []
+        for device in devices where device.paired && device.developerMode {
+            if await target.allows(device) { candidates.append(device) }
+        }
+        let ready = await withTaskGroup(of: (Int, Bool).self) { group in
+            for (index, device) in candidates.enumerated() {
+                group.addTask { (index, await DeviceCheck.problems(for: device.udid).isEmpty) }
+            }
+            var ready: [Int] = []
+            for await (index, ok) in group where ok { ready.append(index) }
+            return ready.sorted().map { candidates[$0] }
+        }
+        guard !ready.isEmpty else { return nil }
+        let list = ready.map { "\($0.nameAndModel) (\($0.udid))" }.joined(separator: ", ")
+        return """
+            This is the Simulator, the default. Also connected and ready: \(list). If the user \
+            meant a device, call runner_start again with device.
+            """
     }
 
     /// The devices tool: each physical device with its readiness, checked in parallel.

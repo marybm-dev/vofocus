@@ -124,4 +124,33 @@ import Testing
         let none = try TreeFormatter.outline(fromJSON: Self.forecast, filter: .init(contains: "snow", type: "cell"))
         #expect(none.hasPrefix("No element of type cell containing \"snow\"."))
     }
+
+    @Test func dropsTextThatOnlyRepeatsItsElementsLabel() throws {
+        let json = """
+        {"type":"button","label":"Save","frame":[0,0,10,10],"children":[
+          {"type":"staticText","label":"Save","frame":[0,0,10,10]},
+          {"type":"staticText","label":"Saves your work","frame":[0,0,10,10]}
+        ]}
+        """
+        let outline = try TreeFormatter.outline(fromJSON: Data(json.utf8))
+        #expect(outline == "button \"Save\" [0,0,10,10]\n  staticText \"Saves your work\" [0,0,10,10]")
+    }
+
+    @Test func shortensLongRunsUnlessFiltered() throws {
+        let bars = (0..<60).map { #"{"type":"image","label":"Minute \#($0)","frame":[0,0,1,1]}"# }
+        let json = #"{"type":"other","label":"Rain","frame":[0,0,60,10],"children":["#
+            + bars.joined(separator: ",") + #",{"type":"button","label":"Done","frame":[0,0,5,5]}]}"#
+        let outline = try TreeFormatter.outline(fromJSON: Data(json.utf8))
+        #expect(outline.contains("Minute 9\""))
+        #expect(!outline.contains("Minute 10\""))
+        #expect(outline.contains("  … 50 more image (ui_tree with within, contains or type shows them all)"))
+        #expect(outline.hasSuffix("button \"Done\" [0,0,5,5]"))
+        let all = try TreeFormatter.outline(fromJSON: Data(json.utf8), filter: .init(within: "Rain"))
+        #expect(all.contains("Minute 59\"") && !all.contains("more image"))
+        // Off-screen elements stay: they show where things are without scrolling.
+        let short = (0..<30).map { #"{"type":"cell","label":"Row \#($0)","frame":[0,\#($0 * 900),10,10]}"# }
+        let list = try TreeFormatter.outline(fromJSON: Data((#"{"type":"table","label":"List","frame":[0,0,10,10],"children":["#
+            + short.joined(separator: ",") + "]}").utf8))
+        #expect(list.contains("Row 29\""))
+    }
 }

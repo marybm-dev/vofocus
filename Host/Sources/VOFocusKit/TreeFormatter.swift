@@ -71,11 +71,17 @@ public enum TreeFormatter {
         }
 
         var lines: [String] = []
-        append(root, depth: 0, to: &lines)
+        let filtered = filter.within != nil || filter.contains != nil || filter.type != nil
+        append(root, depth: 0, shorten: !filtered, to: &lines)
         return (lines + notes).joined(separator: "\n")
     }
 
-    private static func append(_ node: Node, depth: Int, to lines: inout [String]) {
+    /// A run of more siblings of one type than this is shortened to its first
+    /// `shortenedTo` in the whole-screen outline (a filtered one shows them all).
+    static let longRun = 30
+    static let shortenedTo = 10
+
+    private static func append(_ node: Node, depth: Int, shorten: Bool = false, to lines: inout [String]) {
         let isNoise = node.identifier == nil && node.label == nil && node.value == nil
             && ["other", "window", "scrollView"].contains(node.type)
         var childDepth = depth
@@ -88,8 +94,26 @@ public enum TreeFormatter {
             lines.append(line)
             childDepth += 1
         }
-        for child in node.children ?? [] {
-            append(child, depth: childDepth, to: &lines)
+        // A text inside that only repeats the element's label ("Save" in button "Save")
+        // adds nothing.
+        let children = (node.children ?? []).filter { child in
+            !(child.children == nil && child.identifier == nil && child.value == nil
+              && child.label != nil && child.label == node.label)
+        }
+        var index = 0
+        while index < children.count {
+            var end = index + 1
+            while end < children.count, children[end].type == children[index].type { end += 1 }
+            let run = end - index
+            let shown = shorten && run > longRun ? shortenedTo : run
+            for child in children[index..<(index + shown)] {
+                append(child, depth: childDepth, shorten: shorten, to: &lines)
+            }
+            if shown < run {
+                lines.append(String(repeating: "  ", count: childDepth)
+                    + "… \(run - shown) more \(children[index].type) (ui_tree with within, contains or type shows them all)")
+            }
+            index = end
         }
     }
 
