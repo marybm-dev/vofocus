@@ -3,8 +3,8 @@
 class Vofocus < Formula
   desc "Drive real VoiceOver on iOS Simulators and devices from agents and CI"
   homepage "https://github.com/marybm-dev/vofocus"
-  url "https://github.com/marybm-dev/vofocus/archive/refs/tags/v0.3.2.tar.gz"
-  sha256 "4fe5a8f68d78f43038a1a2f9506333f4a49e9645324c4e793f7be055cb1875eb"
+  url "https://github.com/marybm-dev/vofocus/archive/refs/tags/v0.3.3.tar.gz"
+  sha256 "defca28dc888f25d460905c64a95c19b4d2df62fc185a692f640b9a563d8d9b8"
   license "Apache-2.0"
   head "https://github.com/marybm-dev/vofocus.git", branch: "main"
 
