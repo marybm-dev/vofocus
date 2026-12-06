@@ -8,3 +8,6 @@ Config/Local.xcconfig
 .build/
 .swiftpm/
 __pycache__/
+# Local MCP and Claude Code settings can hold device names and UDIDs (VOFOCUS_DEVICE(S)).
+.mcp.json
+.claude/
