@@ -88,18 +88,24 @@ public struct AudioRecording: Sendable {
     public let sounds: URL?
     /// Problems while recording, and why it stopped if not on request.
     public let notes: [String]
+    /// Recorded from a connected device rather than the Simulator.
+    public let fromDevice: Bool
 
-    public init(started: Date, stopped: Date, folder: URL, speech: URL?, sounds: URL?, notes: [String]) {
+    public init(
+        started: Date, stopped: Date, folder: URL, speech: URL?, sounds: URL?, notes: [String], fromDevice: Bool = false
+    ) {
         self.started = started
         self.stopped = stopped
         self.folder = folder
         self.speech = speech
         self.sounds = sounds
         self.notes = notes
+        self.fromDevice = fromDevice
     }
 
     public func adding(note: String) -> AudioRecording {
-        AudioRecording(started: started, stopped: stopped, folder: folder, speech: speech, sounds: sounds, notes: notes + [note])
+        AudioRecording(started: started, stopped: stopped, folder: folder, speech: speech, sounds: sounds, notes: notes + [note],
+                       fromDevice: fromDevice)
     }
 }
 

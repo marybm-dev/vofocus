@@ -85,6 +85,21 @@ public struct AudioReport: Sendable, Codable {
 
 @available(macOS 26, *)
 public enum AudioAnalysis {
+    static let silentSimulator = """
+        The recording is silent. If VoiceOver spoke, macOS didn't allow recording system \
+        audio: allow it in System Settings > Privacy & Security > Screen & System Audio \
+        Recording for the app running VOFocus. A CI machine with nobody to answer the \
+        prompt records silence; see docs/AUDIO.md.
+        """
+
+    static let silentDevice = """
+        The recording is silent. If VoiceOver spoke, check that the app running VOFocus has \
+        Camera access (System Settings > Privacy & Security > Camera; recording an iPhone \
+        over USB counts as a camera) and that the phone isn't playing to Bluetooth \
+        headphones or a car. If the runner also stopped right after audio_start, restart \
+        the phone and plug it back in; see docs/AUDIO.md.
+        """
+
     /// Finds the sounds, transcribes the speech and lines both up with `events`.
     public static func analyze(
         _ recording: AudioRecording, events: [AudioEvent], detector: SoundDetector?, title: String
@@ -101,12 +116,7 @@ public enum AudioAnalysis {
             audible = (try? SoundDetector.audibleStretches(in: file, excluding: sounds)) ?? []
         }
         if recording.speech != nil, words.isEmpty, sounds.isEmpty, audible.isEmpty, events.count > 1 {
-            notes.append("""
-                The recording is silent. If VoiceOver spoke, macOS didn't allow recording system \
-                audio: allow it in System Settings > Privacy & Security > Screen & System Audio \
-                Recording for the app running VOFocus. A CI machine with nobody to answer the \
-                prompt records silence; see docs/AUDIO.md.
-                """)
+            notes.append(recording.fromDevice ? AudioAnalysis.silentDevice : AudioAnalysis.silentSimulator)
         }
         let windows = events.map {
             StepWindow(label: $0.label, start: $0.started.timeIntervalSince(recording.started),

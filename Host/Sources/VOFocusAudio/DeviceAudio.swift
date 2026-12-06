@@ -87,7 +87,7 @@ public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
         if let error = writer?.error { notes.append(error) }
         writer = nil
         return AudioRecording(started: started, stopped: Date(), folder: url.deletingLastPathComponent(),
-                              speech: file, sounds: file, notes: notes)
+                              speech: file, sounds: file, notes: notes, fromDevice: true)
     }
 
     /// Finds the iPhone among the capture devices, by name; a UDID is looked up first.

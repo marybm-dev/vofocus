@@ -72,6 +72,12 @@ text doesn't include.
   with only system audio permission. It has to be started by hand on the phone each
   time and runs over Wi-Fi (more latency), so it isn't built yet.
 - Transcribed on the Mac, as on the Simulator.
+- **If a recording is silent,** check Camera access for the app running VOFocus, and
+  that the phone isn't playing to Bluetooth headphones or a car. If the runner also
+  stops a few seconds after `audio_start` (the connection to the phone drops when
+  recording starts), the phone's audio is stuck: disconnect Bluetooth audio, restart
+  the phone and plug it back in. On one phone that was the only fix: recording failed
+  on every try until a restart, then worked.
 
 ## What it saves
 
