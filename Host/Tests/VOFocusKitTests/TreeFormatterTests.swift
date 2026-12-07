@@ -127,13 +127,13 @@ import Testing
 
     @Test func dropsTextThatOnlyRepeatsItsElementsLabel() throws {
         let json = """
-        {"type":"button","label":"Save","frame":[0,0,10,10],"children":[
+        {"type":"other","label":"Save","frame":[0,0,10,10],"children":[
           {"type":"staticText","label":"Save","frame":[0,0,10,10]},
           {"type":"staticText","label":"Saves your work","frame":[0,0,10,10]}
         ]}
         """
         let outline = try TreeFormatter.outline(fromJSON: Data(json.utf8))
-        #expect(outline == "button \"Save\" [0,0,10,10]\n  staticText \"Saves your work\" [0,0,10,10]")
+        #expect(outline == "other \"Save\" [0,0,10,10]\n  staticText \"Saves your work\" [0,0,10,10]")
     }
 
     @Test func shortensLongRunsUnlessFiltered() throws {
@@ -152,5 +152,61 @@ import Testing
         let list = try TreeFormatter.outline(fromJSON: Data((#"{"type":"table","label":"List","frame":[0,0,10,10],"children":["#
             + short.joined(separator: ",") + "]}").utf8))
         #expect(list.contains("Row 29\""))
+    }
+
+    static let rows = Data("""
+        {"type":"application","label":"Forecast","frame":[0,0,400,800],"children":[
+          {"type":"other","label":"10-Day Forecast","frame":[0,0,400,400],"children":[
+            {"type":"button","label":"Saturday, Drizzle, 40%, low 32°, high 49°","frame":[0,0,400,40],"children":[
+              {"type":"staticText","label":"Sat","frame":[0,0,40,40]},
+              {"type":"image","label":"Drizzle","frame":[40,0,40,40]},
+              {"type":"other","label":"H:49° L:32°","frame":[80,0,80,40],"children":[
+                {"type":"staticText","label":"H:49° L:32°","frame":[80,0,80,40]}
+              ]},
+              {"type":"button","label":"Details","identifier":"details","frame":[300,0,40,40]},
+              {"type":"button","frame":[0,0,400,40],"children":[
+                {"type":"image","identifier":"cloud.drizzle.fill","frame":[40,0,40,40]}
+              ]}
+            ]}
+          ]},
+          {"type":"other","label":"Air Quality","frame":[0,400,400,100],"children":[
+            {"type":"staticText","label":"42","frame":[0,400,40,40]},
+            {"type":"staticText","label":"Good","frame":[40,400,40,40]}
+          ]}
+        ]}
+        """.utf8)
+
+    @Test func foldsTheTextInsideARowVoiceOverReadsAsOne() throws {
+        let outline = try TreeFormatter.outline(fromJSON: Self.rows, filter: .init(within: "10-Day Forecast"))
+        #expect(outline == """
+        other "10-Day Forecast" [0,0,400,400]
+          button "Saturday, Drizzle, 40%, low 32°, high 49°" [0,0,400,40]
+            button "Details" #details [300,0,40,40]
+        """)
+        // Searching still finds the text inside.
+        let found = try TreeFormatter.outline(fromJSON: Self.rows, filter: .init(contains: "H:49"))
+        #expect(found.contains("\"H:49° L:32°\""))
+    }
+
+    @Test func depthGivesATableOfContents() throws {
+        let outline = try TreeFormatter.outline(fromJSON: Self.rows, filter: .init(depth: 2))
+        #expect(outline == """
+        application "Forecast" [0,0,400,800]
+          other "10-Day Forecast" [0,0,400,400] (2 more inside)
+          other "Air Quality" [0,400,400,100] (2 more inside)
+        """)
+    }
+
+    @Test func depthNamesWhatsInAnUnlabeledRow() throws {
+        let json = """
+        {"type":"collectionView","identifier":"list","frame":[0,0,400,800],"children":[
+          {"type":"cell","frame":[0,0,400,50],"children":[
+            {"type":"image","frame":[0,0,20,20]},
+            {"type":"staticText","label":"General","frame":[30,0,100,20]}
+          ]}
+        ]}
+        """
+        let outline = try TreeFormatter.outline(fromJSON: Data(json.utf8), filter: .init(depth: 2))
+        #expect(outline.hasSuffix("cell [0,0,400,50] (2 more inside: \"General\"…)"))
     }
 }

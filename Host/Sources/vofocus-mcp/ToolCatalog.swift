@@ -62,8 +62,8 @@ enum ToolCatalog {
             description: """
                 List the iPhones and iPads this Mac knows, with whether each is ready for the \
                 runner (trusts this Mac, Developer Mode on, unlocked) or what to fix, plus the \
-                Simulator and which target the tools use now. Ask the user which one to use, then \
-                pass it to runner_start as `device`.
+                Simulator and which target the tools use now. Use the device the user named (by \
+                name or model); if they didn't name one, ask. Pass it to runner_start as `device`.
                 """,
             inputSchema: object([:])),
         Tool(
@@ -137,7 +137,7 @@ enum ToolCatalog {
             description: """
                 Move VoiceOver focus to an element (a single tap with VoiceOver on) and return what it \
                 said. This only moves focus, so VoiceOver reads the element again; to press or open it, \
-                use vo_activate.
+                use vo_activate. Focus jumps straight there, like touching the screen, not swiping.
                 """,
             inputSchema: object(["element": element], required: ["element"])),
         Tool(
@@ -154,8 +154,9 @@ enum ToolCatalog {
                 where XCUI taps (such as a tip or banner: close it and try again) or nothing changed. \
                 Name the element by the label VoiceOver speaks or by the one in ui_tree: an element \
                 inside a row VoiceOver reads as one (ui_tree's "Sat, 46°, 59°" in a row VoiceOver \
-                calls "Saturday, Mostly Clear, …") is found either way. Known gap: SwiftUI toggles \
-                don't change this way.
+                calls "Saturday, Mostly Clear, …") is found either way. With `element`, focus jumps \
+                straight there, so this doesn't show that a VoiceOver user could swipe to it; use \
+                vo_move or vo_walk for that. Known gap: SwiftUI toggles don't change this way.
                 """,
             inputSchema: object(["element": element])),
         Tool(
@@ -209,7 +210,12 @@ enum ToolCatalog {
                 included, so it shows what's further down a list without scrolling. A busy screen \
                 can be long: narrow it with within (one section), contains or type. Elements \
                 around a match stay for context. In the whole-screen outline, a run of over 30 \
-                elements of one type shows its first 10; a filtered outline shows them all.
+                elements of one type shows its first 10; a filtered outline shows them all. The \
+                text inside a labeled button, cell or link is left out unless you search \
+                (contains or type): VoiceOver reads it as one element, by its label. depth 2 or 3 \
+                gives a cheap table of contents (section names for within, or a quick look at \
+                what's on screen now). It's for finding things, not evidence of what a VoiceOver \
+                user meets: an element here may be unreachable by swiping.
                 """,
             inputSchema: object([
                 "within": prop("string",
@@ -217,6 +223,7 @@ enum ToolCatalog {
                 "contains": prop("string", "Only elements whose label, identifier or value contains this (ignoring case)"),
                 "type": prop("string", "Only elements of this type, such as button, cell, textField or staticText"),
                 "keyboard": prop("boolean", "Include the on-screen keyboard's keys (default false)"),
+                "depth": prop("integer", "Only this many levels, each cut-off element saying how many more are inside (default: all)"),
             ], required: [])),
         Tool(
             name: "ui_tap",
@@ -456,7 +463,8 @@ enum ToolCatalog {
                 guard response.ok else { return failure(response.text) }
                 let filter = TreeFormatter.Filter(
                     within: arguments["within"]?.stringValue, contains: arguments["contains"]?.stringValue,
-                    type: arguments["type"]?.stringValue, keyboard: arguments["keyboard"]?.boolValue ?? false)
+                    type: arguments["type"]?.stringValue, keyboard: arguments["keyboard"]?.boolValue ?? false,
+                    depth: arguments["depth"]?.intValue)
                 return text(try TreeFormatter.outline(fromJSON: response.body, filter: filter))
             case "ui_tap":
                 let path = arguments["double"]?.boolValue == true ? "/doubleTap" : "/tap"

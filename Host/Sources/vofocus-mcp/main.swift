@@ -50,20 +50,35 @@ let instructions = """
     someone to find on their phone. If this server started the runner, it also stops it \
     when the session ends, but stop it yourself as soon as you're done.
 
-    Getting around efficiently: each VoiceOver move takes about half a second, so don't \
-    walk a whole screen to find something. Call ui_tree (one call, the whole screen; within, contains or type \
-    narrow it) to find the element, then vo_activate it by label or identifier; VOFocus moves VoiceOver \
-    there first. To open or press something use vo_activate: vo_focus and ui_tap only move \
-    focus, so VoiceOver just reads the element again. If vo_activate's note says something \
-    covers the element, close that first. On an adjustable element (a slider, a date or \
-    day picker, a page control) vo_swipe up/down changes the value, such as the next day, \
-    without going back to a list. To get past a long container, such as a list, \
-    collection or carousel, don't swipe through every item: vo_rotor Containers, then vo_swipe down, \
-    jumps to the next container; vo_rotor Headings does the same from heading to \
-    heading. Use vo_walk when the order is what you're checking, with max to \
-    keep it short. On a device, VoiceOver's last speech (vo_speech, app_launch, what \
-    vo_activate and ui_type heard) stops at 64 characters; responses mark speech that's \
-    probably cut off (speechCutOff). vo_move, vo_walk and ui_tree give it whole.
+    Two kinds of work, done differently:
+
+    Getting somewhere (to read a value, fill in a form, reach a screen): each VoiceOver \
+    move takes about half a second, so don't walk a whole screen to find something. Call \
+    ui_tree to find the element (depth 2 lists a screen's sections; within, contains or \
+    type narrow it), then vo_activate it by label or identifier; VOFocus moves VoiceOver \
+    there first. To open or press something use vo_activate: vo_focus and ui_tap only \
+    move focus, so VoiceOver just reads the element again. If vo_activate's note says \
+    something covers the element, close that first. On an adjustable element (a slider, \
+    a date or day picker, a page control) vo_swipe up/down changes the value, such as the \
+    next day, without going back to a list. To get past a long container, such as a list, \
+    collection or carousel, don't swipe through every item: vo_rotor Containers, then \
+    vo_swipe down, jumps to the next container; vo_rotor Headings does the same from \
+    heading to heading.
+
+    Checking what a VoiceOver user experiences (is it reachable, in a sensible order, \
+    labeled well, announced; does focus land somewhere sensible after an action): the \
+    path is what you're testing, so move the way a user would. vo_walk (with max to keep \
+    it short) or vo_move gives the swipe order and what VoiceOver says at each stop; \
+    vo_rotor Headings or Containers, then vo_swipe, checks that those work; after \
+    vo_activate, vo_speech shows where focus went. Base findings on what VoiceOver said \
+    and where it went. vo_activate and vo_focus jump straight to an element, so they don't \
+    show it can be reached, and ui_tree is the XCUI tree, not what VoiceOver offers. \
+    Comparing the two is useful: something in ui_tree that the walk never reaches, \
+    reaches out of order, or reads differently is a finding.
+
+    On a device, the speech VOFocus gets from VoiceOver (from any vo_ tool, app_launch and \
+    ui_type) can stop at 64 characters; responses mark speech that's probably cut off \
+    (speechCutOff), and ui_tree has the element's full label.
 
     To hear what VoiceOver actually says and plays (Simulator, experimental, a few seconds \
     slower), wrap the calls you care about in audio_start and audio_report.

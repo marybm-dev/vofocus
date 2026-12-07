@@ -29,8 +29,13 @@ public enum TreeFormatter {
         public var type: String?
         /// Include the on-screen keyboard's keys.
         public var keyboard: Bool
+        /// Only this many levels of the outline (1: just the top element), each cut-off
+        /// element saying how many more are inside it. Nil for all.
+        public var depth: Int?
 
-        public init(within: String? = nil, contains: String? = nil, type: String? = nil, keyboard: Bool = false) {
+        public init(
+            within: String? = nil, contains: String? = nil, type: String? = nil, keyboard: Bool = false, depth: Int? = nil
+        ) {
             func clean(_ text: String?) -> String? {
                 guard let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
                 return text
@@ -39,6 +44,7 @@ public enum TreeFormatter {
             self.contains = clean(contains)
             self.type = clean(type)
             self.keyboard = keyboard
+            self.depth = depth.map { max(1, $0) }
         }
     }
 
@@ -71,8 +77,9 @@ public enum TreeFormatter {
         }
 
         var lines: [String] = []
-        let filtered = filter.within != nil || filter.contains != nil || filter.type != nil
-        append(root, depth: 0, shorten: !filtered, to: &lines)
+        let matching = filter.contains != nil || filter.type != nil
+        let style = Style(shorten: filter.within == nil && !matching, fold: !matching, maxDepth: filter.depth)
+        append(root, depth: 0, style: style, to: &lines)
         return (lines + notes).joined(separator: "\n")
     }
 
@@ -81,33 +88,97 @@ public enum TreeFormatter {
     static let longRun = 30
     static let shortenedTo = 10
 
-    private static func append(_ node: Node, depth: Int, shorten: Bool = false, to lines: inout [String]) {
-        let isNoise = node.identifier == nil && node.label == nil && node.value == nil
+    struct Style {
+        /// Shorten long runs of one type.
+        var shorten = false
+        /// Leave out the texts and images inside a labeled button, cell or link: VoiceOver
+        /// reads it as one element, by its own label.
+        var fold = false
+        /// Outline levels to show.
+        var maxDepth: Int?
+    }
+
+    static let readAsOne: Set<String> = ["button", "cell", "link"]
+    static let partsOfALabel: Set<String> = ["staticText", "image", "other"]
+
+    private static func isNoise(_ node: Node) -> Bool {
+        node.identifier == nil && node.label == nil && node.value == nil
             && ["other", "window", "scrollView"].contains(node.type)
+    }
+
+    /// Only text and pictures, with nothing anyone could operate on its own.
+    private static func isOnlyLabel(_ node: Node) -> Bool {
+        // An image's identifier is usually its symbol's name (#sun.max.fill), not a handle.
+        partsOfALabel.contains(node.type) && (node.identifier == nil || node.type == "image")
+            && (node.children ?? []).allSatisfy(isOnlyLabel)
+    }
+
+    /// The children worth showing.
+    private static func shownChildren(of node: Node, _ style: Style) -> [Node] {
+        let children = node.children ?? []
+        if style.fold, node.label != nil, readAsOne.contains(node.type) {
+            return children.filter { child in
+                // The same control nested inside itself: unlabeled, over the same area.
+                let sameControl = child.label == nil && child.identifier == nil && child.value == nil
+                    && child.frame.count == 4 && node.frame.count == 4
+                    && zip(child.frame, node.frame).allSatisfy { abs($0 - $1) < 1 }
+                    && (child.children ?? []).allSatisfy(isOnlyLabel)
+                return !isOnlyLabel(child) && !sameControl
+            }
+        }
+        // A text inside that only repeats the element's label ("Save" in button "Save")
+        // adds nothing.
+        return children.filter { child in
+            !(child.children == nil && child.identifier == nil && child.value == nil
+              && child.label != nil && child.label == node.label)
+        }
+    }
+
+    /// How many lines the elements inside `node` would take.
+    private static func lineCount(inside node: Node, _ style: Style) -> Int {
+        shownChildren(of: node, style).reduce(0) { $0 + (isNoise($1) ? 0 : 1) + lineCount(inside: $1, style) }
+    }
+
+    /// The first label among `node`'s descendants, shortened to 40 characters.
+    private static func firstLabel(inside node: Node) -> String? {
+        for child in node.children ?? [] {
+            if let label = child.label { return label.count > 40 ? String(label.prefix(40)) : label }
+            if let label = firstLabel(inside: child) { return label }
+        }
+        return nil
+    }
+
+    private static func append(_ node: Node, depth: Int, style: Style, to lines: inout [String]) {
         var childDepth = depth
-        if !isNoise {
+        if !isNoise(node) {
             var line = String(repeating: "  ", count: depth) + node.type
             if let label = node.label { line += " \"\(label)\"" }
             if let identifier = node.identifier { line += " #\(identifier)" }
             if let value = node.value { line += " = \(value)" }
             line += " [" + node.frame.map { String(Int($0.rounded())) }.joined(separator: ",") + "]"
-            lines.append(line)
             childDepth += 1
+            if let maxDepth = style.maxDepth, childDepth >= maxDepth {
+                let inside = lineCount(inside: node, style)
+                if inside > 0 {
+                    // An unlabeled row says nothing by itself, so name what's in it.
+                    let hint = node.label == nil && node.identifier == nil
+                        ? firstLabel(inside: node).map { ": \"\($0)\"…" } ?? "" : ""
+                    line += " (\(inside) more inside\(hint))"
+                }
+                lines.append(line)
+                return
+            }
+            lines.append(line)
         }
-        // A text inside that only repeats the element's label ("Save" in button "Save")
-        // adds nothing.
-        let children = (node.children ?? []).filter { child in
-            !(child.children == nil && child.identifier == nil && child.value == nil
-              && child.label != nil && child.label == node.label)
-        }
+        let children = shownChildren(of: node, style)
         var index = 0
         while index < children.count {
             var end = index + 1
             while end < children.count, children[end].type == children[index].type { end += 1 }
             let run = end - index
-            let shown = shorten && run > longRun ? shortenedTo : run
+            let shown = style.shorten && run > longRun ? shortenedTo : run
             for child in children[index..<(index + shown)] {
-                append(child, depth: childDepth, shorten: shorten, to: &lines)
+                append(child, depth: childDepth, style: style, to: &lines)
             }
             if shown < run {
                 lines.append(String(repeating: "  ", count: childDepth)

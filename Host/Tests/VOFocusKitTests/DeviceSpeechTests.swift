@@ -36,4 +36,11 @@ struct DeviceSpeechTests {
         #expect(DeviceSpeech.marking(label) == nil)
         #expect(DeviceSpeech.marking(Data("not json".utf8)) == nil)
     }
+
+    @Test func marksACutOffWalkStop() throws {
+        let cut = String(repeating: "a", count: 64)
+        let body = Data(#"{"reachedEnd":true,"stops":["\#(cut)","Next"]}"#.utf8)
+        let marked = try #require(DeviceSpeech.marking(body))
+        #expect(String(decoding: marked, as: UTF8.self).contains("speechCutOff"))
+    }
 }

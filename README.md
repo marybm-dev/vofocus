@@ -116,12 +116,20 @@ It notices when that happens and says so in its tool results.
 | `vo_rotor` | Turn the rotor to a setting, such as Containers or Headings |
 | `vo_navigation_style` | Read VoiceOver's Navigation Style, or set it to flat or grouped (changes the device's Settings) |
 | `vo_speech` | What VoiceOver said, or wait until it says something (programmatic focus) |
-| `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline, off-screen elements included (narrow it to one section, some text or a type; the keyboard is left out unless asked for, and very long runs are shortened); plain XCUI actions |
+| `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline, off-screen elements included (narrow it to one section, some text or a type, or a few levels; the keyboard and the text inside a labeled row are left out, and very long runs are shortened); plain XCUI actions |
 | `audio_start`, `audio_report` | Experimental: what VoiceOver actually said and played after each call ([below](#hear-what-voiceover-says-experimental)) |
 
 A typical check: `runner_start` → `app_launch` (with launch arguments that open the
 screen) → `vo_focus` on the trigger → `vo_activate` → `vo_speech` with `contains` →
 `runner_stop`.
+
+The server tells agents to work two ways. To **get somewhere** (read a value, reach a
+screen), find the element with `ui_tree` (`depth: 2` lists a screen's sections) and
+`vo_activate` it, instead of swiping through everything. To **check what a VoiceOver
+user experiences**, the path is what's being tested, so they move as a user would
+(`vo_walk`, `vo_move`, the rotor) and base findings on what VoiceOver said and where it
+went: `vo_activate` jumps straight to an element, and `ui_tree` is the XCUI tree, so
+neither shows that something can be reached.
 
 **Cleaning up:** the server tells agents to call `runner_stop` when done, and stops a
 runner it started when the session ends (the client disconnects, or SIGTERM, SIGINT or
@@ -245,11 +253,12 @@ Give at least an identifier or a label. Errors come back as `{"error": {"code", 
   `/vo/walk` retries a repeated element once before treating it as the end of the screen.
 - **Captured speech is complete on the iOS 27.2 Simulator:** label, trait, value and
   hint, with no length limit. A value change captures just the new value ("on").
-- **On a device, VoiceOver's last speech stops at 64 characters** (seen on iOS 27.2.1
-  and 27.3), so "Character mode" can come back as "Character m". That's what `vo_speech`,
-  `app_launch` and the speech heard while activating or typing report; `vo_move` and
-  `vo_walk` get each element's speech whole. The MCP server marks speech of exactly 64
-  characters as probably cut off (`speechCutOff`); `ui_tree` has the full label and value.
+- **On a device, VoiceOver's speech can stop at 64 characters** (seen on iOS 27.2.1
+  and 27.3), so "Character mode" can come back as "Character m". It's always so for
+  `vo_speech`, `app_launch` and the speech heard while activating or typing, and also
+  for some moves: `vo_move` and `vo_walk` usually get an element's speech whole, but
+  not always. The MCP server marks speech of exactly 64 characters as probably cut off
+  (`speechCutOff`); `ui_tree` has the full label and value.
 - **iOS 27.0 has bugs, fixed in 27.2:** speech is capped at 64 characters on the
   Simulator too, and turning VoiceOver off and on within one test process breaks it
   until the Simulator restarts.

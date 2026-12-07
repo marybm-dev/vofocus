@@ -14,7 +14,7 @@ public enum DeviceSpeech {
         """
 
     /// Adds `speechCutOff` (the speech that's probably cut off) to a runner response
-    /// that has any in its `utterance` or `heard` fields, anywhere in it. Nil when
+    /// that has any in its `utterance`, `heard` or `stops` fields, anywhere in it. Nil when
     /// there's none, or the body isn't a JSON object. The rest of the response is kept
     /// byte for byte (re-encoding it would turn 2.8 into 2.7999999999999998).
     public static func marking(_ body: Data) -> Data? {
@@ -24,7 +24,7 @@ public enum DeviceSpeech {
         func scan(_ value: Any, key: String?) {
             switch value {
             case let string as String:
-                if key == "utterance" || key == "heard", string.count == limit, !cut.contains(string) {
+                if ["utterance", "heard", "stops"].contains(key), string.count == limit, !cut.contains(string) {
                     cut.append(string)
                 }
             case let array as [Any]:
