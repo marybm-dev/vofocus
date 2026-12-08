@@ -28,6 +28,9 @@ struct RotorResult: Encodable {
     let utterance: String
     /// How many times the rotor turned to get there.
     let turns: Int
+    /// What VoiceOver last said before the rotor turned: normally the element it's on,
+    /// which the rotor doesn't move, and where a vo_swipe moves on from.
+    var focus: String?
 }
 
 struct NavigationStyleRequest: Decodable {
@@ -119,6 +122,15 @@ struct WalkResult: Encodable {
     let reachedEnd: Bool
     /// Set when focus loops: moving on from the last stop returns to stops[loopsBackTo].
     var loopsBackTo: Int?
+    /// For stops a device cut off at 64 characters, the full label of the element the
+    /// stop starts like.
+    var fullLabels: [FullLabel]?
+    var note: String?
+
+    struct FullLabel: Encodable {
+        let stop: Int
+        let label: String
+    }
 }
 
 struct Activated: Encodable {
@@ -164,7 +176,7 @@ enum RunnerError: Error {
     case badRequest(String)
     case notFound(String)
     case noSession
-    case elementNotFound(ElementQuery)
+    case elementNotFound(ElementQuery, near: [String] = [])
     case speechTimeout(expected: String, last: String?)
     case focusUnresolved(String)
     case notHittable(ElementQuery, frame: CGRect)
@@ -184,8 +196,11 @@ enum RunnerError: Error {
             .error("notFound", "no route for \(route)", status: 404)
         case .noSession:
             .error("noSession", "start a session first: POST /session", status: 409)
-        case .elementNotFound(let query):
-            .error("elementNotFound", "no element matching \(query)", status: 409)
+        case .elementNotFound(let query, let near):
+            .error("elementNotFound", near.isEmpty ? "no element matching \(query)" : """
+                no element matching \(query). Labels on screen like it (copy one exactly, or use \
+                ui_tree): \(near.map { "\"\($0)\"" }.joined(separator: ", "))
+                """, status: 409)
         case .speechTimeout(let expected, let last):
             .error("speechTimeout", "VoiceOver never said \"\(expected)\"; last heard \"\(last ?? "nothing")\"",
                    status: 409)

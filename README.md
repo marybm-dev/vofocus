@@ -113,7 +113,7 @@ It notices when that happens and says so in its tool results.
 | `vo_move`, `vo_walk` | Move VoiceOver one step; get the whole focus order |
 | `vo_focus`, `vo_activate` | Move VoiceOver to an element; activate (VoiceOver double tap) |
 | `vo_swipe` | VoiceOver's swipe up or down: adjust a slider or other adjustable control, read the next custom action, or move by the rotor's setting |
-| `vo_rotor` | Turn the rotor to a setting, such as Containers or Headings |
+| `vo_rotor` | Turn the rotor to a setting, such as Containers or Headings (stopping the runner turns it back) |
 | `vo_navigation_style` | Read VoiceOver's Navigation Style, or set it to flat or grouped (changes the device's Settings) |
 | `vo_speech` | What VoiceOver said, or wait until it says something (programmatic focus) |
 | `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline, off-screen elements included (narrow it to one section, some text or a type, or a few levels; the keyboard and the text inside a labeled row are left out, and very long runs are shortened); plain XCUI actions |
@@ -134,6 +134,8 @@ neither shows that something can be reached.
 **Cleaning up:** the server tells agents to call `runner_stop` when done, and stops a
 runner it started when the session ends (the client disconnects, or SIGTERM, SIGINT or
 SIGHUP). It leaves alone a runner it didn't start, such as one from `scripts/runner.sh`.
+Stopping also turns VoiceOver off and turns the rotor back to the setting it had before
+the runner first turned it.
 
 **Settings** (environment): `VOFOCUS_ROOT` (a checkout to use; not needed when
 installed), `VOFOCUS_BUILD_DIR` (where the runner is built and its logs and tokens go),

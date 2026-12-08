@@ -21,10 +21,62 @@ enum ElementLookup {
             matches = matches.matching(NSCompoundPredicate(andPredicateWithSubpredicates: predicates))
         }
         let element = matches.element(boundBy: query.index ?? 0)
-        guard element.waitForExistence(timeout: query.timeout ?? 3) else {
-            throw RunnerError.elementNotFound(query)
+        if element.exists { return element }
+        // Labels can hold spaces a person wouldn't type: a weather app writes "8:21 AM"
+        // with a narrow no-break space. Match those, and spacing before commas, loosely.
+        if let label = query.label, let loose = try looseMatch(label, query, type: type, in: app) {
+            return loose
         }
-        return element
+        if element.waitForExistence(timeout: query.timeout ?? 3) { return element }
+        if let label = query.label, let loose = try looseMatch(label, query, type: type, in: app) {
+            return loose
+        }
+        throw RunnerError.elementNotFound(query, near: query.label.map { nearLabels($0, in: app) } ?? [])
+    }
+
+    /// The element whose label matches `label` when spaces are normalized, or nil.
+    private static func looseMatch(
+        _ label: String, _ query: ElementQuery, type: XCUIElement.ElementType, in app: XCUIApplication
+    ) throws -> XCUIElement? {
+        let wanted = Runner.normalized(label)
+        var found: [(label: String, type: XCUIElement.ElementType)] = []
+        func visit(_ node: any XCUIElementSnapshot) {
+            if (type == .any || node.elementType == type), Runner.normalized(node.label) == wanted,
+               query.identifier == nil || node.identifier == query.identifier {
+                found.append((node.label, node.elementType))
+            }
+            node.children.forEach(visit)
+        }
+        guard let root = try? app.snapshot() else { return nil }
+        visit(root)
+        guard let match = found.first else { return nil }
+        var predicates = [NSPredicate(format: "label == %@", match.label)]
+        if let identifier = query.identifier { predicates.append(NSPredicate(format: "identifier == %@", identifier)) }
+        let element = app.descendants(matching: type == .any ? match.type : type)
+            .matching(NSCompoundPredicate(andPredicateWithSubpredicates: predicates))
+            .element(boundBy: query.index ?? 0)
+        return element.exists ? element : nil
+    }
+
+    /// Up to five labels on screen most like `label`, for an elementNotFound error.
+    static func nearLabels(_ label: String, in app: XCUIApplication) -> [String] {
+        guard let root = try? app.snapshot() else { return [] }
+        let wanted = Runner.normalized(label).lowercased()
+        let firstWord = wanted.split(separator: " ").first.map(String.init) ?? wanted
+        var scored: [(String, Int)] = []
+        var seen = Set<String>()
+        func visit(_ node: any XCUIElementSnapshot) {
+            let candidate = Runner.normalized(node.label).lowercased()
+            if !candidate.isEmpty, node.elementType != .application, seen.insert(node.label).inserted {
+                let shared = zip(candidate, wanted).prefix { $0 == $1 }.count
+                let related = candidate.contains(wanted) || wanted.contains(candidate)
+                    || candidate.hasPrefix(firstWord)
+                if related || shared >= 4 { scored.append((node.label, related ? shared + 1000 : shared)) }
+            }
+            node.children.forEach(visit)
+        }
+        visit(root)
+        return scored.sorted { $0.1 > $1.1 }.prefix(5).map(\.0)
     }
 
     static func tree(of app: XCUIApplication) throws -> TreeNode {

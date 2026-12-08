@@ -113,7 +113,9 @@ enum ToolCatalog {
                 rewinds to the first element and walks the whole screen; from=current walks on from \
                 the focused element instead (its first stop can be stale right after a launch). If \
                 focus loops (swiping on never reaches an end), the result has `loopsBackTo`: the index \
-                of the stop that moving on from the last stop returns to. A loop is an accessibility bug.
+                of the stop that moving on from the last stop returns to. A loop is an accessibility bug. \
+                On a device, a stop cut off at 64 characters gets the element's full label in \
+                fullLabels. If max runs out first, note says so; from=current goes on from there.
                 """,
             inputSchema: object([
                 "from": .object(["type": "string", "enum": ["start", "current"]]),
@@ -180,7 +182,9 @@ enum ToolCatalog {
                 Turn VoiceOver's rotor to a setting, as VO-Command-Arrow does on a keyboard, such as \
                 Containers, Headings or Links. Then vo_swipe down/up (without element) moves to the \
                 next/previous container, heading and so on: Containers skips a whole container. The \
-                rotor keeps its setting until turned again. Fails, listing the rotor's settings, if \
+                rotor keeps its setting until turned again; runner_stop turns it back to where it \
+                was. Returns `focus`, what VoiceOver last said before turning (normally the element \
+                it's on, where vo_swipe moves from). Fails, listing the rotor's settings, if \
                 the item isn't in the rotor.
                 """,
             inputSchema: object([

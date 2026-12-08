@@ -42,7 +42,48 @@ final class Runner {
     }
 
     func tearDown() {
+        restoreRotor()
         try? disableVoiceOver()
+    }
+
+    /// The rotor setting before this runner first turned it, as VoiceOver said it. The
+    /// rotor keeps its setting after the runner stops, so stopping turns it back.
+    private var originalRotor: String?
+    /// What VoiceOver said for the rotor's last setting, and where focus was then: the
+    /// announcement replaces the element's speech, so the next vo_rotor can't read it.
+    private var lastRotorSetting: (said: String, focus: String?)?
+
+    /// Whether two rotor announcements are the same setting. "Actions" comes with the
+    /// focused element's first action ("Actions Activate"), which changes.
+    static func sameRotorSetting(_ a: String, _ b: String) -> Bool {
+        if a.caseInsensitiveCompare(b) == .orderedSame { return true }
+        let first = { (s: String) in s.split(separator: " ").first.map { $0.lowercased() } }
+        return first(a) == "actions" && first(b) == "actions"
+    }
+
+    /// One rotor turn by keyboard (VO-Command-Right or Left Arrow); what VoiceOver said,
+    /// or nil if it didn't answer.
+    private func turnRotorOnce(right: Bool, in app: XCUIApplication) -> String? {
+        let before = try? vo.currentSpeech().utterance
+        let key = right ? XCUIKeyboardKey.rightArrow : XCUIKeyboardKey.leftArrow
+        app.typeKey(key.rawValue, modifierFlags: [.control, .option, .command])
+        guard let said = try? waitForNewSpeech(after: before, timeout: 2), said != before else { return nil }
+        return said
+    }
+
+    /// Turns the rotor back to the setting it had before this runner turned it.
+    /// Matched by name, since VoiceOver can move the rotor itself when it restarts.
+    private func restoreRotor() {
+        guard let original = originalRotor, vo.isEnabled, let app else { return }
+        print("VOFOCUS rotor: turning back to \(original)")
+        for _ in 0..<24 {
+            guard let said = turnRotorOnce(right: false, in: app) else { continue }
+            if Self.sameRotorSetting(said, original) {
+                print("VOFOCUS rotor: back to \(said)")
+                break
+            }
+        }
+        originalRotor = nil
     }
 
     private func route(_ request: HTTPRequest) throws -> HTTPResponse {
@@ -461,16 +502,46 @@ final class Runner {
             // At the first or last element VoiceOver stays put and repeats it.
             let (utterance, atEdge) = try step(forward, from: stops.last ?? "")
             if atEdge {
-                return WalkResult(stops: stops, reachedEnd: true)
+                return completed(WalkResult(stops: stops, reachedEnd: true))
             }
             stops.append(utterance)
             if let start = Self.loopStart(in: stops) {
                 // Drop the repeated run: moving on from the last kept stop returns to stops[start].
-                return WalkResult(stops: Array(stops.dropLast(Self.loopWindow)), reachedEnd: false,
-                                  loopsBackTo: start)
+                return completed(WalkResult(stops: Array(stops.dropLast(Self.loopWindow)), reachedEnd: false,
+                                            loopsBackTo: start))
             }
         }
-        return WalkResult(stops: stops, reachedEnd: false)
+        var result = WalkResult(stops: stops, reachedEnd: false)
+        result.note = """
+            Stopped after max (\(limit)) moves, before the end. To go on, call vo_walk with \
+            from=current: its first stop is this walk's last one.
+            """
+        return completed(result)
+    }
+
+    /// Adds the full label for stops cut off at 64 characters, matched against the UI tree.
+    private func completed(_ walk: WalkResult) -> WalkResult {
+        let cut = walk.stops.enumerated().filter { $0.element.count == 64 }
+        guard !cut.isEmpty, let app, let root = try? app.snapshot() else { return walk }
+        var labels: [String] = []
+        func visit(_ node: any XCUIElementSnapshot) {
+            if !node.label.isEmpty, node.elementType != .application { labels.append(node.label) }
+            node.children.forEach(visit)
+        }
+        visit(root)
+        var result = walk
+        var found: [WalkResult.FullLabel] = []
+        for (index, stop) in cut {
+            let spoken = Self.normalized(stop)
+            // The shortest label that's longer than the stop and starts with it.
+            let match = labels.filter {
+                let label = Self.normalized($0)
+                return label.count > spoken.count && label.hasPrefix(spoken)
+            }.min { $0.count < $1.count }
+            if let match { found.append(.init(stop: index, label: match)) }
+        }
+        result.fullLabels = found.isEmpty ? nil : found
+        return result
     }
 
     /// How many stops in a row must repeat before a walk counts as a loop. Four keeps
@@ -661,6 +732,12 @@ final class Runner {
         // A turn can go unanswered, most often the first on the Simulator, so allow two
         // silent turns by keyboard, then two by gesture, before giving up.
         var silentTurns = 0
+        var focus = try? vo.currentSpeech().utterance
+        if let last = lastRotorSetting, focus == last.said { focus = last.focus }
+        // Learn the setting to put back at stop: one turn right, then left, says it.
+        if originalRotor == nil, turnRotorOnce(right: true, in: app) != nil {
+            originalRotor = turnRotorOnce(right: false, in: app)
+        }
         for turn in 1...24 {
             let useGesture = silentTurns >= 2
             let before = try? vo.currentSpeech().utterance
@@ -679,7 +756,8 @@ final class Runner {
             }
             if said.caseInsensitiveCompare(item) == .orderedSame {
                 settle(0.5)
-                return RotorResult(utterance: said, turns: turn)
+                lastRotorSetting = (said, focus)
+                return RotorResult(utterance: said, turns: turn, focus: focus)
             }
             if seen.contains(said) {
                 throw RunnerError.rotor("""
