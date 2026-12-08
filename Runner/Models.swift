@@ -22,6 +22,9 @@ struct OptionalQueryRequest: Decodable {
 struct RotorRequest: Decodable {
     /// A rotor setting as VoiceOver says it, such as "Containers" or "Headings".
     let item: String
+    /// Also list every element the setting moves between (every heading, say), in
+    /// order, by swiping up to the first and down to the last.
+    var list: Bool?
 }
 
 struct RotorResult: Encodable {
@@ -31,6 +34,9 @@ struct RotorResult: Encodable {
     /// What VoiceOver last said before the rotor turned: normally the element it's on,
     /// which the rotor doesn't move, and where a vo_swipe moves on from.
     var focus: String?
+    /// With list: what VoiceOver said for each element the setting moves between.
+    var items: [String]?
+    var note: String?
 }
 
 struct NavigationStyleRequest: Decodable {
@@ -54,6 +60,7 @@ struct SwipeResult: Encodable {
     let utterance: String?
     /// The element's accessibility value after the swipe.
     let value: String?
+    var note: String?
 }
 
 struct TypeRequest: Decodable {
@@ -106,6 +113,18 @@ struct SessionInfo: Encodable {
     var appName: String?
     /// Something worth knowing that isn't an error, such as an unknown landing.
     var note: String?
+    /// Whether the app was open (in front or in the background) before this launch.
+    var wasRunning: Bool?
+}
+
+struct TerminateRequest: Decodable {
+    let bundleId: String
+}
+
+struct TerminateResult: Encodable {
+    let bundleId: String
+    /// False when it wasn't running, so there was nothing to close.
+    let wasRunning: Bool
 }
 
 struct Status: Encodable {
@@ -198,8 +217,8 @@ enum RunnerError: Error {
             .error("noSession", "start a session first: POST /session", status: 409)
         case .elementNotFound(let query, let near):
             .error("elementNotFound", near.isEmpty ? "no element matching \(query)" : """
-                no element matching \(query). Labels on screen like it (copy one exactly, or use \
-                ui_tree): \(near.map { "\"\($0)\"" }.joined(separator: ", "))
+                no element matching \(query). Elements on screen with labels like it (copy a label \
+                exactly, with that type or no type, or use ui_tree): \(near.joined(separator: ", "))
                 """, status: 409)
         case .speechTimeout(let expected, let last):
             .error("speechTimeout", "VoiceOver never said \"\(expected)\"; last heard \"\(last ?? "nothing")\"",

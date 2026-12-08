@@ -24,7 +24,7 @@ public enum DeviceSpeech {
         func scan(_ value: Any, key: String?) {
             switch value {
             case let string as String:
-                if ["utterance", "heard", "stops"].contains(key), string.count == limit, !cut.contains(string) {
+                if ["utterance", "heard", "stops", "items"].contains(key), string.count == limit, !cut.contains(string) {
                     cut.append(string)
                 }
             case let array as [Any]:

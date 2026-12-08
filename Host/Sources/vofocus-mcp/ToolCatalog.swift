@@ -84,7 +84,10 @@ enum ToolCatalog {
                 Launch or relaunch an app with VoiceOver on. Use launch arguments or environment to \
                 open the screen under test directly. Returns `utterance`, where VoiceOver landed, \
                 only for the first launch of a runner; after that it's null because VoiceOver doesn't \
-                speak on a relaunch, though focus still starts on the first element.
+                speak on a relaunch, though focus still starts on the first element. `wasRunning` \
+                says whether the app was already open; if it wasn't, app_terminate it when you're \
+                done to leave the device as you found it. Launching always restarts the app, so \
+                one that was open loses its place either way.
                 """,
             inputSchema: object([
                 "bundleId": prop("string", "The app's bundle identifier"),
@@ -94,6 +97,15 @@ enum ToolCatalog {
                                         "description": "Launch environment variables"]),
                 "voiceOver": prop("boolean", "Run with VoiceOver on (default true)"),
             ], required: ["bundleId"])),
+        Tool(
+            name: "app_terminate",
+            description: """
+                Close an app, as swiping it away in the app switcher does; the device then shows \
+                the Home Screen. Use it at the end for an app you launched that wasn't running \
+                before (app_launch's wasRunning: false). Closing the app under test ends the \
+                session: call app_launch to go on.
+                """,
+            inputSchema: object(["bundleId": prop("string", "The app's bundle identifier")], required: ["bundleId"])),
         Tool(
             name: "vo_move",
             description: """
@@ -185,10 +197,17 @@ enum ToolCatalog {
                 rotor keeps its setting until turned again; runner_stop turns it back to where it \
                 was. Returns `focus`, what VoiceOver last said before turning (normally the element \
                 it's on, where vo_swipe moves from). Fails, listing the rotor's settings, if \
-                the item isn't in the rotor.
+                the item isn't in the rotor. With list: true it also returns `items`, what \
+                VoiceOver says for every heading (link, container…) on the screen in order, as a \
+                user flicking through them hears it: the way to check heading coverage, since \
+                ui_tree can't show headings. It moves back to the screen's first element, then \
+                swipes down through them (about a second each, so 10–30 s), and leaves focus on \
+                the last one. A vo_swipe answered "… not found" (its `note` says so) \
+                means nothing further in that direction, not that the rotor didn't turn.
                 """,
             inputSchema: object([
                 "item": .object(["type": "string", "description": "The setting as VoiceOver says it, such as Containers"]),
+                "list": .object(["type": "boolean", "description": "Also list every element the setting moves between"]),
             ], required: ["item"])),
         Tool(
             name: "vo_navigation_style",
@@ -211,7 +230,9 @@ enum ToolCatalog {
                 The app's UI as an indented outline: type, "label", #identifier, = value, [x,y,w,h]. \
                 Unlabeled containers and the on-screen keyboard are left out. This is the XCUI \
                 tree, not VoiceOver's order; use vo_walk for that. Off-screen elements are \
-                included, so it shows what's further down a list without scrolling. A busy screen \
+                included, so it shows what's further down a list without scrolling (their frames lie \
+                outside the screen, such as a negative x in a carousel scrolled sideways). It can't \
+                show traits such as heading: vo_rotor Headings with list: true lists those. A busy screen \
                 can be long: narrow it with within (one section), contains or type. Elements \
                 around a match stay for context. In the whole-screen outline, a run of over 30 \
                 elements of one type shows its first 10; a filtered outline shows them all. The \
@@ -314,7 +335,8 @@ enum ToolCatalog {
         if name == "runner_start", !result.isError, arguments["device"] == nil,
            manager.configuration.device == nil, let note = await readyDevicesNote(target),
            case .text(let text)? = result.content.first {
-            result.content[0] = .text("\(text). \(note)")
+            let sentence = text.hasSuffix(".") ? text : text + "."
+            result.content[0] = .text("\(sentence) \(note)")
         }
         // While listening, note each call that can make VoiceOver speak.
         if name.hasPrefix("vo_") || name.hasPrefix("ui_tap") || name.hasPrefix("ui_type") || name == "app_launch" {
@@ -428,6 +450,9 @@ enum ToolCatalog {
                 }
                 return try await forward(manager, "POST", "/session", body: arguments,
                                          timeout: RunnerClient.launchTimeout)
+            case "app_terminate":
+                guard arguments["bundleId"]?.stringValue != nil else { return failure("bundleId is required") }
+                return try await forward(manager, "POST", "/app/terminate", body: arguments)
             case "vo_move":
                 let direction = arguments["direction"]?.stringValue ?? ""
                 guard ["next", "previous", "in", "out"].contains(direction) else {
@@ -451,7 +476,8 @@ enum ToolCatalog {
                 }
                 return try await forward(manager, "POST", "/swipe", body: arguments)
             case "vo_rotor":
-                return try await forward(manager, "POST", "/vo/rotor", body: arguments)
+                let listing = arguments["list"]?.boolValue == true
+                return try await forward(manager, "POST", "/vo/rotor", body: arguments, timeout: listing ? 300 : 120)
             case "vo_navigation_style":
                 guard let style = arguments["style"]?.stringValue else {
                     return try await forward(manager, "GET", "/settings/navigationStyle")
@@ -523,7 +549,11 @@ enum ToolCatalog {
             return text(owned ? "ready on \(target)" : "ready on \(target) (attached to a runner started elsewhere)")
         case .starting:
             let note = manager.configuration.startNote.map { " " + $0 + " Tell the user." } ?? ""
-            return text("starting: the runner is still coming up.\(note) Call runner_status again shortly.")
+            let stage = await manager.startingStage()
+            return text("""
+                starting (not ready yet): \(stage)\(note) It keeps coming up in the background; call \
+                runner_status again shortly.
+                """)
         case .finishing:
             return text("""
                 finishing: the runner stopped and VoiceOver is off, but xcodebuild is still wrapping up \

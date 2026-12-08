@@ -199,6 +199,39 @@ public actor RunnerManager {
         try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
     }
 
+    /// What a starting runner is doing, from its logs, for runner_status.
+    public func startingStage() -> String {
+        let log = fullLogText()
+        let waited = modified(configuration.fullLogURL).map { Date().timeIntervalSince($0) } ?? 0
+        return Self.startingStage(fullLog: log, quietFor: waited, onDevice: configuration.device != nil)
+    }
+
+    /// runner.sh writes xcodebuild's test log only once the build is done, and XCTest
+    /// logs "Running tests..." once the device allows UI automation and the runner app
+    /// opens. Waiting for automation logs nothing, however long it takes: on a device
+    /// that's usually a passcode prompt nobody has answered.
+    static func startingStage(fullLog: String?, quietFor seconds: TimeInterval, onDevice: Bool) -> String {
+        guard let fullLog else {
+            return "building the runner (a first build takes a few minutes)."
+        }
+        guard fullLog.contains("Running tests...") else {
+            guard onDevice else { return "installing the runner and opening it." }
+            var stage = "installed; waiting for the device to allow UI automation"
+            if seconds >= 30 {
+                stage += """
+                     (for \(Int(seconds)) s). This step normally takes seconds; if it's waiting, the \
+                    device is probably locked or showing a passcode prompt for UI automation: ask the \
+                    user to unlock it and enter the passcode. If nothing is on the device, check \
+                    Settings > Developer > Enable UI Automation.
+                    """
+            } else {
+                stage += "."
+            }
+            return stage
+        }
+        return "the runner app is open and turning VoiceOver on."
+    }
+
     /// This start's full log, or nil if there's none newer than the launch.
     private func fullLogText() -> String? {
         guard let launchTime, let changed = modified(configuration.fullLogURL), changed >= launchTime else { return nil }

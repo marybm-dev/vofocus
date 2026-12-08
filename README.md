@@ -108,12 +108,12 @@ It notices when that happens and says so in its tool results.
 
 | Tool | What it does |
 |---|---|
-| `runner_start`, `runner_status`, `runner_stop` | Start (or attach to), check and stop the runner; stopping turns VoiceOver off |
-| `app_install`, `app_launch` | Install a built `.app` (a Simulator build, or a signed device build); launch an app with VoiceOver on |
+| `runner_start`, `runner_status`, `runner_stop` | Start (or attach to), check and stop the runner; stopping turns VoiceOver off. While starting, the status says what it's waiting on (building, the device allowing UI automation, VoiceOver) |
+| `app_install`, `app_launch`, `app_terminate` | Install a built `.app` (a Simulator build, or a signed device build); launch an app with VoiceOver on (`wasRunning` says whether it was open); close an app |
 | `vo_move`, `vo_walk` | Move VoiceOver one step; get the whole focus order |
 | `vo_focus`, `vo_activate` | Move VoiceOver to an element; activate (VoiceOver double tap) |
 | `vo_swipe` | VoiceOver's swipe up or down: adjust a slider or other adjustable control, read the next custom action, or move by the rotor's setting |
-| `vo_rotor` | Turn the rotor to a setting, such as Containers or Headings (stopping the runner turns it back) |
+| `vo_rotor` | Turn the rotor to a setting, such as Containers or Headings (stopping the runner turns it back); with `list: true`, list every heading (link, container…) on the screen as VoiceOver reads them |
 | `vo_navigation_style` | Read VoiceOver's Navigation Style, or set it to flat or grouped (changes the device's Settings) |
 | `vo_speech` | What VoiceOver said, or wait until it says something (programmatic focus) |
 | `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline, off-screen elements included (narrow it to one section, some text or a type, or a few levels; the keyboard and the text inside a labeled row are left out, and very long runs are shortened); plain XCUI actions |

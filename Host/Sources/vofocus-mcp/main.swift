@@ -48,7 +48,8 @@ let instructions = """
     When you're finished, call runner_stop: it turns VoiceOver off and stops the runner \
     app, leaving the Simulator or device as you found it. Don't leave VoiceOver on for \
     someone to find on their phone. If this server started the runner, it also stops it \
-    when the session ends, but stop it yourself as soon as you're done.
+    when the session ends, but stop it yourself as soon as you're done. If app_launch \
+    said the app wasn't running before (wasRunning: false), app_terminate it first.
 
     Two kinds of work, done differently:
 

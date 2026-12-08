@@ -94,6 +94,9 @@ final class Runner {
         case ("POST", "/session"):
             return .json(try startSession(decode(SessionRequest.self, from: request)))
 
+        case ("POST", "/app/terminate"):
+            return .json(try terminate(decode(TerminateRequest.self, from: request)))
+
         case ("POST", "/vo/enable"):
             try enableVoiceOver()
             return .json(Speech(utterance: try waitForNewSpeech(after: nil, timeout: 20)))
@@ -120,7 +123,15 @@ final class Runner {
             return .json(Speech(utterance: try vo.moveOut().utterance))
 
         case ("POST", "/vo/rotor"):
-            return .json(try turnRotor(to: decode(RotorRequest.self, from: request).item))
+            let body = try decode(RotorRequest.self, from: request)
+            var result = try turnRotor(to: body.item)
+            if body.list == true {
+                result.items = try listRotorItems()
+                result.note = result.items!.isEmpty
+                    ? "VoiceOver found no \(body.item.lowercased()) on this screen."
+                    : "Focus is now on the last one; vo_swipe up and down move between them."
+            }
+            return .json(result)
 
         case ("GET", "/settings/navigationStyle"):
             return .json(try navigationStyle(set: nil))
@@ -196,7 +207,11 @@ final class Runner {
             }
             Thread.sleep(forTimeInterval: 0.8)
             let speech = vo.isEnabled ? (try? vo.currentSpeech())?.utterance : nil
-            return .json(SwipeResult(utterance: speech, value: target?.value as? String))
+            let note = speech.map(Self.isRotorEnd) == true ? """
+                VoiceOver found nothing more for the rotor setting in that direction (focus \
+                didn't move). vo_rotor with list: true lists them all.
+                """ : nil
+            return .json(SwipeResult(utterance: speech, value: target?.value as? String, note: note))
 
         case ("POST", "/type"):
             let body = try decode(TypeRequest.self, from: request)
@@ -243,6 +258,31 @@ final class Runner {
     /// The cost: when the app relaunches with VoiceOver already on, VoiceOver says
     /// nothing on landing, so `utterance` is only reported for the first session.
     private func startSession(_ request: SessionRequest) throws -> SessionInfo {
+        // Before launching, which ends any earlier run of the app: whether it was open,
+        // so the caller can close it afterwards if it wasn't.
+        let before = XCUIApplication(bundleIdentifier: request.bundleId).state
+        var info = try launchSession(request)
+        info.wasRunning = before == .unknown ? nil : before != .notRunning
+        return info
+    }
+
+    /// Closes an app, such as one launched only for a check, leaving the Home Screen
+    /// (or whatever iOS shows next).
+    private func terminate(_ request: TerminateRequest) throws -> TerminateResult {
+        let target = XCUIApplication(bundleIdentifier: request.bundleId)
+        let wasRunning = target.state != .notRunning
+        if wasRunning {
+            let issues = IssueCollector.shared.collect { target.terminate() }
+            if !issues.isEmpty { throw RunnerError.xcuiFailure(issues) }
+        }
+        if bundleId == request.bundleId {
+            app = nil
+            bundleId = nil
+        }
+        return TerminateResult(bundleId: request.bundleId, wasRunning: wasRunning)
+    }
+
+    private func launchSession(_ request: SessionRequest) throws -> SessionInfo {
         let wantsVoiceOver = request.voiceOver ?? true
         // iOS 27.2 fixed the toggle bug, so there each session turns VoiceOver off and
         // on around the launch, and every session reports where VoiceOver landed.
@@ -768,6 +808,65 @@ final class Runner {
             seen.append(said)
         }
         throw RunnerError.rotor("the rotor never reached \"\(item)\" (heard \(seen.joined(separator: ", ")))")
+    }
+
+    /// VoiceOver's answer to a rotor swipe with nothing further: "Heading not found".
+    static func isRotorEnd(_ speech: String) -> Bool {
+        speech.range(of: "not found", options: [.caseInsensitive, .anchored, .backwards]) != nil
+    }
+
+    /// One swipe with the rotor set: what VoiceOver said, or nil when there's nothing
+    /// further that way (it says "… not found" or nothing new).
+    private func rotorSwipe(up: Bool, in app: XCUIApplication) -> String? {
+        let before = try? vo.currentSpeech().utterance
+        if up { app.swipeUp() } else { app.swipeDown() }
+        let said = try? waitForNewSpeech(after: before, timeout: 3)
+        print("VOFOCUS rotor list: swipe \(up ? "up" : "down") from \(before ?? "-") heard \(said ?? "nothing new")")
+        guard let said, said != before, !Self.isRotorEnd(said) else { return nil }
+        return said
+    }
+
+    /// Every element the current rotor setting moves between, in order. Swiping up
+    /// with the rotor isn't reliable: on the Simulator, up from a heading went to the
+    /// element after the heading before it, and from the first to the one after itself.
+    /// So focus moves back element by element to the first, as vo_walk does (a tap
+    /// at the top didn't reliably land there), and only swipes down from there.
+    private func listRotorItems(limit: Int = 60) throws -> [String] {
+        let app = try requireApp()
+        var start = try vo.moveBackward().utterance
+        for _ in 0..<200 {
+            var previous = try vo.moveBackward().utterance
+            if Self.isSameElement(start, previous) {
+                // VoiceOver occasionally swallows a move, so a repeat gets one retry.
+                settle(0.5)
+                previous = try vo.moveBackward().utterance
+                if Self.isSameElement(start, previous) { break }
+            }
+            start = previous
+        }
+        print("VOFOCUS rotor list: started on \(start)")
+        guard let first = rotorSwipe(up: false, in: app) else { return [] }
+        var items: [String] = []
+        // The top element is one of them if the rotor goes back to it from the next.
+        if let back = rotorSwipe(up: true, in: app) {
+            if back == start { items.append(start) }
+            _ = rotorSwipe(up: false, in: app)
+        }
+        items.append(first)
+        // After a "not found", VoiceOver can say the current one again on the next swipe:
+        // skip a repeat of the last; another earlier one means it went round.
+        var repeats = 0
+        while items.count < limit, let next = rotorSwipe(up: false, in: app) {
+            if next == items.last {
+                repeats += 1
+                if repeats > 2 { break }
+                continue
+            }
+            if items.contains(next) { break }
+            repeats = 0
+            items.append(next)
+        }
+        return items
     }
 
     // MARK: - Settings

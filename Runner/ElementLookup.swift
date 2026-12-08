@@ -58,7 +58,9 @@ enum ElementLookup {
         return element.exists ? element : nil
     }
 
-    /// Up to five labels on screen most like `label`, for an elementNotFound error.
+    /// Up to five labels on screen most like `label`, each with its type, for an
+    /// elementNotFound error: `"Los Angeles" (staticText)`. The type matters when the
+    /// query has one: a row's text can have the label while the cell's is longer.
     static func nearLabels(_ label: String, in app: XCUIApplication) -> [String] {
         guard let root = try? app.snapshot() else { return [] }
         let wanted = Runner.normalized(label).lowercased()
@@ -67,11 +69,13 @@ enum ElementLookup {
         var seen = Set<String>()
         func visit(_ node: any XCUIElementSnapshot) {
             let candidate = Runner.normalized(node.label).lowercased()
-            if !candidate.isEmpty, node.elementType != .application, seen.insert(node.label).inserted {
+            let type = namesByType[node.elementType] ?? "other"
+            let entry = "\"\(node.label)\" (\(type))"
+            if !candidate.isEmpty, node.elementType != .application, seen.insert(entry).inserted {
                 let shared = zip(candidate, wanted).prefix { $0 == $1 }.count
                 let related = candidate.contains(wanted) || wanted.contains(candidate)
                     || candidate.hasPrefix(firstWord)
-                if related || shared >= 4 { scored.append((node.label, related ? shared + 1000 : shared)) }
+                if related || shared >= 4 { scored.append((entry, related ? shared + 1000 : shared)) }
             }
             node.children.forEach(visit)
         }
