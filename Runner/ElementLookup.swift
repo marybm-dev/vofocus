@@ -5,8 +5,8 @@ import XCTest
 @MainActor
 enum ElementLookup {
     static func resolve(_ query: ElementQuery, in app: XCUIApplication) throws -> XCUIElement {
-        guard query.identifier != nil || query.label != nil || query.type != nil else {
-            throw RunnerError.badRequest("element needs an identifier, a label or a type")
+        guard query.identifier != nil || query.label != nil || query.labelContains != nil || query.type != nil else {
+            throw RunnerError.badRequest("element needs an identifier, a label, labelContains or a type")
         }
         let type = try elementType(named: query.type)
         var predicates: [NSPredicate] = []
@@ -16,9 +16,22 @@ enum ElementLookup {
         if let label = query.label {
             predicates.append(NSPredicate(format: "label == %@", label))
         }
+        if let part = query.labelContains {
+            predicates.append(NSPredicate(format: "label CONTAINS[c] %@", part))
+        }
         var matches = app.descendants(matching: type)
         if !predicates.isEmpty {
             matches = matches.matching(NSCompoundPredicate(andPredicateWithSubpredicates: predicates))
+        }
+        // Part of a label can match several elements (a row and the text in it): say
+        // which rather than pick one.
+        if query.labelContains != nil, query.index == nil {
+            let found = matches.allElementsBoundByIndex
+            if found.count > 1 {
+                throw RunnerError.ambiguous(query, matches: found.prefix(6).map {
+                    "\"\($0.label)\" (\(namesByType[$0.elementType] ?? "other"))"
+                })
+            }
         }
         let element = matches.element(boundBy: query.index ?? 0)
         if element.exists { return element }
@@ -31,7 +44,7 @@ enum ElementLookup {
         if let label = query.label, let loose = try looseMatch(label, query, type: type, in: app) {
             return loose
         }
-        throw RunnerError.elementNotFound(query, near: query.label.map { nearLabels($0, in: app) } ?? [])
+        throw RunnerError.elementNotFound(query, near: (query.label ?? query.labelContains).map { nearLabels($0, in: app) } ?? [])
     }
 
     /// The element whose label matches `label` when spaces are normalized, or nil.

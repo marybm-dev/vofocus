@@ -9,6 +9,9 @@ struct SessionRequest: Decodable {
     var environment: [String: String]?
     /// Turn VoiceOver on for this session (default true).
     var voiceOver: Bool?
+    /// false: if the app is running, bring it to the front as it is instead of
+    /// relaunching it.
+    var relaunch: Bool?
 }
 
 struct QueryRequest: Decodable {
@@ -84,6 +87,8 @@ struct WalkRequest: Decodable {
 struct ElementQuery: Decodable, CustomStringConvertible {
     var identifier: String?
     var label: String?
+    /// Part of the label; it must pick out one element (or give index).
+    var labelContains: String?
     var type: String?
     var index: Int?
     /// Seconds to wait for the element to exist (default 3).
@@ -91,6 +96,7 @@ struct ElementQuery: Decodable, CustomStringConvertible {
 
     var description: String {
         [identifier.map { "identifier=\($0)" }, label.map { "label=\($0)" },
+         labelContains.map { "labelContains=\($0)" },
          type.map { "type=\($0)" }, index.map { "index=\($0)" }]
             .compactMap { $0 }.joined(separator: " ")
     }
@@ -149,6 +155,8 @@ struct WalkResult: Encodable {
     struct FullLabel: Encodable {
         let stop: Int
         let label: String
+        /// The stop already has the whole label; only the trait or hint after it was cut.
+        let labelWhole: Bool?
     }
 }
 
@@ -196,6 +204,7 @@ enum RunnerError: Error {
     case notFound(String)
     case noSession
     case elementNotFound(ElementQuery, near: [String] = [])
+    case ambiguous(ElementQuery, matches: [String])
     case speechTimeout(expected: String, last: String?)
     case focusUnresolved(String)
     case notHittable(ElementQuery, frame: CGRect)
@@ -219,6 +228,11 @@ enum RunnerError: Error {
             .error("elementNotFound", near.isEmpty ? "no element matching \(query)" : """
                 no element matching \(query). Elements on screen with labels like it (copy a label \
                 exactly, with that type or no type, or use ui_tree): \(near.joined(separator: ", "))
+                """, status: 409)
+        case .ambiguous(let query, let matches):
+            .error("ambiguous", """
+                several elements match \(query): \(matches.joined(separator: ", ")). Use more of the \
+                label, add a type, or give index (0 is the first).
                 """, status: 409)
         case .speechTimeout(let expected, let last):
             .error("speechTimeout", "VoiceOver never said \"\(expected)\"; last heard \"\(last ?? "nothing")\"",

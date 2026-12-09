@@ -261,7 +261,8 @@ final class Runner {
         // Before launching, which ends any earlier run of the app: whether it was open,
         // so the caller can close it afterwards if it wasn't.
         let before = XCUIApplication(bundleIdentifier: request.bundleId).state
-        var info = try launchSession(request)
+        let running = [.runningForeground, .runningBackground, .runningBackgroundSuspended].contains(before)
+        var info = try request.relaunch == false && running ? resumeSession(request) : launchSession(request)
         info.wasRunning = before == .unknown ? nil : before != .notRunning
         return info
     }
@@ -280,6 +281,27 @@ final class Runner {
             bundleId = nil
         }
         return TerminateResult(bundleId: request.bundleId, wasRunning: wasRunning)
+    }
+
+    /// Brings a running app to the front as it is, on the screen it was showing,
+    /// instead of relaunching it.
+    private func resumeSession(_ request: SessionRequest) throws -> SessionInfo {
+        let app = XCUIApplication(bundleIdentifier: request.bundleId)
+        let before = try? vo.currentSpeech().utterance
+        let issues = IssueCollector.shared.collect { app.activate() }
+        if !issues.isEmpty { throw RunnerError.launchFailed(request.bundleId, issues: issues) }
+        self.app = app
+        bundleId = request.bundleId
+        let wantsVoiceOver = request.voiceOver ?? true
+        if wantsVoiceOver { try enableVoiceOver() } else { try disableVoiceOver() }
+        let utterance = wantsVoiceOver ? try? waitForNewSpeech(after: before, timeout: 5) : nil
+        var info = SessionInfo(bundleId: request.bundleId, voiceOver: wantsVoiceOver, readyAfter: nil,
+                               utterance: utterance)
+        info.appName = app.label.isEmpty ? nil : app.label
+        info.note = "Brought to the front without relaunching, on the screen it was showing"
+            + (request.arguments != nil || request.environment != nil
+               ? "; arguments and environment apply only to a launch." : ".")
+        return info
     }
 
     private func launchSession(_ request: SessionRequest) throws -> SessionInfo {
@@ -573,12 +595,21 @@ final class Runner {
         var found: [WalkResult.FullLabel] = []
         for (index, stop) in cut {
             let spoken = Self.normalized(stop)
-            // The shortest label that's longer than the stop and starts with it.
-            let match = labels.filter {
+            // The shortest label that's longer than the stop and starts with it: the label
+            // was cut. Otherwise the longest label the stop starts with: the stop has it
+            // whole, and only what VoiceOver adds after it (trait, hint) was cut.
+            let longer = labels.filter {
                 let label = Self.normalized($0)
                 return label.count > spoken.count && label.hasPrefix(spoken)
             }.min { $0.count < $1.count }
-            if let match { found.append(.init(stop: index, label: match)) }
+            if let longer {
+                found.append(.init(stop: index, label: longer, labelWhole: nil))
+            } else if let whole = labels.filter({
+                let label = Self.normalized($0)
+                return label.count >= 8 && spoken.hasPrefix(label)
+            }).max(by: { $0.count < $1.count }) {
+                found.append(.init(stop: index, label: whole, labelWhole: true))
+            }
         }
         result.fullLabels = found.isEmpty ? nil : found
         return result

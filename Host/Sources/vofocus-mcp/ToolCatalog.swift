@@ -21,12 +21,17 @@ enum ToolCatalog {
     private static let element: Value = .object([
         "type": "object",
         "description": """
-            Finds one element. Give an identifier (accessibilityIdentifier) or a label, or both. \
+            Finds one element. Give an identifier (accessibilityIdentifier), a label or \
+            labelContains, or a combination. \
             Use ui_tree to see what's there.
             """,
         "properties": .object([
             "identifier": prop("string", "accessibilityIdentifier"),
             "label": prop("string", "Exact accessibility label"),
+            "labelContains": prop("string", """
+                Part of the label (case-insensitive), for long labels. Fails listing the matches if \
+                several match, unless you give index
+                """),
             "type": prop("string", "Element type, e.g. button, staticText, textField, cell"),
             "index": prop("integer", "Which match to use when several match (default 0)"),
             "timeout": prop("number", "Seconds to wait for it to exist (default 3)"),
@@ -86,8 +91,10 @@ enum ToolCatalog {
                 only for the first launch of a runner; after that it's null because VoiceOver doesn't \
                 speak on a relaunch, though focus still starts on the first element. `wasRunning` \
                 says whether the app was already open; if it wasn't, app_terminate it when you're \
-                done to leave the device as you found it. Launching always restarts the app, so \
-                one that was open loses its place either way.
+                done to leave the device as you found it. Launching restarts the app; with \
+                relaunch: false a running app comes to the front as it is instead, on the screen \
+                the user left it on (arguments and environment then don't apply). Use that when \
+                checking an app the user already has open, so it's left where they were.
                 """,
             inputSchema: object([
                 "bundleId": prop("string", "The app's bundle identifier"),
@@ -96,6 +103,7 @@ enum ToolCatalog {
                 "environment": .object(["type": "object", "additionalProperties": .object(["type": "string"]),
                                         "description": "Launch environment variables"]),
                 "voiceOver": prop("boolean", "Run with VoiceOver on (default true)"),
+                "relaunch": prop("boolean", "false: bring a running app to the front as it is (default true)"),
             ], required: ["bundleId"])),
         Tool(
             name: "app_terminate",
@@ -127,7 +135,10 @@ enum ToolCatalog {
                 focus loops (swiping on never reaches an end), the result has `loopsBackTo`: the index \
                 of the stop that moving on from the last stop returns to. A loop is an accessibility bug. \
                 On a device, a stop cut off at 64 characters gets the element's full label in \
-                fullLabels. If max runs out first, note says so; from=current goes on from there.
+                fullLabels; labelWhole: true there means the stop already has the whole label and \
+                only the trait or hint after it was cut. If max runs out first, note says so. To go \
+                on from where a walk stopped, pass from=current: the default starts over from the \
+                top, repeating what you've already seen.
                 """,
             inputSchema: object([
                 "from": .object(["type": "string", "enum": ["start", "current"]]),
@@ -231,7 +242,8 @@ enum ToolCatalog {
                 Unlabeled containers and the on-screen keyboard are left out. This is the XCUI \
                 tree, not VoiceOver's order; use vo_walk for that. Off-screen elements are \
                 included, so it shows what's further down a list without scrolling (their frames lie \
-                outside the screen, such as a negative x in a carousel scrolled sideways). It can't \
+                outside the screen, such as a negative x in a carousel scrolled sideways or a negative \
+                y above a scrolled list; VoiceOver still reaches them, scrolling as it goes). It can't \
                 show traits such as heading: vo_rotor Headings with list: true lists those. A busy screen \
                 can be long: narrow it with within (one section), contains or type. Elements \
                 around a match stay for context. In the whole-screen outline, a run of over 30 \

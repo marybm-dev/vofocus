@@ -109,7 +109,7 @@ It notices when that happens and says so in its tool results.
 | Tool | What it does |
 |---|---|
 | `runner_start`, `runner_status`, `runner_stop` | Start (or attach to), check and stop the runner; stopping turns VoiceOver off. While starting, the status says what it's waiting on (building, the device allowing UI automation, VoiceOver) |
-| `app_install`, `app_launch`, `app_terminate` | Install a built `.app` (a Simulator build, or a signed device build); launch an app with VoiceOver on (`wasRunning` says whether it was open); close an app |
+| `app_install`, `app_launch`, `app_terminate` | Install a built `.app` (a Simulator build, or a signed device build); launch an app with VoiceOver on (`wasRunning` says whether it was open; `relaunch: false` brings a running app to the front on the screen it was showing); close an app |
 | `vo_move`, `vo_walk` | Move VoiceOver one step; get the whole focus order |
 | `vo_focus`, `vo_activate` | Move VoiceOver to an element; activate (VoiceOver double tap) |
 | `vo_swipe` | VoiceOver's swipe up or down: adjust a slider or other adjustable control, read the next custom action, or move by the rotor's setting |
