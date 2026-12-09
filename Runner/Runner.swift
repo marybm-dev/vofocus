@@ -845,7 +845,12 @@ final class Runner {
             start = previous
         }
         print("VOFOCUS rotor list: started on \(start)")
-        guard let first = rotorSwipe(up: false, in: app) else { return [] }
+        guard let first = rotorSwipe(up: false, in: app) else {
+            // Nothing after the first element; it may be the only one. From the element
+            // after it, the rotor goes back to it if it is.
+            _ = try vo.moveForward()
+            return rotorSwipe(up: true, in: app) == start ? [start] : []
+        }
         var items: [String] = []
         // The top element is one of them if the rotor goes back to it from the next.
         if let back = rotorSwipe(up: true, in: app) {
