@@ -106,6 +106,7 @@ struct ElementQuery: Decodable, CustomStringConvertible {
 
 struct Speech: Encodable {
     let utterance: String
+    var note: String?
 }
 
 struct SessionInfo: Encodable {

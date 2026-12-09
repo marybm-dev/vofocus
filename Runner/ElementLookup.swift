@@ -96,6 +96,15 @@ enum ElementLookup {
         return scored.sorted { $0.1 > $1.1 }.prefix(5).map(\.0)
     }
 
+    /// Types VoiceOver never focuses as one element: it moves among what's inside.
+    static let containerTypes: Set<XCUIElement.ElementType> = [
+        .scrollView, .table, .collectionView, .webView, .application, .window,
+    ]
+
+    static func isContainer(_ element: XCUIElement) -> Bool {
+        containerTypes.contains(element.elementType)
+    }
+
     static func tree(of app: XCUIApplication) throws -> TreeNode {
         TreeNode(try app.snapshot())
     }

@@ -143,6 +143,31 @@ def main():
                  if re.search(r"Static Order|One|Two|Three", s)]
         check("vo_walk: heading, One, Two, Three", words == ["Static Order", "One", "Two", "Three"], walk)
 
+        print("== Long screen: rewind, headings read alike, custom actions")
+        tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "sections"])
+        tool_json(client, "vo_focus", element={"identifier": "done"})
+        walk, _ = tool_json(client, "vo_walk", max=3)
+        stops = walk.get("stops", [])
+        check("vo_walk max 3 from the bottom starts at the top", bool(stops) and "Sections" in stops[0], walk)
+        rotor, is_error = tool_json(client, "vo_rotor", item="Headings", list=True)
+        names = [re.search(r"Sections|Details|Notes", i).group(0) for i in rotor.get("items", [])
+                 if re.search(r"Sections|Details|Notes", i)]
+        check("vo_rotor list: Sections, Details, Details, Notes",
+              not is_error and names == ["Sections", "Details", "Details", "Notes"], rotor)
+        focus, _ = tool_json(client, "vo_focus", element={"identifier": "sectionsScroll"})
+        check("vo_focus on a scroll view says VoiceOver focused something inside",
+              "doesn't focus as one element" in (focus.get("note") or ""), focus)
+        text, is_error = client.tool("vo_activate", element={"identifier": "sectionsScroll"})
+        check("vo_activate on a scroll view refuses", is_error and "Give an element inside it" in text, text)
+        done, is_error = tool_json(client, "vo_activate", element={"label": "Done"})
+        check("vo_activate on a button inside the scroll view works",
+              not is_error and "heard" in done, done)
+        tool_json(client, "vo_rotor", item="Actions")
+        tool_json(client, "vo_focus", element={"identifier": "message"})
+        heard = [tool_json(client, "vo_swipe", direction="down")[0].get("utterance") or "" for _ in range(4)]
+        check("vo_swipe down reads each custom action",
+              all(any(a in h for h in heard) for a in ["Reply", "Archive", "Flag"]), heard)
+
         print("== Activate an element: focus moves there first")
         tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "counter"])
         tool_json(client, "vo_focus", element={"identifier": "count"})

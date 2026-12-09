@@ -136,7 +136,8 @@ enum ToolCatalog {
                 of the stop that moving on from the last stop returns to. A loop is an accessibility bug. \
                 On a device, a stop cut off at 64 characters gets the element's full label in \
                 fullLabels; labelWhole: true there means the stop already has the whole label and \
-                only the trait or hint after it was cut. If max runs out first, note says so. To go \
+                only the trait or hint after it was cut (the hint can't be read back on a device; \
+                audio hears it). If max runs out first, note says so. To go \
                 on from where a walk stopped, pass from=current: the default starts over from the \
                 top, repeating what you've already seen.
                 """,
@@ -162,7 +163,9 @@ enum ToolCatalog {
             description: """
                 Move VoiceOver focus to an element (a single tap with VoiceOver on) and return what it \
                 said. This only moves focus, so VoiceOver reads the element again; to press or open it, \
-                use vo_activate. Focus jumps straight there, like touching the screen, not swiping.
+                use vo_activate. Focus jumps straight there, like touching the screen, not swiping. \
+                A list or scroll view isn't one element to VoiceOver: focusing one lands on what's at \
+                its center (note says so), and vo_activate refuses it.
                 """,
             inputSchema: object(["element": element], required: ["element"])),
         Tool(

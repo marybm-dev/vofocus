@@ -79,10 +79,14 @@ let instructions = """
 
     On a device, the speech VOFocus gets from VoiceOver (from any vo_ tool, app_launch and \
     ui_type) can stop at 64 characters; responses mark speech that's probably cut off \
-    (speechCutOff), and ui_tree has the element's full label.
+    (speechCutOff), and ui_tree has the element's full label. A hint (the "Double tap \
+    to…" after a label) isn't in ui_tree or anywhere else XCUI can read: on a device only \
+    audio hears it whole.
 
-    To hear what VoiceOver actually says and plays (Simulator, experimental, a few seconds \
-    slower), wrap the calls you care about in audio_start and audio_report.
+    To hear what VoiceOver actually says and plays, on the Simulator or a device connected \
+    by USB (experimental, a few seconds slower), wrap the calls you care about in \
+    audio_start and audio_report. On a device it records everything the phone plays, so \
+    audio_start asks you to have the user turn on Do Not Disturb.
     """
 
 /// Writes one message per line; an actor so concurrent replies don't interleave.

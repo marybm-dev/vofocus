@@ -12,6 +12,7 @@ enum Scenario: String, CaseIterable, Identifiable {
     case adjustable
     case containers
     case forecast
+    case sections
 
     var id: String { rawValue }
 
@@ -26,6 +27,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .adjustable: "Adjustable"
         case .containers: "Containers"
         case .forecast: "Forecast"
+        case .sections: "Sections"
         }
     }
 
@@ -40,6 +42,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .adjustable: "A custom adjustable control and a slider (swipe up/down to change)"
         case .containers: "Two cards VoiceOver treats as containers, between a heading and a button"
         case .forecast: "Day rows VoiceOver reads by another label than XCUI's; -VOTip YES covers one with a tip"
+        case .sections: "Two headings read alike, a long way to the top, and a row with three custom actions"
         }
     }
 
@@ -55,6 +58,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .adjustable: AdjustableView()
         case .containers: ContainersView()
         case .forecast: ForecastView()
+        case .sections: SectionsView()
         }
     }
 

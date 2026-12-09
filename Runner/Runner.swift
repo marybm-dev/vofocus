@@ -127,9 +127,14 @@ final class Runner {
             var result = try turnRotor(to: body.item)
             if body.list == true {
                 result.items = try listRotorItems()
-                result.note = result.items!.isEmpty
+                let items = result.items!
+                var note = items.isEmpty
                     ? "VoiceOver found no \(body.item.lowercased()) on this screen."
                     : "Focus is now on the last one; vo_swipe up and down move between them."
+                if Set(items).count < items.count {
+                    note += " An entry listed more than once is separate elements VoiceOver reads the same way."
+                }
+                result.note = note
             }
             return .json(result)
 
@@ -146,7 +151,15 @@ final class Runner {
             // With VoiceOver on, a single tap on an element moves VoiceOver focus to it.
             let query = try decode(QueryRequest.self, from: request).element
             let element = try ElementLookup.resolve(query, in: requireApp())
-            return .json(Speech(utterance: try moveFocus(to: element, query: query)))
+            var speech = Speech(utterance: try moveFocus(to: element, query: query))
+            if ElementLookup.isContainer(element) {
+                speech.note = """
+                    \(query) is a \(ElementLookup.namesByType[element.elementType] ?? "container"), which \
+                    VoiceOver doesn't focus as one element: it focused what's at its center, which \
+                    utterance names.
+                    """
+            }
+            return .json(speech)
 
         case ("POST", "/vo/activate"):
             // XCUI can't send a real VoiceOver double tap: doubleTap() and
@@ -157,6 +170,15 @@ final class Runner {
             let target: XCUIElement
             if let query = try decode(OptionalQueryRequest.self, from: request).element {
                 target = try ElementLookup.resolve(query, in: app)
+                // A list or scroll view isn't one element to VoiceOver: focusing it lands on
+                // whatever is at its center, and activating would press that.
+                if ElementLookup.isContainer(target) {
+                    throw RunnerError.badRequest("""
+                        \(query) is a \(ElementLookup.namesByType[target.elementType] ?? "container"), \
+                        which VoiceOver doesn't focus or activate as one element; activating it would \
+                        press whatever is at its center. Give an element inside it.
+                        """)
+                }
                 if vo.isEnabled {
                     _ = try moveFocus(to: target, query: query)
                 }
@@ -517,6 +539,9 @@ final class Runner {
         throw RunnerError.speechTimeout(expected: expected, last: last)
     }
 
+    /// Moves back to the first element at most this many times, before a walk or a list.
+    static let rewindLimit = 300
+
     private func walk(_ request: WalkRequest) throws -> WalkResult {
         let backward: Bool
         switch request.direction ?? "next" {
@@ -546,8 +571,10 @@ final class Runner {
             // Rewind to the first (or last) element, so the result doesn't depend on
             // currentSpeech(), which can be stale.
             // If focus loops there's no first element; the forward walk reports the loop.
+            // The rewind has its own cap: max limits the walk, and a small max with focus
+            // far down the screen used to leave the walk starting part way.
             var rewound = [try rewind()]
-            for _ in 0..<limit {
+            for _ in 0..<Self.rewindLimit {
                 let (next, atEdge) = try step(rewind, from: rewound.last!)
                 if atEdge { break }
                 rewound.append(next)
@@ -717,7 +744,8 @@ final class Runner {
             settle(0.3)
             changed = Self.fingerprint(app) != before
         }
-        guard !changed else { return Activated(heard: heard, screenChanged: true) }
+        let silence = heard.isEmpty ? Self.silentActivation : nil
+        guard !changed else { return Activated(heard: heard, screenChanged: true, note: silence) }
         var note = "Nothing on screen changed after the double tap."
         if !covering.isEmpty {
             note += """
@@ -726,8 +754,17 @@ final class Runner {
                 the element. Close or move what covers it, then activate again.
                 """
         }
+        if let silence { note += " " + silence }
         return Activated(heard: heard, screenChanged: false, note: note)
     }
+
+    /// Why `heard` can be empty: there's no real VoiceOver double tap.
+    static let silentActivation = """
+        VoiceOver said nothing new while activating. VOFocus activates the element without \
+        VoiceOver's own double tap, so anything VoiceOver says because of a double tap itself \
+        isn't spoken here: this isn't evidence that a user hears nothing. Announcements the \
+        app posts are spoken, sometimes after this returns: vo_speech with contains waits for one.
+        """
 
     /// The element with keyboard focus, polling until `timeout`.
     private static func keyboardFocus(in app: XCUIApplication, timeout: TimeInterval) throws -> XCUIElement {
@@ -846,15 +883,23 @@ final class Runner {
         speech.range(of: "not found", options: [.caseInsensitive, .anchored, .backwards]) != nil
     }
 
-    /// One swipe with the rotor set: what VoiceOver said, or nil when there's nothing
-    /// further that way (it says "… not found" or nothing new).
-    private func rotorSwipe(up: Bool, in app: XCUIApplication) -> String? {
+    enum RotorStep: Equatable {
+        /// VoiceOver said something new.
+        case moved(String)
+        /// Nothing new: the same words again, as for two headings read alike.
+        case same
+        /// "… not found": nothing further that way.
+        case end
+    }
+
+    /// One swipe with the rotor set, and what VoiceOver said.
+    private func rotorSwipe(up: Bool, in app: XCUIApplication) -> RotorStep {
         let before = try? vo.currentSpeech().utterance
         if up { app.swipeUp() } else { app.swipeDown() }
         let said = try? waitForNewSpeech(after: before, timeout: 3)
         print("VOFOCUS rotor list: swipe \(up ? "up" : "down") from \(before ?? "-") heard \(said ?? "nothing new")")
-        guard let said, said != before, !Self.isRotorEnd(said) else { return nil }
-        return said
+        guard let said, said != before else { return .same }
+        return Self.isRotorEnd(said) ? .end : .moved(said)
     }
 
     /// Every element the current rotor setting moves between, in order. Swiping up
@@ -862,10 +907,12 @@ final class Runner {
     /// element after the heading before it, and from the first to the one after itself.
     /// So focus moves back element by element to the first, as vo_walk does (a tap
     /// at the top didn't reliably land there), and only swipes down from there.
+    /// VoiceOver ends with "… not found", so a swipe that brings nothing new is another
+    /// one read the same way (two "Details" headings), not the end.
     private func listRotorItems(limit: Int = 60) throws -> [String] {
         let app = try requireApp()
         var start = try vo.moveBackward().utterance
-        for _ in 0..<200 {
+        for _ in 0..<Self.rewindLimit {
             var previous = try vo.moveBackward().utterance
             if Self.isSameElement(start, previous) {
                 // VoiceOver occasionally swallows a move, so a repeat gets one retry.
@@ -876,31 +923,42 @@ final class Runner {
             start = previous
         }
         print("VOFOCUS rotor list: started on \(start)")
-        guard let first = rotorSwipe(up: false, in: app) else {
+        guard case .moved(let first) = rotorSwipe(up: false, in: app) else {
             // Nothing after the first element; it may be the only one. From the element
             // after it, the rotor goes back to it if it is.
             _ = try vo.moveForward()
-            return rotorSwipe(up: true, in: app) == start ? [start] : []
+            return rotorSwipe(up: true, in: app) == .moved(start) ? [start] : []
         }
         var items: [String] = []
         // The top element is one of them if the rotor goes back to it from the next.
-        if let back = rotorSwipe(up: true, in: app) {
+        var afterEnd = false
+        switch rotorSwipe(up: true, in: app) {
+        case .moved(let back):
             if back == start { items.append(start) }
             _ = rotorSwipe(up: false, in: app)
+        case .end:
+            // After a "not found", the next swipe can say the current one again.
+            afterEnd = true
+        case .same:
+            break
         }
         items.append(first)
-        // After a "not found", VoiceOver can say the current one again on the next swipe:
-        // skip a repeat of the last; another earlier one means it went round.
-        var repeats = 0
-        while items.count < limit, let next = rotorSwipe(up: false, in: app) {
-            if next == items.last {
-                repeats += 1
-                if repeats > 2 { break }
-                continue
+        var quiet = 0
+        while items.count < limit {
+            switch rotorSwipe(up: false, in: app) {
+            case .end:
+                return items
+            case .moved(let next):
+                quiet = 0
+                if afterEnd, next == items.last { afterEnd = false; continue }
+                afterEnd = false
+                items.append(next)
+            case .same:
+                // Nothing new three times running: VoiceOver has gone quiet; stop.
+                quiet += 1
+                if quiet >= 3 { return Array(items.dropLast(quiet - 1)) }
+                items.append(items.last!)
             }
-            if items.contains(next) { break }
-            repeats = 0
-            items.append(next)
         }
         return items
     }
