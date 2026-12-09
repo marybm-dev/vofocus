@@ -89,6 +89,8 @@ enum CallTool {
     struct Result: Sendable {
         enum Content: Sendable {
             case text(String)
+            /// Base64 data and its MIME type.
+            case image(String, mimeType: String)
         }
         var content: [Content]
         let isError: Bool
@@ -98,6 +100,8 @@ enum CallTool {
                 "content": .array(content.map { item in
                     switch item {
                     case .text(let text): .object(["type": "text", "text": .string(text)])
+                    case .image(let data, let mimeType):
+                        .object(["type": "image", "data": .string(data), "mimeType": .string(mimeType)])
                     }
                 }),
                 "isError": .bool(isError),

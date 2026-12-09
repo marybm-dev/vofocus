@@ -110,7 +110,7 @@ It notices when that happens and says so in its tool results.
 |---|---|
 | `runner_start`, `runner_status`, `runner_stop` | Start (or attach to), check and stop the runner; stopping turns VoiceOver off. While starting, the status says what it's waiting on (building, the device allowing UI automation, VoiceOver) |
 | `app_install`, `app_launch`, `app_terminate` | Install a built `.app` (a Simulator build, or a signed device build); launch an app with VoiceOver on (`wasRunning` says whether it was open; `relaunch: false` brings a running app to the front on the screen it was showing); close an app |
-| `vo_move`, `vo_walk` | Move VoiceOver one step; get the whole focus order |
+| `vo_move`, `vo_walk` | Move VoiceOver one step; get the whole focus order, or walk `until` VoiceOver says some text |
 | `vo_focus`, `vo_activate` | Move VoiceOver to an element; activate (VoiceOver double tap) |
 | `vo_swipe` | VoiceOver's swipe up or down: adjust a slider or other adjustable control, read the next custom action, or move by the rotor's setting |
 | `vo_rotor` | Turn the rotor to a setting, such as Containers or Headings (stopping the runner turns it back); with `list: true`, list every heading (link, container…) on the screen as VoiceOver reads them |
@@ -118,6 +118,7 @@ It notices when that happens and says so in its tool results.
 | `vo_speech` | What VoiceOver said, or wait until it says something (programmatic focus) |
 | `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline, off-screen elements included (narrow it to one section, some text or a type, or a few levels; the keyboard and the text inside a labeled row are left out, and very long runs are shortened); plain XCUI actions |
 | `audio_start`, `audio_report` | Experimental: what VoiceOver actually said and played after each call ([below](#hear-what-voiceover-says-experimental)) |
+| `screenshot` | Opt-in (`VOFOCUS_SCREENSHOTS=1`): a picture of the screen, with VoiceOver's Caption Panel showing what it's saying ([below](#screenshots-opt-in)) |
 
 A typical check: `runner_start` → `app_launch` (with launch arguments that open the
 screen) → `vo_focus` on the trigger → `vo_activate` → `vo_speech` with `contains` →
@@ -140,7 +141,8 @@ the runner first turned it.
 **Settings** (environment): `VOFOCUS_ROOT` (a checkout to use; not needed when
 installed), `VOFOCUS_BUILD_DIR` (where the runner is built and its logs and tokens go),
 `VOFOCUS_PORT` (8740), `VOFOCUS_SIMULATOR` ("iPhone 18 Pro"), `VOFOCUS_DEVICE`,
-`VOFOCUS_DEVICES` (see below), `VOFOCUS_VERBOSE_LOG=1` (also log XCUI failure details,
+`VOFOCUS_DEVICES` (see below), `VOFOCUS_SCREENSHOTS=1` (see below),
+`VOFOCUS_VERBOSE_LOG=1` (also log XCUI failure details,
 which can include on-screen text; the CLI reads it too) and `DEVELOPER_DIR`.
 
 **On a device:** one server covers the Simulator and your devices. The `devices` tool
@@ -155,8 +157,19 @@ on it. To limit which devices an agent can
 choose, set `VOFOCUS_DEVICES` to their names or UDIDs, comma-separated
 ([security model](docs/SECURITY-MODEL.md#using-it-at-a-company)).
 
+### Screenshots (opt-in)
+
+A screenshot holds whatever is on the screen, including anything personal, so the
+`screenshot` tool exists only when the server runs with `VOFOCUS_SCREENSHOTS=1`. Then
+`runner_start` turns on VoiceOver's Caption Panel (Settings > Accessibility > VoiceOver),
+which shows what VoiceOver is saying along the bottom of the screen, and `runner_stop`
+turns it off again if it was off. The panel scrolls like a marquee, so a screenshot
+shows the part of an utterance passing at that moment, not all of it. Turning it on
+goes through the Settings app once, before any app is open. Screenshots are JPEGs 600
+points wide.
+
 `scripts/mcp_smoke.py` checks the whole flow end to end, on the Simulator or (with
-`VOFOCUS_DEVICE`) a device.
+`VOFOCUS_DEVICE`) a device; with `VOFOCUS_SCREENSHOTS=1` it checks screenshots too.
 
 ## Hear what VoiceOver says (experimental)
 

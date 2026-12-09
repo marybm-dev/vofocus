@@ -138,6 +138,15 @@ final class Runner {
             }
             return .json(result)
 
+        case ("GET", "/screenshot"):
+            return .json(screenshot(width: request.query["width"].flatMap(Double.init) ?? 600))
+
+        case ("GET", "/settings/captionPanel"):
+            return .json(try captionPanel(set: nil))
+
+        case ("POST", "/settings/captionPanel"):
+            return .json(try captionPanel(set: decode(CaptionPanelRequest.self, from: request).on))
+
         case ("GET", "/settings/navigationStyle"):
             return .json(try navigationStyle(set: nil))
 
@@ -550,7 +559,12 @@ final class Runner {
         case let other: throw RunnerError.badRequest("direction must be next or previous, not \(other)")
         }
 
-        let limit = request.max ?? 50
+        let limit = request.max ?? (request.until == nil ? 50 : 150)
+        let wanted = request.until.map { Self.normalized($0).lowercased() }
+        func says(_ stop: String) -> Bool {
+            guard let wanted else { return false }
+            return Self.normalized(stop).lowercased().contains(wanted)
+        }
         let forward = { try (backward ? self.vo.moveBackward() : self.vo.moveForward()).utterance }
         let rewind = { try (backward ? self.vo.moveForward() : self.vo.moveBackward()).utterance }
 
@@ -591,9 +605,19 @@ final class Runner {
             // At the first or last element VoiceOver stays put and repeats it.
             let (utterance, atEdge) = try step(forward, from: stops.last ?? "")
             if atEdge {
-                return completed(WalkResult(stops: stops, reachedEnd: true))
+                var result = WalkResult(stops: stops, reachedEnd: true)
+                if let until = request.until {
+                    result.found = false
+                    result.note = "Reached the end without VoiceOver saying \"\(until)\"."
+                }
+                return completed(result)
             }
             stops.append(utterance)
+            if says(utterance) {
+                var result = WalkResult(stops: stops, reachedEnd: false)
+                result.found = true
+                return completed(result)
+            }
             if let start = Self.loopStart(in: stops) {
                 // Drop the repeated run: moving on from the last kept stop returns to stops[start].
                 return completed(WalkResult(stops: Array(stops.dropLast(Self.loopWindow)), reachedEnd: false,
@@ -601,9 +625,10 @@ final class Runner {
             }
         }
         var result = WalkResult(stops: stops, reachedEnd: false)
+        if request.until != nil { result.found = false }
         result.note = """
-            Stopped after max (\(limit)) moves, before the end. To go on, call vo_walk with \
-            from=current: its first stop is this walk's last one.
+            Stopped after max (\(limit)) moves, before the end\(request.until.map { " and before VoiceOver said \"\($0)\"" } ?? ""). \
+            To go on, call vo_walk with from=current: its first stop is this walk's last one.
             """
         return completed(result)
     }
@@ -963,7 +988,73 @@ final class Runner {
         return items
     }
 
+    // MARK: - Screenshot
+
+    /// The screen as a JPEG, scaled to `width` points wide so it stays small enough for
+    /// an agent to look at.
+    private func screenshot(width: Double) -> Screenshot {
+        let image = XCUIScreen.main.screenshot().image
+        let scale = min(1, width / image.size.width)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let scaled = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+        let data = scaled.jpegData(compressionQuality: 0.7) ?? Data()
+        return Screenshot(jpeg: data.base64EncodedString(), width: Int(size.width), height: Int(size.height))
+    }
+
     // MARK: - Settings
+
+    /// Reads VoiceOver's Caption Panel switch in Settings and, with `wanted`, turns it on
+    /// or off. The panel shows what VoiceOver says along the bottom of the screen, so a
+    /// screenshot shows it. Drives the Settings app with VoiceOver off, so it ends the
+    /// current session. English Settings only.
+    private func captionPanel(set wanted: Bool?) throws -> CaptionPanelResult {
+        try disableVoiceOver()
+        app = nil
+        bundleId = nil
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        try launch(settings, "com.apple.Preferences")
+        defer { _ = IssueCollector.shared.collect { settings.terminate() } }
+
+        try reveal(settings.buttons["Accessibility"], in: settings).tap()
+        let voiceOverRow = {
+            settings.cells.matching(NSPredicate(format: "label BEGINSWITH 'VoiceOver,'")).firstMatch
+        }
+        try reveal(voiceOverRow(), in: settings).tap()
+        let toggle = { settings.switches["CaptionPanel"] }
+        let isOn = { (element: XCUIElement) in (element.value as? String) == "1" }
+        // The switch reports an empty frame, so reveal and tap its row, at the right
+        // end where the switch is drawn.
+        let row = try reveal(settings.cells["CaptionPanel"], in: settings)
+        settle(0.8)  // Let the scroll that revealed it come to rest before tapping.
+        let previous = isOn(toggle())
+        print("VOFOCUS caption panel: \(previous ? "on" : "off"), wanted \(wanted.map { $0 ? "on" : "off" } ?? "-")")
+        if let wanted, wanted != previous {
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+            var now = isOn(toggle())
+            let deadline = Date().addingTimeInterval(2)
+            while now != wanted, Date() < deadline {
+                settle(0.3)
+                now = isOn(toggle())
+            }
+            if now != wanted {
+                // On a device the switch keeps reporting its old value while this screen
+                // is open, though it did change: read it again from a fresh screen.
+                settings.navigationBars.buttons.element(boundBy: 0).tap()
+                try reveal(voiceOverRow(), in: settings).tap()
+                _ = try reveal(settings.cells["CaptionPanel"], in: settings)
+                now = isOn(toggle())
+                print("VOFOCUS caption panel: read again from a fresh screen: \(now ? "on" : "off")")
+            }
+            guard now == wanted else {
+                throw RunnerError.settings("Caption Panel is still \(now ? "on" : "off") after switching it")
+            }
+        }
+        return CaptionPanelResult(on: wanted ?? previous, previous: previous)
+    }
 
     /// Reads VoiceOver's Navigation Style in Settings and, with `wanted` ("flat" or
     /// "grouped"), changes it. Flat (the default) reads every element of a container;

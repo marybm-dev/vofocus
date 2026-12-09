@@ -42,6 +42,22 @@ struct RotorResult: Encodable {
     var note: String?
 }
 
+struct Screenshot: Encodable {
+    /// Base64 JPEG.
+    let jpeg: String
+    let width: Int
+    let height: Int
+}
+
+struct CaptionPanelRequest: Decodable {
+    let on: Bool
+}
+
+struct CaptionPanelResult: Encodable {
+    let on: Bool
+    let previous: Bool
+}
+
 struct NavigationStyleRequest: Decodable {
     /// "flat" or "grouped".
     let style: String
@@ -80,6 +96,9 @@ struct WalkRequest: Decodable {
     /// "current": walk on from wherever focus is; the first stop is VoiceOver's last
     /// speech, which can be stale right after a relaunch.
     var from: String?
+    /// Stop at the first stop whose speech contains this (case-insensitive); with it,
+    /// max defaults to 150.
+    var until: String?
 }
 
 /// Finds one element in the app. Every field is optional, but give at least one of
@@ -152,6 +171,8 @@ struct WalkResult: Encodable {
     /// stop starts like.
     var fullLabels: [FullLabel]?
     var note: String?
+    /// With until: whether a stop said it (the last stop, if so).
+    var found: Bool?
 
     struct FullLabel: Encodable {
         let stop: Int

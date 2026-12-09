@@ -68,8 +68,9 @@ let instructions = """
 
     Checking what a VoiceOver user experiences (is it reachable, in a sensible order, \
     labeled well, announced; does focus land somewhere sensible after an action): the \
-    path is what you're testing, so move the way a user would. vo_walk (with max to keep \
-    it short) or vo_move gives the swipe order and what VoiceOver says at each stop; \
+    path is what you're testing, so move the way a user would. vo_walk (with until to stop \
+    at what you're looking for, or max to keep it short; from=current to go on) or vo_move \
+    gives the swipe order and what VoiceOver says at each stop; \
     vo_rotor Headings or Containers, then vo_swipe, checks that those work; after \
     vo_activate, vo_speech shows where focus went. Base findings on what VoiceOver said \
     and where it went. vo_activate and vo_focus jump straight to an element, so they don't \

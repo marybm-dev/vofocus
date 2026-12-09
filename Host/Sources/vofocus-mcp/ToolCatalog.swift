@@ -29,8 +29,8 @@ enum ToolCatalog {
             "identifier": prop("string", "accessibilityIdentifier"),
             "label": prop("string", "Exact accessibility label"),
             "labelContains": prop("string", """
-                Part of the label (case-insensitive), for long labels. Fails listing the matches if \
-                several match, unless you give index
+                Part of the label (case-insensitive), for long labels. Fails listing the matches \
+                and their types if several match (a row and the text in it); narrow with type or index
                 """),
             "type": prop("string", "Element type, e.g. button, staticText, textField, cell"),
             "index": prop("integer", "Which match to use when several match (default 0)"),
@@ -38,7 +38,27 @@ enum ToolCatalog {
         ]),
     ])
 
-    static let tools: [Tool] = [
+    /// The screenshot tool is opt-in: a picture of the screen holds whatever is on it.
+    static let screenshotsEnabled = ProcessInfo.processInfo.environment["VOFOCUS_SCREENSHOTS"] == "1"
+
+    static var tools: [Tool] { screenshotsEnabled ? baseTools + [screenshotTool] : baseTools }
+
+    static let screenshotTool = Tool(
+        name: "screenshot",
+        description: """
+            A picture of the Simulator's or device's screen (JPEG, 600 points wide by default). \
+            VoiceOver's Caption Panel is on while screenshots are enabled (runner_start turns it on \
+            and runner_stop off), so the bar along the bottom shows what VoiceOver is saying \
+            around now. It scrolls like a marquee, current words in the middle and older ones \
+            moving off to the left, so it can show part of an utterance: don't read it as the \
+            whole of what was said (the tools' speech, or audio, are that). The picture holds \
+            whatever is on screen, so don't describe personal information in it. Use it to \
+            check what a sighted user sees next to what VoiceOver says, such as a visible \
+            heading VoiceOver doesn't announce.
+            """,
+        inputSchema: object(["width": prop("integer", "Width in points (default 600)")]))
+
+    static let baseTools: [Tool] = [
         Tool(
             name: "runner_start",
             description: """
@@ -144,7 +164,11 @@ enum ToolCatalog {
             inputSchema: object([
                 "from": .object(["type": "string", "enum": ["start", "current"]]),
                 "direction": .object(["type": "string", "enum": ["next", "previous"]]),
-                "max": prop("integer", "Maximum moves (default 50)"),
+                "max": prop("integer", "Maximum moves (default 50, or 150 with until)"),
+                "until": prop("string", """
+                    Stop at the first stop whose speech contains this text (case-insensitive), such \
+                    as a heading you're heading for; found says whether it did
+                    """),
             ])),
         Tool(
             name: "vo_speech",
@@ -440,9 +464,21 @@ enum ToolCatalog {
                 let state = try await manager.start(
                     wait: TimeInterval(arguments["wait"]?.intValue ?? 45),
                     freshSimulator: arguments["freshSimulator"]?.boolValue ?? true)
-                return await describe(state, manager: manager)
+                return await withCaptionPanel(await describe(state, manager: manager), state: state, manager: manager)
             case "runner_status":
-                return await describe(await manager.state(), manager: manager)
+                let state = await manager.state()
+                return await withCaptionPanel(await describe(state, manager: manager), state: state, manager: manager)
+            case "screenshot":
+                guard screenshotsEnabled else { return failure("Screenshots are off (VOFOCUS_SCREENSHOTS=1 turns them on).") }
+                let width = arguments["width"]?.intValue ?? 600
+                let response = try await manager.client().send("GET", "/screenshot", query: ["width": String(width)])
+                guard response.ok else { return failure(response.text) }
+                struct Shot: Decodable { let jpeg: String; let width: Int; let height: Int }
+                let shot = try JSONDecoder().decode(Shot.self, from: response.body)
+                return .init(content: [
+                    .image(shot.jpeg, mimeType: "image/jpeg"),
+                    .text("Screenshot, \(shot.width)×\(shot.height) points."),
+                ], isError: false)
             case "runner_stop":
                 await audio.stop(reason: "Stopped listening because the runner stopped.")
                 return text(await manager.stop())
@@ -551,6 +587,24 @@ enum ToolCatalog {
             return text(markedText)
         }
         return text(response.text)
+    }
+
+    /// With screenshots on, turns the Caption Panel on the first time the runner is
+    /// ready, before any app is open, so the Settings trip doesn't interrupt a check.
+    private static func withCaptionPanel(
+        _ result: CallTool.Result, state: RunnerManager.State, manager: RunnerManager
+    ) async -> CallTool.Result {
+        guard screenshotsEnabled, case .ready = state, await !manager.captionPanelChecked else { return result }
+        var result = result
+        do {
+            result.content.append(.text(try await manager.turnOnCaptionPanel()))
+        } catch {
+            result.content.append(.text("""
+                Couldn't turn on VoiceOver's Caption Panel (\(error)); screenshots won't show what \
+                VoiceOver says.
+                """))
+        }
+        return result
     }
 
     private static func describe(_ state: RunnerManager.State, manager: RunnerManager) async -> CallTool.Result {

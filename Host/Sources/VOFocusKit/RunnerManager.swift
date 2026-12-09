@@ -99,6 +99,10 @@ public actor RunnerManager {
     private var finishing: Task<Void, Never>?
     /// The Navigation Style to put back, when this manager changed it.
     private var originalNavigationStyle: String?
+    /// The Caption Panel's setting before this manager turned it on, put back at stop.
+    private var originalCaptionPanel: Bool?
+    /// Whether this runner has turned the Caption Panel on (or found it on).
+    public private(set) var captionPanelChecked = false
 
     public init(configuration: Configuration) {
         self.configuration = configuration
@@ -317,7 +321,11 @@ public actor RunnerManager {
         // Ours but busy with a request (Ctrl-C mid-walk): the runner handles one at a
         // time, so the shutdown waits behind it.
         let busy = ours && reachability == .busy
-        let restored = wasUp || busy ? await restoreNavigationStyle().map { $0 + " " } ?? "" : ""
+        var restored = ""
+        if wasUp || busy {
+            restored += await restoreNavigationStyle().map { $0 + " " } ?? ""
+            restored += await restoreCaptionPanel().map { $0 + " " } ?? ""
+        }
         if wasUp || busy, let client = try? await client() {
             _ = try? await client.send("POST", "/shutdown", timeout: busy ? 60 : 10)
         }
@@ -634,12 +642,48 @@ public actor RunnerManager {
         }
     }
 
+    // MARK: - Caption Panel
+
+    /// Turns VoiceOver's Caption Panel on, remembering whether it was off, which stop()
+    /// and shutdownIfOwned() put back. Returns what happened.
+    public func turnOnCaptionPanel() async throws -> String {
+        captionPanelChecked = true
+        // Before the attempt: a switch that flips late, after the check gave up, must
+        // still be turned back off at stop. Turning off one that's off changes nothing.
+        let unknown = originalCaptionPanel == nil
+        if unknown { originalCaptionPanel = false }
+        let result = try await client().captionPanel(set: true)
+        if unknown, result.previous { originalCaptionPanel = nil }  // It was on already: leave it.
+        return result.previous
+            ? "VoiceOver's Caption Panel was already on."
+            : "Turned on VoiceOver's Caption Panel, so screenshots show what VoiceOver says; runner_stop turns it off again."
+    }
+
+    /// Turns the Caption Panel back off if this manager turned it on. Returns what
+    /// happened, or nil if it changed nothing.
+    public func restoreCaptionPanel() async -> String? {
+        captionPanelChecked = false
+        guard originalCaptionPanel == false else { return nil }
+        originalCaptionPanel = nil
+        do {
+            _ = try await client().captionPanel(set: false)
+            return "Turned VoiceOver's Caption Panel back off."
+        } catch {
+            originalCaptionPanel = false
+            return """
+                Couldn't turn VoiceOver's Caption Panel back off (\(error)): turn it off in \
+                Settings > Accessibility > VoiceOver > Caption Panel.
+                """
+        }
+    }
+
     /// Call when the host process exits: puts back the Navigation Style if this
     /// manager changed it, stops the runner if this manager started it, and waits for
     /// a stopped runner's xcodebuild to finish with the device (up to 5 minutes), so
     /// it isn't left running. `progress` hears what it's waiting for.
     public func shutdownIfOwned(progress: (@Sendable (String) -> Void)? = nil) async {
         if let restored = await restoreNavigationStyle() { progress?(restored) }
+        if let restored = await restoreCaptionPanel() { progress?(restored) }
         if process != nil {
             let message = await stop(timeout: 30)
             if !message.hasPrefix("Runner stopped") { progress?(message) }

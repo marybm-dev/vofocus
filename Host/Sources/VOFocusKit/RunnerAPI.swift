@@ -173,6 +173,21 @@ extension RunnerClient {
         return try await call("GET", "/settings/navigationStyle", body: Optional<Int>.none)
     }
 
+    public struct CaptionPanel: Decodable, Sendable {
+        public let on: Bool
+        public let previous: Bool
+    }
+
+    /// Reads VoiceOver's Caption Panel switch, or turns it on or off. Drives the
+    /// Settings app, so it ends the current session.
+    public func captionPanel(set on: Bool? = nil) async throws -> CaptionPanel {
+        struct Body: Encodable { let on: Bool }
+        if let on {
+            return try await call("POST", "/settings/captionPanel", body: Body(on: on))
+        }
+        return try await call("GET", "/settings/captionPanel", body: Optional<Int>.none)
+    }
+
     public func swipe(_ direction: String, element: ElementQuery?) async throws -> SwipeResult {
         struct Body: Encodable { let direction: String; let element: ElementQuery? }
         return try await call("POST", "/swipe", body: Body(direction: direction, element: element))

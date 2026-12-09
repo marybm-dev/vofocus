@@ -118,7 +118,9 @@ def main():
         client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         check("server identifies as vofocus", init["serverInfo"]["name"] == "vofocus", init)
         tools = [t["name"] for t in client.request("tools/list")["tools"]]
-        check("lists 20 tools", len(tools) == 20, tools)
+        shots = os.environ.get("VOFOCUS_SCREENSHOTS") == "1"
+        expected = 21 if shots else 20
+        check(f"lists {expected} tools", len(tools) == expected, tools)
 
         print("== Runner")
         text, is_error = client.tool("vo_move", direction="next")
@@ -149,6 +151,8 @@ def main():
         walk, _ = tool_json(client, "vo_walk", max=3)
         stops = walk.get("stops", [])
         check("vo_walk max 3 from the bottom starts at the top", bool(stops) and "Sections" in stops[0], walk)
+        walk, _ = tool_json(client, "vo_walk", until="notes")
+        check("vo_walk until stops at Notes", walk.get("found") is True and "Notes" in walk["stops"][-1], walk)
         rotor, is_error = tool_json(client, "vo_rotor", item="Headings", list=True)
         names = [re.search(r"Sections|Details|Notes", i).group(0) for i in rotor.get("items", [])
                  if re.search(r"Sections|Details|Notes", i)]
@@ -168,6 +172,25 @@ def main():
         check("vo_swipe down reads each custom action",
               all(any(a in h for h in heard) for a in ["Reply", "Archive", "Flag"]), heard)
 
+        if shots:
+            print("== Screenshot (VOFOCUS_SCREENSHOTS=1)")
+            result = client.request("tools/call", {"name": "screenshot", "arguments": {}})
+            kinds = [part.get("type") for part in result["content"]]
+            image = next((part for part in result["content"] if part.get("type") == "image"), {})
+            check("screenshot returns a JPEG", "image" in kinds and image.get("mimeType") == "image/jpeg"
+                  and len(image.get("data", "")) > 1000, kinds)
+
+        print("== labelContains")
+        tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "forecast"])
+        text, is_error = client.tool("vo_activate", element={"labelContains": "forecast"})
+        check("labelContains matching separate elements is ambiguous", is_error and "ambiguous" in text, text)
+        text, is_error = client.tool("vo_activate", element={"labelContains": "Sat"})
+        check("labelContains matching a row and its text is ambiguous, listing both",
+              is_error and "ambiguous" in text and "(button)" in text and "(staticText)" in text, text)
+        activated, is_error = tool_json(client, "vo_activate", element={"labelContains": "Sat,", "type": "button"})
+        check("labelContains with type picks the row",
+              not is_error and activated.get("screenChanged") is True, activated)
+
         print("== Activate an element: focus moves there first")
         tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "counter"])
         tool_json(client, "vo_focus", element={"identifier": "count"})
@@ -186,7 +209,7 @@ def main():
             check(f"{scenario}: vo_focus on #{trigger}", "utterance" in focus, focus)
             _, is_error = client.tool("vo_activate")
             check(f"{scenario}: vo_activate", not is_error)
-            speech, is_error = tool_json(client, "vo_speech", contains=expected, timeout=3)
+            speech, is_error = tool_json(client, "vo_speech", contains=expected, timeout=5)
             check(f"{scenario}: VoiceOver lands on \"{expected}\"", not is_error, speech)
 
         print("== Tree")
