@@ -19,6 +19,13 @@ actor AudioTools {
         self.buildDirectory = buildDirectory
     }
 
+    var isListening: Bool {
+        get async {
+            guard #available(macOS 26, *), let session = session as? AudioSession else { return false }
+            return await session.isListening
+        }
+    }
+
     func start(maxMinutes: Double) async throws -> String {
         guard #available(macOS 26, *) else { throw AudioToolError("Listening needs macOS 26 or later.") }
         if let session = session as? AudioSession, await session.isListening {

@@ -119,6 +119,7 @@ It notices when that happens and says so in its tool results.
 | `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline, off-screen elements included (narrow it to one section, some text or a type, or a few levels; the keyboard and the text inside a labeled row are left out, and very long runs are shortened); plain XCUI actions |
 | `audio_start`, `audio_report` | Experimental: what VoiceOver actually said and played after each call ([below](#hear-what-voiceover-says-experimental)) |
 | `screenshot` | Opt-in (`VOFOCUS_SCREENSHOTS=1`): a picture of the screen, with VoiceOver's Caption Panel showing what it's saying ([below](#screenshots-opt-in)) |
+| `record_start`, `record_stop` | Opt-in (`VOFOCUS_RECORDING=1`): a video of the screen with sound, and captions of what VoiceOver said ([below](#screen-recordings-opt-in)) |
 
 A typical check: `runner_start` → `app_launch` (with launch arguments that open the
 screen) → `vo_focus` on the trigger → `vo_activate` → `vo_speech` with `contains` →
@@ -142,7 +143,7 @@ the runner first turned it.
 **Settings** (environment): `VOFOCUS_ROOT` (a checkout to use; not needed when
 installed), `VOFOCUS_BUILD_DIR` (where the runner is built and its logs and tokens go),
 `VOFOCUS_PORT` (8740), `VOFOCUS_SIMULATOR` ("iPhone 18 Pro"), `VOFOCUS_DEVICE`,
-`VOFOCUS_DEVICES` (see below), `VOFOCUS_APPS` (see below), `VOFOCUS_VOLUME` (see below), `VOFOCUS_SCREENSHOTS=1` (see below),
+`VOFOCUS_DEVICES` (see below), `VOFOCUS_APPS` (see below), `VOFOCUS_VOLUME` (see below), `VOFOCUS_SCREENSHOTS=1` (see below), `VOFOCUS_RECORDING=1` (see below),
 `VOFOCUS_VERBOSE_LOG=1` (also log XCUI failure details,
 which can include on-screen text; the CLI reads it too) and `DEVELOPER_DIR`.
 
@@ -183,8 +184,28 @@ shows the part of an utterance passing at that moment, not all of it. Turning it
 goes through the Settings app once, before any app is open. Screenshots are JPEGs 600
 points wide.
 
+### Screen recordings (opt-in)
+
+To watch VoiceOver's focus move, run the server with `VOFOCUS_RECORDING=1`. That adds
+`record_start` and `record_stop`. They save a video of the screen with sound, and a
+captions file (WebVTT) of what VoiceOver said after each tool call, to
+`<build>/recordings/<date-time>/`, and they stay until you delete them. The agent gets
+the paths, not the video. The Caption Panel is on while recording is enabled, as for
+screenshots. A recording stops at `record_stop`, at `runner_stop`, when the server
+exits, or after `maxMinutes` (10 by default).
+
+- **Simulator:** `simctl io recordVideo` for the picture, plus VoiceOver's speech and
+  sounds (never the microphone), in one MP4. macOS asks once for permission to record
+  system audio, as for audio.
+- **Device:** over a cable only, the way QuickTime records an iPhone, so it holds
+  everything the phone shows and plays. Turn on Do Not Disturb first. macOS asks for
+  camera access, which it requires for this; the Mac's camera isn't used. It can't run
+  at the same time as `audio_start`, which uses the same connection; the recording has
+  the sound anyway.
+
 `scripts/mcp_smoke.py` checks the whole flow end to end, on the Simulator or (with
-`VOFOCUS_DEVICE`) a device; with `VOFOCUS_SCREENSHOTS=1` it checks screenshots too.
+`VOFOCUS_DEVICE`) a device; with `VOFOCUS_SCREENSHOTS=1` it checks screenshots too, and
+with `VOFOCUS_RECORDING=1` screen recordings.
 
 ## Hear what VoiceOver says (experimental)
 

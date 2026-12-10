@@ -13,6 +13,7 @@ import os
 import pathlib
 import re
 import select
+import shutil
 import subprocess
 import sys
 import time
@@ -119,7 +120,8 @@ def main():
         check("server identifies as vofocus", init["serverInfo"]["name"] == "vofocus", init)
         tools = [t["name"] for t in client.request("tools/list")["tools"]]
         shots = os.environ.get("VOFOCUS_SCREENSHOTS") == "1"
-        expected = 21 if shots else 20
+        recording = os.environ.get("VOFOCUS_RECORDING") == "1"
+        expected = 20 + (1 if shots else 0) + (2 if recording else 0)
         check(f"lists {expected} tools", len(tools) == expected, tools)
 
         print("== Runner")
@@ -206,6 +208,24 @@ def main():
             image = next((part for part in result["content"] if part.get("type") == "image"), {})
             check("screenshot returns a JPEG", "image" in kinds and image.get("mimeType") == "image/jpeg"
                   and len(image.get("data", "")) > 1000, kinds)
+
+        if recording:
+            print("== Screen recording (VOFOCUS_RECORDING=1)")
+            text, is_error = client.tool("record_stop")
+            check("record_stop before record_start fails clearly", is_error and "record_start" in text, text)
+            text, is_error = client.tool("record_start", maxMinutes=2)
+            check("record_start", not is_error and text.startswith("Recording"), text)
+            tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "static"])
+            for _ in range(3):
+                client.tool("vo_move", direction="next")
+            text, is_error = client.tool("record_stop")
+            video = re.search(r"Video: (.+?) \(", text)
+            captions = re.search(r"Captions: (.+)", text)
+            check("record_stop saves a video", not is_error and video and os.path.getsize(video.group(1)) > 10_000, text)
+            check("and captions of what VoiceOver said",
+                  captions and "-->" in pathlib.Path(captions.group(1).strip()).read_text(), text)
+            if video:
+                shutil.rmtree(pathlib.Path(video.group(1)).parent, ignore_errors=True)
 
         print("== labelContains")
         tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "forecast"])

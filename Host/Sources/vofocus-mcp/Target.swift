@@ -11,6 +11,7 @@ actor Target {
     let allowedDevices: [String]?
     private(set) var manager: RunnerManager
     private(set) var audio: AudioTools
+    private(set) var recording: RecordingTools
     /// The last call queued through `serialized`.
     private var queue: Task<Void, Never>?
 
@@ -19,9 +20,10 @@ actor Target {
         self.allowedDevices = allowedDevices
         manager = RunnerManager(configuration: configuration)
         audio = AudioTools(manager: manager, buildDirectory: configuration.installation.buildDirectory)
+        recording = RecordingTools(manager: manager, buildDirectory: configuration.installation.buildDirectory)
     }
 
-    var current: (RunnerManager, AudioTools) { (manager, audio) }
+    var current: (RunnerManager, AudioTools, RecordingTools) { (manager, audio, recording) }
 
     /// The server's default device (nil for the Simulator).
     var defaultDevice: String? { base.device }
@@ -83,11 +85,13 @@ actor Target {
         default: oldWasUp = false
         }
         await audio.stop(reason: "Stopped listening because the runner moved to another device.")
+        await recording.stop(reason: "Recording stopped because the runner moved to another device.")
         await manager.shutdownIfOwned()
         var configuration = base
         configuration.device = wanted
         manager = RunnerManager(configuration: configuration)
         audio = AudioTools(manager: manager, buildDirectory: configuration.installation.buildDirectory)
+        recording = RecordingTools(manager: manager, buildDirectory: configuration.installation.buildDirectory)
         return .switched(oldWasUp
             ? "Stopped the runner on \(old) and switched to \(configuration.targetDescription)."
             : "Switched from \(old) to \(configuration.targetDescription).")
@@ -99,6 +103,7 @@ actor Target {
 
     private func stopEverything(progress: (@Sendable (String) -> Void)?) async {
         await audio.stop(reason: "Stopped listening because the server exited.")
+        await recording.stop(reason: "Recording stopped because the server exited.")
         await manager.shutdownIfOwned(progress: progress)
     }
 }

@@ -47,7 +47,36 @@ enum ToolCatalog {
     /// VOFOCUS_VOLUME: how loud a device may be while testing (nil: leave it alone).
     static let volumeLevel = VolumeSetting.level(ProcessInfo.processInfo.environment["VOFOCUS_VOLUME"])
 
-    static var tools: [Tool] { screenshotsEnabled ? baseTools + [screenshotTool] : baseTools }
+    static var tools: [Tool] {
+        baseTools + (screenshotsEnabled ? [screenshotTool] : []) + (RecordingTools.enabled ? recordingTools : [])
+    }
+
+    static let recordingTools = [
+        Tool(
+            name: "record_start",
+            description: """
+                Start recording a video of the Simulator's or device's screen, with sound, for a \
+                person to watch VoiceOver's focus move. VoiceOver's Caption Panel is on while \
+                recording is enabled, and a captions file (WebVTT) gets what VoiceOver said after \
+                each tool call. Start it after runner_start, use the other tools, then call \
+                record_stop. On a device it needs a cable (it records everything the phone plays, \
+                so the reply asks you to tell the user to turn on Do Not Disturb) and can't run at \
+                the same time as audio_start. macOS asks once for permission to record system \
+                audio (Simulator), or for camera access, which it requires to record an iPhone \
+                over USB (the Mac's camera isn't used). You can't watch the video; the captions \
+                are text.
+                """,
+            inputSchema: object([
+                "maxMinutes": prop("number", "Stop recording after this many minutes if record_stop isn't called (default 10, at most 60)"),
+            ])),
+        Tool(
+            name: "record_stop",
+            description: """
+                Stop recording and save the video and captions. Returns their paths, the length and \
+                the size; give the user the video's path. runner_stop also stops a recording.
+                """,
+            inputSchema: object([:])),
+    ]
 
     static let screenshotTool = Tool(
         name: "screenshot",
@@ -373,9 +402,9 @@ enum ToolCatalog {
             case .refused(let reason): return failure(reason)
             }
         }
-        let (manager, audio) = await target.current
+        let (manager, audio, recording) = await target.current
         let started = Date()
-        var result = await perform(name, arguments, manager: manager, audio: audio)
+        var result = await perform(name, arguments, manager: manager, audio: audio, recording: recording)
         if let switched, case .text(let text)? = result.content.first {
             result = .init(content: [.text("\(switched) \(text)")], isError: result.isError)
         }
@@ -392,6 +421,7 @@ enum ToolCatalog {
             var response: String?
             if !result.isError, case .text(let text)? = result.content.first { response = text }
             await audio.log(label(name, arguments), started: started, response: response)
+            await recording.caption(started: started, finished: Date(), response: response)
         }
         return result
     }
@@ -466,7 +496,8 @@ enum ToolCatalog {
     }
 
     private static func perform(
-        _ name: String, _ arguments: [String: Value], manager: RunnerManager, audio: AudioTools
+        _ name: String, _ arguments: [String: Value], manager: RunnerManager, audio: AudioTools,
+        recording: RecordingTools
     ) async -> CallTool.Result {
         do {
             switch name {
@@ -491,8 +522,22 @@ enum ToolCatalog {
                 ], isError: false)
             case "runner_stop":
                 await audio.stop(reason: "Stopped listening because the runner stopped.")
-                return text(await manager.stop())
+                let video = await recording.isRecording ? try? await recording.finish() : nil
+                return text(await manager.stop() + (video.map { "\n\nThe recording stopped with the runner.\n" + $0 } ?? ""))
+            case "record_start":
+                guard RecordingTools.enabled else { return failure("Recording is off (VOFOCUS_RECORDING=1 turns it on).") }
+                if manager.configuration.device != nil, await audio.isListening {
+                    return failure("On a device, recording and audio_start share the phone's USB capture: call audio_report first.")
+                }
+                let minutes = arguments["maxMinutes"].flatMap { $0.doubleValue ?? $0.intValue.map(Double.init) } ?? 10
+                return text(try await recording.start(maxMinutes: min(60, max(0.5, minutes))))
+            case "record_stop":
+                guard RecordingTools.enabled else { return failure("Recording is off (VOFOCUS_RECORDING=1 turns it on).") }
+                return text(try await recording.finish())
             case "audio_start":
+                if manager.configuration.device != nil, await recording.isRecording {
+                    return failure("On a device, audio_start and recording share the phone's USB capture: call record_stop first. The recording has the sound.")
+                }
                 let minutes = arguments["maxMinutes"].flatMap { $0.doubleValue ?? $0.intValue.map(Double.init) } ?? 10
                 return text(try await audio.start(maxMinutes: max(0.5, minutes)))
             case "audio_report":
@@ -612,7 +657,7 @@ enum ToolCatalog {
         return text(response.text)
     }
 
-    /// With screenshots on, turns the Caption Panel on the first time the runner is
+    /// With screenshots or recording on, turns the Caption Panel on the first time the runner is
     /// ready, before any app is open, so the Settings trip doesn't interrupt a check.
     private static func withCaptionPanel(
         _ result: CallTool.Result, state: RunnerManager.State, manager: RunnerManager
@@ -627,13 +672,13 @@ enum ToolCatalog {
                 result.content.append(.text("Couldn't lower the device's volume (\(error))."))
             }
         }
-        guard screenshotsEnabled, await !manager.captionPanelChecked else { return result }
+        guard screenshotsEnabled || RecordingTools.enabled, await !manager.captionPanelChecked else { return result }
         do {
             result.content.append(.text(try await manager.turnOnCaptionPanel()))
         } catch {
             result.content.append(.text("""
-                Couldn't turn on VoiceOver's Caption Panel (\(error)); screenshots won't show what \
-                VoiceOver says.
+                Couldn't turn on VoiceOver's Caption Panel (\(error)); screenshots and recordings \
+                won't show what VoiceOver says.
                 """))
         }
         return result
