@@ -136,6 +136,13 @@ def main():
         text, is_error = client.tool("app_install", path=str(DEMO_APP))
         check("app_install", not is_error, text)
 
+        if os.environ.get("VOFOCUS_APPS"):
+            print("== App allowlist (VOFOCUS_APPS)")
+            text, is_error = client.tool("app_launch", bundleId="com.apple.Preferences")
+            check("app_launch refuses an app VOFOCUS_APPS doesn't list", is_error and "VOFOCUS_APPS" in text, text)
+            text, is_error = client.tool("app_terminate", bundleId="com.apple.Preferences")
+            check("app_terminate refuses it too", is_error and "VOFOCUS_APPS" in text, text)
+
         print("== Focus order")
         session, is_error = tool_json(client, "app_launch", bundleId=bundle_id,
                                       arguments=["-VOScenario", "static"])

@@ -67,7 +67,8 @@ security design.
   - **Request size:** at most 1 MB per request.
   - **Order:** requests are handled one at a time on the main thread.
 - **What a client can do:** with the token, it can do what a UI test can.
-  - Launch installed apps by bundle ID, and close them.
+  - Install apps from the Mac, launch installed apps by bundle ID, and close them
+    (`VOFOCUS_APPS` limits which, for the MCP server).
   - Tap, type, swipe and read the accessibility tree of the app under test.
   - Turn VoiceOver on and off. When the runner stops it turns VoiceOver off, unless
     VoiceOver was on before the runner started (someone who uses it keeps it).
@@ -203,6 +204,7 @@ The smallest setup to start with:
 - **Audio off:** it's opt-in. Without it, VOFocus needs no macOS privacy permission.
 - **Screenshots off:** leave `VOFOCUS_SCREENSHOTS` unset, and the MCP server offers no
   screenshot tool and doesn't change the Caption Panel.
+- **Your apps only:** set `VOFOCUS_APPS` to the bundle IDs of the apps under test.
 - **CLI or MCP server, built from source:** a reviewed commit, or installed with
   Homebrew from a tagged release.
 
@@ -218,6 +220,15 @@ Things to know:
   allows no device. A device set with `VOFOCUS_DEVICE` is always allowed. An agent
   with a shell can still run `vofocus run --device`, so this is for setups that limit
   agents through MCP tools.
+- **Which apps:** an agent can launch, install and close any app by default, including
+  Mail, Messages or Settings on a real phone. To limit that, register the server with
+  `VOFOCUS_APPS` (bundle IDs, comma-separated; `com.example.*` allows a prefix).
+  `app_launch`, `app_install` (checked against the app's Info.plist) and
+  `app_terminate` then refuse other apps. It limits what the agent starts, not what the
+  app under test opens itself (a link that opens Safari, for example). VOFocus's own
+  trips to Settings, to change the Navigation Style or Caption Panel, aren't affected.
+  Like `VOFOCUS_DEVICES`, it applies to the MCP server; an agent with a shell can still
+  run the CLI.
 - **What the agent sees:** device names and UDIDs (the `devices` tool), errors from
   `xcodebuild`'s log while the runner starts, and, if it runs `vofocus setup` itself
   (not in a terminal), the IDs and names of the development teams in Xcode, which can

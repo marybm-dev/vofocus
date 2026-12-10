@@ -41,6 +41,9 @@ enum ToolCatalog {
     /// The screenshot tool is opt-in: a picture of the screen holds whatever is on it.
     static let screenshotsEnabled = ProcessInfo.processInfo.environment["VOFOCUS_SCREENSHOTS"] == "1"
 
+    /// VOFOCUS_APPS, when set: the apps an agent may launch, install and close.
+    static let allowedApps = AppAllowlist(ProcessInfo.processInfo.environment["VOFOCUS_APPS"])
+
     static var tools: [Tool] { screenshotsEnabled ? baseTools + [screenshotTool] : baseTools }
 
     static let screenshotTool = Tool(
@@ -494,9 +497,21 @@ enum ToolCatalog {
                 return text(try await audio.report(wait: max(0, wait)))
             case "app_install":
                 guard let path = arguments["path"]?.stringValue else { return failure("path is required") }
+                if let allowedApps {
+                    guard let bundleId = AppAllowlist.bundleId(ofAppAt: path) else {
+                        return failure("""
+                            Couldn't read a bundle ID from \(path)/Info.plist, which this server needs to \
+                            check against VOFOCUS_APPS.
+                            """)
+                    }
+                    guard allowedApps.allows(bundleId) else { return failure(allowedApps.refusal(bundleId)) }
+                }
                 let output = try await manager.install(appAt: path)
                 return output.status == 0 ? text("Installed \(path)") : failure(output.text)
             case "app_launch":
+                if let allowedApps, let bundleId = arguments["bundleId"]?.stringValue, !allowedApps.allows(bundleId) {
+                    return failure(allowedApps.refusal(bundleId))
+                }
                 // The runner can't tell a missing app from one that won't launch, and
                 // XCUI spends minutes on it, so check first.
                 if let bundleId = arguments["bundleId"]?.stringValue,
@@ -506,7 +521,8 @@ enum ToolCatalog {
                 return try await forward(manager, "POST", "/session", body: arguments,
                                          timeout: RunnerClient.launchTimeout)
             case "app_terminate":
-                guard arguments["bundleId"]?.stringValue != nil else { return failure("bundleId is required") }
+                guard let bundleId = arguments["bundleId"]?.stringValue else { return failure("bundleId is required") }
+                if let allowedApps, !allowedApps.allows(bundleId) { return failure(allowedApps.refusal(bundleId)) }
                 return try await forward(manager, "POST", "/app/terminate", body: arguments)
             case "vo_move":
                 let direction = arguments["direction"]?.stringValue ?? ""

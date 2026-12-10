@@ -142,7 +142,7 @@ the runner first turned it.
 **Settings** (environment): `VOFOCUS_ROOT` (a checkout to use; not needed when
 installed), `VOFOCUS_BUILD_DIR` (where the runner is built and its logs and tokens go),
 `VOFOCUS_PORT` (8740), `VOFOCUS_SIMULATOR` ("iPhone 18 Pro"), `VOFOCUS_DEVICE`,
-`VOFOCUS_DEVICES` (see below), `VOFOCUS_SCREENSHOTS=1` (see below),
+`VOFOCUS_DEVICES` (see below), `VOFOCUS_APPS` (see below), `VOFOCUS_SCREENSHOTS=1` (see below),
 `VOFOCUS_VERBOSE_LOG=1` (also log XCUI failure details,
 which can include on-screen text; the CLI reads it too) and `DEVELOPER_DIR`.
 
@@ -157,6 +157,12 @@ automation, usually on the first start after it was locked or restarted, so keep
 on it. To limit which devices an agent can
 choose, set `VOFOCUS_DEVICES` to their names or UDIDs, comma-separated
 ([security model](docs/SECURITY-MODEL.md#using-it-at-a-company)).
+
+**Which apps:** by default an agent can launch, install and close any app. To limit
+that, set `VOFOCUS_APPS` to bundle IDs, comma-separated; an entry ending in `.*` allows
+a prefix, so `com.example.*` allows every app under `com.example`. `app_launch`,
+`app_install` (checked against the `.app`'s Info.plist) and `app_terminate` refuse
+anything else.
 
 ### Screenshots (opt-in)
 
