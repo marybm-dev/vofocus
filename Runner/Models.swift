@@ -157,6 +157,8 @@ struct Status: Encodable {
     let ready = true
     let bundleId: String?
     let voiceOver: Bool
+    /// VoiceOver was on before the runner started, so stopping leaves it on.
+    let voiceOverAtStart: Bool
 }
 
 struct WalkResult: Encodable {

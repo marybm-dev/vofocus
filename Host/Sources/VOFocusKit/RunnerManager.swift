@@ -103,6 +103,19 @@ public actor RunnerManager {
     private var originalCaptionPanel: Bool?
     /// Whether this runner has turned the Caption Panel on (or found it on).
     public private(set) var captionPanelChecked = false
+    /// Whether the runner found VoiceOver already on when it started (read once).
+    private var voiceOverAtStart: Bool?
+
+    /// Once per runner: says so if VoiceOver was already on before the runner started,
+    /// which runner_stop then leaves on.
+    public func voiceOverAtStartNote() async -> String? {
+        guard voiceOverAtStart == nil, let status = try? await client().status(),
+              let atStart = status.voiceOverAtStart else { return nil }
+        voiceOverAtStart = atStart
+        return atStart
+            ? "VoiceOver was already on before the runner started, so stopping leaves it on."
+            : nil
+    }
 
     public init(configuration: Configuration) {
         self.configuration = configuration
@@ -322,6 +335,11 @@ public actor RunnerManager {
         // time, so the shutdown waits behind it.
         let busy = ours && reachability == .busy
         var restored = ""
+        if wasUp, voiceOverAtStart == nil, let status = try? await client().status() {
+            voiceOverAtStart = status.voiceOverAtStart
+        }
+        let keepsVoiceOver = voiceOverAtStart == true
+        voiceOverAtStart = nil
         if wasUp || busy {
             restored += await restoreNavigationStyle().map { $0 + " " } ?? ""
             restored += await restoreCaptionPanel().map { $0 + " " } ?? ""
@@ -329,10 +347,13 @@ public actor RunnerManager {
         if wasUp || busy, let client = try? await client() {
             _ = try? await client.send("POST", "/shutdown", timeout: busy ? 60 : 10)
         }
-        return restored + (await finishStopping(wasUp: wasUp, timeout: timeout))
+        if keepsVoiceOver {
+            restored += "VoiceOver was on before the runner started, so it's left on. "
+        }
+        return restored + (await finishStopping(wasUp: wasUp, keepsVoiceOver: keepsVoiceOver, timeout: timeout))
     }
 
-    private func finishStopping(wasUp: Bool, timeout: TimeInterval) async -> String {
+    private func finishStopping(wasUp: Bool, keepsVoiceOver: Bool = false, timeout: TimeInterval) async -> String {
         guard let process else {
             return wasUp ? "Asked the runner to shut down (it was started elsewhere)." : "No runner was running."
         }
@@ -350,7 +371,7 @@ public actor RunnerManager {
             // it mid-conversation can leave the device's connection stuck, so let it be.
             finishInBackground(process)
             return """
-                Runner stopped and VoiceOver is off. xcodebuild is still wrapping up its test \
+                Runner stopped\(keepsVoiceOver ? "" : " and VoiceOver is off"). xcodebuild is still wrapping up its test \
                 session with the device; VOFocus lets it finish (up to 5 more minutes) instead \
                 of cutting it off. runner_status says "finishing" until then.
                 """

@@ -12,6 +12,12 @@ import Testing
             """.utf8)
     }
 
+    @Test func recognizesABrokenDeveloperTunnel() {
+        #expect(DeviceCheck.isTunnelBroken(
+            "ERROR: Failed to allocate RSD device. (com.apple.mobiledevice error -402653181 (0xE8000003))"))
+        #expect(!DeviceCheck.isTunnelBroken("ERROR: The operation couldn’t be completed. (Timed out)"))
+    }
+
     @Test func showsTheModel() throws {
         let device = try #require(DeviceCheck.parseDevices(Self.listing(
             #","marketingName":"iPhone 17e","productType":"iPhone18,5""#, name: "Test iPhone")).first)

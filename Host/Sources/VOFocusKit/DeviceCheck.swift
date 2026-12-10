@@ -78,7 +78,16 @@ public enum DeviceCheck {
         }
         guard problems.isEmpty else { return problems }
         switch await lockState(found.udid) {
-        case .locked: problems.append("\(found.name) is locked: unlock it and keep it unlocked while the runner starts.")
+        case .locked: problems.append("""
+            \(found.name) is locked: unlock it and keep it unlocked while the runner starts (a runner \
+            that's starting waits for it).
+            """)
+        case .tunnelBroken:
+            problems.append("""
+                \(found.name)'s developer connection to this Mac is broken (devicectl: "Failed to allocate \
+                RSD device"). Restart \(found.name), then unlock it; unplugging it and plugging it back \
+                in usually doesn't fix this.
+                """)
         case .unreachable(let reason):
             problems.append("""
                 Can't reach \(found.name) (\(reason)). Connect it with USB, unlock it, and if it still \
@@ -89,13 +98,15 @@ public enum DeviceCheck {
         return problems
     }
 
-    enum LockState: Equatable { case unlocked, locked, unreachable(String) }
+    enum LockState: Equatable { case unlocked, locked, tunnelBroken, unreachable(String) }
 
     /// Asking for the lock state also opens the connection to the device, so it doubles
     /// as a reachability check.
     static func lockState(_ udid: String) async -> LockState {
-        guard let data = try? await devicectlJSON(["device", "info", "lockState", "--device", udid], timeout: 15) else {
-            return .unreachable("devicectl couldn't connect to it")
+        var failure = ""
+        guard let data = try? await devicectlJSON(["device", "info", "lockState", "--device", udid], timeout: 15,
+                                                  failure: &failure) else {
+            return isTunnelBroken(failure) ? .tunnelBroken : .unreachable("devicectl couldn't connect to it")
         }
         struct Reply: Decodable {
             struct Result: Decodable { let passcodeRequired: Bool? }
@@ -107,13 +118,32 @@ public enum DeviceCheck {
         return result.passcodeRequired == true ? .locked : .unlocked
     }
 
-    /// Runs devicectl with JSON output and returns the JSON, or nil if it failed.
+    /// devicectl's error when the device's developer tunnel (Remote Service Discovery)
+    /// is broken: basic device details still work, anything needing the tunnel fails,
+    /// and restarting the device fixes it.
+    static func isTunnelBroken(_ text: String) -> Bool {
+        text.contains("Failed to allocate RSD device") || text.contains("0xE8000003")
+            || text.contains("-402653181")
+    }
+
     private static func devicectlJSON(_ arguments: [String], timeout: TimeInterval = 60) async throws -> Data? {
+        var failure = ""
+        return try await devicectlJSON(arguments, timeout: timeout, failure: &failure)
+    }
+
+    /// Runs devicectl with JSON output and returns the JSON, or nil if it failed, with
+    /// what it printed and wrote in `failure`.
+    private static func devicectlJSON(
+        _ arguments: [String], timeout: TimeInterval = 60, failure: inout String
+    ) async throws -> Data? {
         let json = FileManager.default.temporaryDirectory.appending(path: "vofocus-devicectl-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: json) }
         let output = try await Shell.run(["xcrun", "devicectl"] + arguments + ["-q", "-j", json.path,
                                           "--timeout", String(Int(timeout))])
-        guard output.status == 0 else { return nil }
+        guard output.status == 0 else {
+            failure = output.text + ((try? String(contentsOf: json, encoding: .utf8)) ?? "")
+            return nil
+        }
         return try? Data(contentsOf: json)
     }
 

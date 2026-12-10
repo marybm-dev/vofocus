@@ -13,6 +13,9 @@ final class Runner {
     private var app: XCUIApplication?
     private var bundleId: String?
     private var vo: XCUIVoiceOverService { XCUIDevice.shared.voiceOverService }
+    /// Whether VoiceOver was on before this runner started: someone who uses it keeps it
+    /// on when the runner stops.
+    private let voiceOverAtStart = XCUIDevice.shared.voiceOverService.isEnabled
 
     func handle(_ request: HTTPRequest) -> HTTPResponse {
         do {
@@ -43,7 +46,12 @@ final class Runner {
 
     func tearDown() {
         restoreRotor()
-        try? disableVoiceOver()
+        if voiceOverAtStart {
+            print("VOFOCUS VoiceOver was on before the runner started; leaving it on")
+            if !vo.isEnabled { try? enableVoiceOver() }
+        } else {
+            try? disableVoiceOver()
+        }
     }
 
     /// The rotor setting before this runner first turned it, as VoiceOver said it. The
@@ -89,7 +97,7 @@ final class Runner {
     private func route(_ request: HTTPRequest) throws -> HTTPResponse {
         switch (request.method, request.path) {
         case ("GET", "/status"):
-            return .json(Status(bundleId: bundleId, voiceOver: vo.isEnabled))
+            return .json(Status(bundleId: bundleId, voiceOver: vo.isEnabled, voiceOverAtStart: voiceOverAtStart))
 
         case ("POST", "/session"):
             return .json(try startSession(decode(SessionRequest.self, from: request)))

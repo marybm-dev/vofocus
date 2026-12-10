@@ -135,7 +135,8 @@ neither shows that something can be reached.
 **Cleaning up:** the server tells agents to call `runner_stop` when done, and stops a
 runner it started when the session ends (the client disconnects, or SIGTERM, SIGINT or
 SIGHUP). It leaves alone a runner it didn't start, such as one from `scripts/runner.sh`.
-Stopping also turns VoiceOver off and turns the rotor back to the setting it had before
+Stopping also turns VoiceOver off (or leaves it on, if it was on before the runner
+started, as on a VoiceOver user's own phone) and turns the rotor back to the setting it had before
 the runner first turned it.
 
 **Settings** (environment): `VOFOCUS_ROOT` (a checkout to use; not needed when
@@ -200,7 +201,8 @@ scripts/runner.sh                    # restarts the Simulator, builds, serves un
 scripts/runner.sh --device <UDID>    # on a connected device; prints the address to use
 ```
 
-`POST /shutdown` ends the test, turning VoiceOver off. After each build,
+`POST /shutdown` ends the test, turning VoiceOver off unless it was on before the runner
+started. After each build,
 `scripts/brand-runner.sh` names the runner app "VOFocus Runner", gives it an icon and
 re-signs it; set `VOFOCUS_BRAND=0` to skip this.
 

@@ -77,13 +77,20 @@ actor Target {
             }
         }
         let old = manager.configuration.targetDescription
+        let oldWasUp: Bool
+        switch await manager.state() {
+        case .ready(owned: true), .starting, .waitingForUser: oldWasUp = true  // shutdownIfOwned stops it
+        default: oldWasUp = false
+        }
         await audio.stop(reason: "Stopped listening because the runner moved to another device.")
         await manager.shutdownIfOwned()
         var configuration = base
         configuration.device = wanted
         manager = RunnerManager(configuration: configuration)
         audio = AudioTools(manager: manager, buildDirectory: configuration.installation.buildDirectory)
-        return .switched("Switched from \(old) to \(configuration.targetDescription).")
+        return .switched(oldWasUp
+            ? "Stopped the runner on \(old) and switched to \(configuration.targetDescription)."
+            : "Switched from \(old) to \(configuration.targetDescription).")
     }
 
     func shutdown(progress: (@Sendable (String) -> Void)? = nil) async {

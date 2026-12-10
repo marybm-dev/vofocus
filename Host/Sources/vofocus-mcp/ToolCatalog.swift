@@ -97,7 +97,7 @@ enum ToolCatalog {
             inputSchema: object([:])),
         Tool(
             name: "runner_stop",
-            description: "Turn VoiceOver off and stop the runner app, then wait for it to exit. Call this when you're finished.",
+            description: "Turn VoiceOver off (unless it was on before the runner started) and stop the runner app, then wait for it to exit. Call this when you're finished.",
             inputSchema: object([:])),
         Tool(
             name: "app_install",
@@ -164,7 +164,7 @@ enum ToolCatalog {
             inputSchema: object([
                 "from": .object(["type": "string", "enum": ["start", "current"]]),
                 "direction": .object(["type": "string", "enum": ["next", "previous"]]),
-                "max": prop("integer", "Maximum moves (default 50, or 150 with until)"),
+                "max": prop("integer", "Maximum moves (default 50, or 150 with until). stops also has the element the walk started on, so up to max + 1"),
                 "until": prop("string", """
                     Stop at the first stop whose speech contains this text (case-insensitive), such \
                     as a heading you're heading for; found says whether it did
@@ -598,8 +598,10 @@ enum ToolCatalog {
     private static func withCaptionPanel(
         _ result: CallTool.Result, state: RunnerManager.State, manager: RunnerManager
     ) async -> CallTool.Result {
-        guard screenshotsEnabled, case .ready = state, await !manager.captionPanelChecked else { return result }
+        guard case .ready = state else { return result }
         var result = result
+        if let note = await manager.voiceOverAtStartNote() { result.content.append(.text(note)) }
+        guard screenshotsEnabled, await !manager.captionPanelChecked else { return result }
         do {
             result.content.append(.text(try await manager.turnOnCaptionPanel()))
         } catch {

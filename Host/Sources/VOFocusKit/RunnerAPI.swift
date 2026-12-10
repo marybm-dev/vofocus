@@ -173,6 +173,17 @@ extension RunnerClient {
         return try await call("GET", "/settings/navigationStyle", body: Optional<Int>.none)
     }
 
+    public struct Status: Decodable, Sendable {
+        public let voiceOver: Bool
+        /// VoiceOver was on before the runner started, so stopping leaves it on.
+        /// Nil from a runner older than 0.4.1.
+        public let voiceOverAtStart: Bool?
+    }
+
+    public func status() async throws -> Status {
+        try await call("GET", "/status", body: Optional<Int>.none, timeout: 5)
+    }
+
     public struct CaptionPanel: Decodable, Sendable {
         public let on: Bool
         public let previous: Bool

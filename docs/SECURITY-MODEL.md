@@ -69,7 +69,8 @@ security design.
 - **What a client can do:** with the token, it can do what a UI test can.
   - Launch installed apps by bundle ID, and close them.
   - Tap, type, swipe and read the accessibility tree of the app under test.
-  - Turn VoiceOver on and off.
+  - Turn VoiceOver on and off. When the runner stops it turns VoiceOver off, unless
+    VoiceOver was on before the runner started (someone who uses it keeps it).
   - Take a screenshot of the Simulator or device screen (`GET /screenshot`), as any UI
     test can. The runner answers this for any client with the token; the MCP server
     only offers its `screenshot` tool with `VOFOCUS_SCREENSHOTS=1`.
