@@ -207,7 +207,9 @@ extension RunnerClient {
     public func captionPanel(set on: Bool? = nil) async throws -> CaptionPanel {
         struct Body: Encodable { let on: Bool }
         if let on {
-            return try await call("POST", "/settings/captionPanel", body: Body(on: on))
+            // Through the Settings app, which on a fresh CI Simulator can take minutes to
+            // open VoiceOver's page.
+            return try await call("POST", "/settings/captionPanel", body: Body(on: on), timeout: 600)
         }
         return try await call("GET", "/settings/captionPanel", body: Optional<Int>.none)
     }

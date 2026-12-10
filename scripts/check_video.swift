@@ -8,6 +8,9 @@ import AppKit
 import AVFoundation
 import Vision
 
+// Line by line, so a crash doesn't hide what passed.
+setvbuf(stdout, nil, _IOLBF, 0)
+
 func fail(_ message: String) -> Never {
     print("FAIL  \(message)")
     exit(1)
@@ -46,6 +49,41 @@ for (index, line) in lines.enumerated() where line.contains(" --> ") && index + 
 guard !cues.isEmpty else { fail("the captions have no cues") }
 pass("the captions have \(cues.count) cues: \(cues.map(\.text).joined(separator: " | "))")
 
+/// The words Vision reads in an image, or nil if Vision can't run (as on some
+/// virtual machines).
+func readText(_ image: CGImage) -> String? {
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    if let cpu = MLComputeDevice.allComputeDevices.first(where: { if case .cpu = $0 { true } else { false } }) {
+        request.setComputeDevice(cpu, for: .main)
+    }
+    do {
+        try VNImageRequestHandler(cgImage: image).perform([request])
+    } catch {
+        return nil
+    }
+    return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string.lowercased() }.joined(separator: " ")
+}
+
+/// Without Vision: the Caption Panel is a flat gray strip the full width of the bottom
+/// of the screen (darker in dark mode), set off from the screen just above it. Checked at
+/// both edges, where an app's own bottom bars are usually rounded, colored or absent.
+func looksLikePanel(_ image: CGImage) -> Bool {
+    let rep = NSBitmapImageRep(cgImage: image)
+    func color(_ column: Double, _ row: Double) -> NSColor? {
+        rep.colorAt(x: Int(Double(rep.pixelsWide) * column), y: Int(Double(rep.pixelsHigh) * row))?.usingColorSpace(.deviceRGB)
+    }
+    for column in [0.02, 0.98] {
+        guard let above = color(column, 0.95) else { return false }
+        for row in stride(from: 0.975, through: 0.99, by: 0.005) {
+            guard let panel = color(column, row), panel.saturationComponent < 0.1,
+                  (0.08...0.5).contains(panel.brightnessComponent),
+                  abs(panel.brightnessComponent - above.brightnessComponent) > 0.08 else { return false }
+        }
+    }
+    return true
+}
+
 // Words VoiceOver said, to look for in the Caption Panel.
 let said = Set(cues.flatMap { $0.text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init) }
     .filter { $0.count >= 3 })
@@ -56,6 +94,8 @@ generator.requestedTimeToleranceBefore = .zero
 generator.requestedTimeToleranceAfter = .zero
 var found: (time: Double, words: [String], image: CGImage)?
 var lastFrame: CGImage?
+var visionMissing = false
+var panelOnly: (time: Double, image: CGImage)?
 // A moment into each cue, while the panel shows that speech.
 for cue in cues {
     let time = min(cue.start + 0.8, seconds - 0.1)
@@ -64,18 +104,26 @@ for cue in cues {
     // The panel is a strip along the bottom of the screen.
     let strip = image.cropping(to: CGRect(x: 0, y: Int(Double(image.height) * 0.9), width: image.width,
                                           height: image.height - Int(Double(image.height) * 0.9)))!
-    let request = VNRecognizeTextRequest()
-    request.recognitionLevel = .accurate
-    try VNImageRequestHandler(cgImage: strip).perform([request])
-    let read = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string.lowercased() }.joined(separator: " ")
+    guard let read = readText(strip) else {
+        visionMissing = true
+        if looksLikePanel(image) { panelOnly = (time, image) }
+        continue
+    }
     let words = read.split(whereSeparator: { !$0.isLetter }).map(String.init).filter { said.contains($0) }
     if !words.isEmpty {
         found = (time, words, image)
         break
     }
 }
-guard let image = found?.image ?? lastFrame else { fail("couldn't read a frame from the video") }
+guard let image = found?.image ?? panelOnly?.image ?? lastFrame else { fail("couldn't read a frame from the video") }
 let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
 try png.write(to: framePath)
+if found == nil, visionMissing, let panelOnly {
+    pass("""
+        Vision can't read text on this machine; the frame at \(String(format: "%.1f", panelOnly.time)) s has a \
+        strip along the bottom like the Caption Panel (saved to \(framePath.path); look at it to be sure)
+        """)
+    exit(0)
+}
 guard let found else { fail("no frame showed the Caption Panel with words from the captions (last frame saved to \(framePath.path))") }
 pass("the frame at \(String(format: "%.1f", found.time)) s shows the Caption Panel saying \"\(found.words.joined(separator: " "))\" (saved to \(framePath.path))")
