@@ -37,6 +37,13 @@ let usage = """
                                on the Simulator or a device (never a microphone) and report
                                what was heard at each step. Saves WAV files and a
                                JSON timeline per scenario in the folder
+      --video <folder>         run: record a video of each scenario, with captions
+                               (WebVTT) of what VoiceOver said at each step, into the
+                               folder. VoiceOver's Caption Panel is on for the run. No
+                               sound, so it needs no macOS permission (as in CI)
+      --video-sound            run: give the videos VoiceOver's speech and sounds; macOS
+                               asks once for permission to record system audio (a
+                               device needs a cable and camera access for any video)
       --navigation-style <flat|grouped>
                                Set VoiceOver's Navigation Style in the device's Settings
                                for the run, and put it back afterwards. Scenarios with
@@ -70,14 +77,16 @@ struct Options {
     var retries = 0
     var junit: String?
     var audio: String?
+    var video: String?
+    var videoSound = false
     var write = false
     var team: String?
     var bundlePrefix: String?
     var navigationStyle: String?
 
-    static let valueOptions: Set = ["--device", "--simulator", "--port", "--retries", "--junit", "--audio", "--team",
+    static let valueOptions: Set = ["--device", "--simulator", "--port", "--retries", "--junit", "--audio", "--video", "--team",
                                     "--bundle-prefix", "--navigation-style"]
-    static let flags: Set = ["--keep-runner", "--write"]
+    static let flags: Set = ["--keep-runner", "--write", "--video-sound"]
 
     /// Parses options in any order; `--name=value` and `--name value` both work.
     static func parse(_ arguments: ArraySlice<String>, allowed: Set<String>) throws -> Options {
@@ -98,6 +107,7 @@ struct Options {
             if flags.contains(name) {
                 if name == "--keep-runner" { options.keepRunner = true }
                 if name == "--write" { options.write = true }
+                if name == "--video-sound" { options.videoSound = true }
                 continue
             }
             guard let value = inlineValue ?? rest.popFirst() else { throw UsageError("\(name) needs a value") }
@@ -112,6 +122,7 @@ struct Options {
                 options.retries = retries
             case "--junit": options.junit = value
             case "--audio": options.audio = value
+            case "--video": options.video = value
             case "--team": options.team = value
             case "--bundle-prefix": options.bundlePrefix = value
             case "--navigation-style":
@@ -225,6 +236,21 @@ func restoreNavigationStyle(_ manager: RunnerManager) async {
     if let message = await manager.restoreNavigationStyle() { note(message) }
 }
 
+/// With --video, turns on VoiceOver's Caption Panel so the videos show what VoiceOver
+/// says. Like the Navigation Style, it's put back after the run.
+func turnOnCaptionPanel(_ manager: RunnerManager) async {
+    do {
+        note(try await manager.turnOnCaptionPanel())
+    } catch {
+        note("Couldn't turn on VoiceOver's Caption Panel (\(error)); the videos won't show what VoiceOver says.")
+    }
+}
+
+func restoreSettings(_ manager: RunnerManager) async {
+    await restoreNavigationStyle(manager)
+    if let message = await manager.restoreCaptionPanel() { note(message) }
+}
+
 /// Why a scenario can't run with this run's Navigation Style, or nil if it can.
 /// Without --navigation-style, the device is assumed to be on the default, flat.
 func navigationStyleMismatch(_ scenario: Scenario, _ options: Options) -> String? {
@@ -318,11 +344,12 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
     let runner = ScenarioRunner(client: client)
     do {
         try await applyNavigationStyle(options, manager)
+        if options.video != nil { await turnOnCaptionPanel(manager) }
         let results = try await runScenarios(scenarios, options, manager, runner, onDevice: onDevice)
-        await restoreNavigationStyle(manager)
+        await restoreSettings(manager)
         return results
     } catch {
-        await restoreNavigationStyle(manager)
+        await restoreSettings(manager)
         throw error
     }
 }
@@ -334,6 +361,14 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
     if let folder = options.audio {
         guard #available(macOS 26, *) else { throw UsageError("--audio needs macOS 26 or later") }
         audio = try await AudioCapture.prepare(directory: folder, simulatorName: options.simulator,
+                                               device: manager.configuration.device)
+    }
+    var video: VideoCapture?
+    if let folder = options.video {
+        if onDevice && options.audio != nil {
+            throw UsageError("on a device, --video and --audio share the phone's USB connection; use one (--video-sound gives the video sound)")
+        }
+        video = try await VideoCapture.prepare(folder: folder, sound: options.videoSound, simulatorName: options.simulator,
                                                device: manager.configuration.device)
     }
 
@@ -360,14 +395,21 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
         var attempts = 0
         var result: ScenarioResult
         var heard: (any Sendable)?
+        var recorded: ScreenRecording?
         repeat {
             attempts += 1
-            if #available(macOS 26, *), let capture = audio as? AudioCapture {
-                let (attempt, report) = await capture.record(scenario) { await runner.run(scenario) }
-                result = attempt
-                heard = report
+            let run: () async -> ScenarioResult = {
+                if #available(macOS 26, *), let capture = audio as? AudioCapture {
+                    let (attempt, report) = await capture.record(scenario) { await runner.run(scenario) }
+                    heard = report
+                    return attempt
+                }
+                return await runner.run(scenario)
+            }
+            if let video {
+                (result, recorded) = await video.record(scenario, run)
             } else {
-                result = await runner.run(scenario)
+                result = await run()
             }
         } while !result.passed && attempts <= max(options.retries, scenario.retries) && !interrupted.isSet
         result = ScenarioResult(scenario: result.scenario, steps: result.steps, seconds: result.seconds,
@@ -375,6 +417,7 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
         if interrupted.isSet { break }
         Report.print(result)
         if let report = heard as? AudioReport { report.print(for: result) }
+        recorded?.print()
         results.append(result)
     }
     return results
@@ -617,8 +660,10 @@ do {
     switch command {
     case "run":
         let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--retries", "--junit", "--audio",
-                            "--navigation-style"]
-        exit(try await runCommand(Options.parse(rest, allowed: allowed)))
+                            "--video", "--video-sound", "--navigation-style"]
+        let options = try Options.parse(rest, allowed: allowed)
+        if options.videoSound && options.video == nil { throw UsageError("--video-sound goes with --video <folder>") }
+        exit(try await runCommand(options))
     case "record":
         let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--write", "--navigation-style"]
         exit(try await recordCommand(Options.parse(rest, allowed: allowed)))

@@ -13,7 +13,7 @@ public struct ScreenRecording: Sendable {
     public let notes: [String]
 }
 
-/// Records the Simulator's or a connected device's screen, with sound, to a video
+/// Records the Simulator's or a connected device's screen, with or without sound, to a video
 /// file, and writes captions of what VoiceOver said alongside it.
 ///
 /// - **Simulator:** `simctl io recordVideo` for the picture, and VOFocus's VoiceOver
@@ -45,11 +45,17 @@ public actor ScreenRecorder {
     private var movie: AVCaptureMovieFileOutput?
     private var delegate: MovieDelegate?
 
-    /// The files go in `folder`: `screen.mp4` (Simulator) or `screen.mov` (device), and
-    /// `screen.vtt`.
-    public init(source: Source, folder: URL) {
+    private let name: String
+    private let sound: Bool
+
+    /// The files go in `folder`: `<name>.mp4` (Simulator) or `<name>.mov` (device), and
+    /// `<name>.vtt`. Without `sound` the video has no sound track, and the Simulator
+    /// needs no macOS permission.
+    public init(source: Source, folder: URL, name: String = "screen", sound: Bool = true) {
         self.source = source
         self.folder = folder
+        self.name = name
+        self.sound = sound
     }
 
     /// What to tell someone before recording a device.
@@ -61,6 +67,8 @@ public actor ScreenRecorder {
 
     public func start() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // A retry records again under the same name.
+        for ext in ["mp4", "mov", "vtt"] { try? FileManager.default.removeItem(at: folder.appending(path: "\(name).\(ext)")) }
         switch source {
         case .simulator(let udid): try await startSimulator(udid)
         case .device(let device): try await startDevice(device)
@@ -88,7 +96,7 @@ public actor ScreenRecorder {
         }
         var captionsFile: URL?
         if let start = videoStarted, let vtt = captions.webVTT(start: start, end: stopped) {
-            let file = folder.appending(path: "screen.vtt")
+            let file = folder.appending(path: "\(name).vtt")
             if (try? vtt.write(to: file, atomically: true, encoding: .utf8)) != nil { captionsFile = file }
         }
         return ScreenRecording(video: video, captions: captionsFile, seconds: seconds, bytes: bytes, notes: notes)
@@ -96,11 +104,13 @@ public actor ScreenRecorder {
 
     // MARK: - Simulator
 
-    private var rawVideo: URL { folder.appending(path: "screen-picture.mp4") }
+    private var rawVideo: URL { folder.appending(path: "\(name)-picture.mp4") }
 
     private func startSimulator(_ udid: String) async throws {
-        if #available(macOS 14.2, *) {
-            let recorder = SimulatorAudioRecorder(simulator: udid, directory: folder, name: "screen")
+        if !sound {
+            // No sound track.
+        } else if #available(macOS 14.2, *) {
+            let recorder = SimulatorAudioRecorder(simulator: udid, directory: folder, name: name)
             do {
                 try await recorder.start()
                 audio = recorder
@@ -151,7 +161,7 @@ public actor ScreenRecorder {
             notes.append("The Simulator didn't save a video.")
             return nil
         }
-        let final = folder.appending(path: "screen.mp4")
+        let final = folder.appending(path: "\(name).mp4")
         let tracks = [sound?.speech, sound?.sounds].compactMap { $0 }
         defer { for file in tracks { try? FileManager.default.removeItem(at: file) } }
         guard let sound, !tracks.isEmpty, let start = videoStarted else {
@@ -174,7 +184,7 @@ public actor ScreenRecorder {
     static func combine(picture: URL, sound: [URL], soundOffset: Double, into output: URL) async throws {
         let pictureAsset = AVURLAsset(url: picture)
         let duration = try await pictureAsset.load(.duration)
-        let mixed = output.deletingLastPathComponent().appending(path: "screen-sound.wav")
+        let mixed = output.deletingPathExtension().appendingPathExtension("sound.wav")
         defer { try? FileManager.default.removeItem(at: mixed) }
         try await mix(sound, from: soundOffset, duration: duration, into: mixed)
 
@@ -259,7 +269,8 @@ public actor ScreenRecorder {
             ], for: connection)
         }
         let delegate = MovieDelegate()
-        movie.startRecording(to: folder.appending(path: "screen.mov"), recordingDelegate: delegate)
+        if !sound { movie.connection(with: .audio)?.isEnabled = false }
+        movie.startRecording(to: folder.appending(path: "\(name).mov"), recordingDelegate: delegate)
         self.session = session
         self.movie = movie
         self.delegate = delegate
@@ -287,8 +298,8 @@ public actor ScreenRecorder {
         self.delegate = nil
         guard case .some(.success(let url)) = delegate.finished else {
             if case .some(.failure(let error)) = delegate.finished { notes.append("Recording failed: \(error.localizedDescription)") }
-            return FileManager.default.fileExists(atPath: folder.appending(path: "screen.mov").path)
-                ? folder.appending(path: "screen.mov") : nil
+            let file = folder.appending(path: "\(name).mov")
+            return FileManager.default.fileExists(atPath: file.path) ? file : nil
         }
         return url
     }

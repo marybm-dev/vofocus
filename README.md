@@ -85,11 +85,21 @@ FAIL  Static screen reads heading, then One, Two, Three (static-order.yml, 28 s)
 `vofocus run` starts and stops the runner itself (`--keep-runner` leaves it up), exits 1
 if any scenario fails, and writes JUnit XML with `--junit`.
 
+**Videos:** `--video <folder>` records each scenario as `<scenario>.mp4`, with captions
+of what VoiceOver said at each step in `<scenario>.vtt`. VoiceOver's Caption Panel is on
+for the run, so the picture shows the speech and where focus is. There's no sound
+track, so it needs no macOS permission and works on a CI machine as is; add
+`--video-sound` for VoiceOver's speech and sounds where macOS allows recording system
+audio. On a device, videos need a cable (see [Screen recordings](#screen-recordings-opt-in)).
+
 **In CI:** `.github/workflows/voiceover-checks.yml` runs the demo scenarios on a GitHub-hosted
 macOS runner's Simulator and uploads the JUnit report. It runs only when started by
 hand; uncomment `pull_request` to run it on every pull request. macOS runner minutes
 cost more than Linux on private repositories. Any macOS CI with Xcode 27 works the same
 way: install XcodeGen, build your app, and run `vofocus run`.
+`.github/workflows/video-check.yml`, also started by hand, records one scenario with
+`--video` and checks the video with `scripts/check_video.swift`: a picture, no sound
+track, captions, and a frame whose Caption Panel shows words from them.
 
 ## Use it from an agent (MCP)
 

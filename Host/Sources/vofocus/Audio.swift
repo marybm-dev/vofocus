@@ -86,19 +86,10 @@ struct AudioCapture {
         for step in steps {
             guard let started = step.started else { continue }
             let listensOnly = switch step.step { case .speech, .current: true; default: false }
-            events.append(AudioEvent(label: step.step.summary, started: started, reportedSpeech: reportedSpeech(step),
+            events.append(AudioEvent(label: step.step.summary, started: started, reportedSpeech: step.reportedSpeech,
                                      listensOnly: listensOnly))
         }
         return events
-    }
-
-    /// What the runner reported VoiceOver saying during a step, if anything.
-    static func reportedSpeech(_ step: StepResult) -> String? {
-        switch step.step {
-        case .next, .previous, .current, .focus, .speech, .swipe: step.observed?.first
-        case .walk: step.observed?.joined(separator: " ")
-        default: nil
-        }
     }
 }
 

@@ -1,0 +1,90 @@
+# Records a video of one VoiceOver scenario on an iOS Simulator and checks it:
+# `vofocus run --video` saves the video and captions, and scripts/check_video.swift
+# checks that the video has a picture and no sound track (no macOS permission is
+# needed), that the captions have what VoiceOver said, and that a frame shows the
+# Caption Panel with those words. The video, captions and that frame are uploaded.
+#
+# It only runs when started by hand (Actions → Video check → Run workflow). Runs on
+# GitHub's `xcode-27` image, like voiceover-checks.yml.
+name: Video check
+
+on:
+  workflow_dispatch:
+    inputs:
+      sound:
+        description: "Also record sound (--video-sound). Needs a Mac where system audio recording is allowed; GitHub-hosted runners do not allow it (see docs/AUDIO.md)"
+        type: boolean
+        default: false
+
+# The workflow only reads the repository and uploads artifacts.
+permissions:
+  contents: read
+
+jobs:
+  video:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      SIM_NAME: iPhone 18 Pro
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: |
+          # Newest Xcode 27 by version number (names look like Xcode_27.app, Xcode_27.1.app,
+          # Xcode_27.2_Release_Candidate.app).
+          newest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | awk -F'Xcode_' '
+            { split($2, v, /[^0-9]+/); printf "%05d%05d%05d %s\n", v[1], v[2], v[3], $0 }' | sort | tail -1 | cut -d" " -f2-)
+          XCODE_APP="${XCODE_APP:-$newest}"
+          if [[ -z "$XCODE_APP" || ! -d "$XCODE_APP" ]]; then
+            echo "::error::No Xcode 27 on this runner image. Available:"; ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          echo "Using $XCODE_APP"
+          sudo xcode-select --switch "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Make sure an iOS 27 Simulator is available
+        run: |
+          xcrun simctl list runtimes | grep -q "iOS 27" || xcodebuild -downloadPlatform iOS
+          xcrun simctl list runtimes | grep "iOS 27"
+          # Use SIM_NAME if the image has it; otherwise the first iPhone on the newest iOS 27 runtime.
+          if [[ -z "$(bash -c '. scripts/lib.sh && sim_udid')" ]]; then
+            name=$(xcrun simctl list devices available | awk '
+              /^-- iOS 27/ { split($3, v, "."); version = v[1] * 10000 + v[2] * 100 + v[3]; ios27 = 1; next }
+              /^-- / { ios27 = 0; next }
+              ios27 && /iPhone/ && version > best { best = version; row = $0; sub(/^ +/, "", row); sub(/ \(.*/, "", row); pick = row }
+              END { print pick }')
+            [[ -n "$name" ]] || { echo "::error::No iPhone Simulator on an iOS 27 runtime"; exit 1; }
+            echo "$SIM_NAME isn't on this image; using $name"
+            echo "SIM_NAME=$name" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Record a scenario
+        # Fails rather than waits if a permission prompt nobody can answer appears.
+        timeout-minutes: 20
+        run: |
+          sound=()
+          [[ "${{ inputs.sound }}" == "true" ]] && sound=(--video-sound)
+          scripts/demo.sh run scenarios/demo/static-order.yml --simulator "$SIM_NAME" --retries 1 \
+            --video build/video "${sound[@]}"
+
+      - name: Check the video
+        env:
+          EXPECT_SOUND: ${{ inputs.sound && '1' || '0' }}
+        run: swift scripts/check_video.swift build/video/static-order.mp4 build/video/static-order.vtt build/video/frame.png
+
+      - name: Upload the video, captions and frame
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vofocus-video
+          path: |
+            build/video
+            build/runner.log
+          if-no-files-found: ignore

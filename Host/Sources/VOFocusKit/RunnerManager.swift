@@ -681,7 +681,7 @@ public actor RunnerManager {
         if unknown, result.previous { originalCaptionPanel = nil }  // It was on already: leave it.
         return result.previous
             ? "VoiceOver's Caption Panel was already on."
-            : "Turned on VoiceOver's Caption Panel, so screenshots and recordings show what VoiceOver says; runner_stop turns it off again."
+            : "Turned on VoiceOver's Caption Panel, so screenshots and recordings show what VoiceOver says; it is turned off again when the runner stops."
     }
 
     // MARK: - Volume
