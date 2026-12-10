@@ -231,8 +231,11 @@ enum ToolCatalog {
             description: """
                 Turn VoiceOver's rotor to a setting, as VO-Command-Arrow does on a keyboard, such as \
                 Containers, Headings or Links. Then vo_swipe down/up (without element) moves to the \
-                next/previous container, heading and so on: Containers skips a whole container. The \
-                rotor keeps its setting until turned again; runner_stop turns it back to where it \
+                next/previous container, heading and so on: Containers skips a whole container. \
+                Containers moves among the containers at the level focus is at: from outside a \
+                container, the containers nested in it are skipped, and from inside one, VoiceOver \
+                goes to its siblings, then out past its parent. To reach a nested one, move focus \
+                into its parent first (vo_move next). The rotor keeps its setting until turned again; runner_stop turns it back to where it \
                 was. Returns `focus`, what VoiceOver last said before turning (normally the element \
                 it's on, where vo_swipe moves from). Fails, listing the rotor's settings, if \
                 the item isn't in the rotor. With list: true it also returns `items`, what \
@@ -240,8 +243,9 @@ enum ToolCatalog {
                 user flicking through them hears it: the way to check heading coverage, since \
                 ui_tree can't show headings. It moves back to the screen's first element, then \
                 swipes down through them (about a second each, so 10–30 s), and leaves focus on \
-                the last one. A vo_swipe answered "… not found" (its `note` says so) \
-                means nothing further in that direction, not that the rotor didn't turn.
+                the last one; for Containers that lists only the top level. A vo_swipe answered \
+                "… not found", or with VoiceOver saying nothing new (its `note` says so), means \
+                nothing further in that direction, not that the rotor didn't turn.
                 """,
             inputSchema: object([
                 "item": .object(["type": "string", "description": "The setting as VoiceOver says it, such as Containers"]),

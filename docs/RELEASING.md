@@ -9,7 +9,12 @@ It runs `scripts/install.sh`, so check a release locally with that script first.
 1. Set the version in `Host/Sources/VOFocusKit/Installation.swift`
    (`Installation.version`). `vofocus --version`, the MCP server's `serverInfo` and the
    formula's test all use it, and the tag must match it.
-2. Check an install from a clean folder, outside the checkout:
+2. Check [SECURITY-MODEL.md](SECURITY-MODEL.md) against everything since the last
+   release: each new tool, runner endpoint, setting the runner changes, file written,
+   permission, command, or data sent to the agent must be described there, with how
+   to turn it off. A company's security review reads that file, so an undocumented
+   change can block it.
+3. Check an install from a clean folder, outside the checkout:
 
    ```sh
    scripts/install.sh /tmp/vofocus-check
@@ -18,15 +23,15 @@ It runs `scripts/install.sh`, so check a release locally with that script first.
 
    For an end-to-end check, run the smoke test against the install:
    `VOFOCUS_MCP=/tmp/vofocus-check/bin/vofocus-mcp scripts/mcp_smoke.py`.
-3. Commit, tag and push the tag: `git tag v0.1.0 && git push origin v0.1.0`. Then create
+4. Commit, tag and push the tag: `git tag v0.1.0 && git push origin v0.1.0`. Then create
    the GitHub release from the tag.
-4. Get the source archive's checksum:
+5. Get the source archive's checksum:
 
    ```sh
    curl -sL https://github.com/marybm-dev/vofocus/archive/refs/tags/v0.1.0.tar.gz | shasum -a 256
    ```
 
-5. In the tap repository (`marybm-dev/homebrew-tap`), update `Formula/vofocus.rb` from
+6. In the tap repository (`marybm-dev/homebrew-tap`), update `Formula/vofocus.rb` from
    `packaging/homebrew/vofocus.rb` with the new `url` and `sha256`. Then check it:
 
    ```sh

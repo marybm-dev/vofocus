@@ -13,6 +13,7 @@ enum Scenario: String, CaseIterable, Identifiable {
     case containers
     case forecast
     case sections
+    case nested
 
     var id: String { rawValue }
 
@@ -28,6 +29,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .containers: "Containers"
         case .forecast: "Forecast"
         case .sections: "Sections"
+        case .nested: "Nested"
         }
     }
 
@@ -43,6 +45,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .containers: "Two cards VoiceOver treats as containers, between a heading and a button"
         case .forecast: "Day rows VoiceOver reads by another label than XCUI's; -VOTip YES covers one with a tip"
         case .sections: "Two headings read alike, a long way to the top, and a row with three custom actions"
+        case .nested: "Containers at different depths: sibling cards, a strip, a section holding two lists"
         }
     }
 
@@ -59,6 +62,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .containers: ContainersView()
         case .forecast: ForecastView()
         case .sections: SectionsView()
+        case .nested: NestedContainersView()
         }
     }
 

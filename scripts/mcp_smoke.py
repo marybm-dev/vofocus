@@ -172,6 +172,22 @@ def main():
         check("vo_swipe down reads each custom action",
               all(any(a in h for h in heard) for a in ["Reply", "Archive", "Flag"]), heard)
 
+        print("== Containers rotor at different depths")
+        tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "nested"])
+        tool_json(client, "vo_focus", element={"label": "Nested"})
+        tool_json(client, "vo_rotor", item="Containers")
+        heard = [tool_json(client, "vo_swipe", direction="down")[0].get("utterance") or "" for _ in range(3)]
+        check("Containers from the top skips the containers nested in a section",
+              [h.split(" ")[0] for h in heard] == ["Summary", "Hourly", "Forecast"], heard)
+        tool_json(client, "vo_focus", element={"label": "Day 2"})
+        swipe, _ = tool_json(client, "vo_swipe", direction="down")
+        check("Containers from inside a nested container goes to its sibling",
+              "Details list" in (swipe.get("utterance") or ""), swipe)
+        tool_json(client, "vo_focus", element={"label": "Done"})
+        swipe, _ = tool_json(client, "vo_swipe", direction="down")
+        check("vo_swipe says when VoiceOver said nothing new",
+              "said nothing new" in (swipe.get("note") or ""), swipe)
+
         if shots:
             print("== Screenshot (VOFOCUS_SCREENSHOTS=1)")
             result = client.request("tools/call", {"name": "screenshot", "arguments": {}})

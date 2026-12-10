@@ -19,6 +19,8 @@ vulnerability, see [SECURITY.md](../SECURITY.md).
   also needs a random per-run token.
 - Building needs one third-party library, [Yams](https://github.com/jpsim/Yams) (YAML
   parsing), pinned to one commit.
+- Screenshots are opt-in for the MCP server (`VOFOCUS_SCREENSHOTS=1`). VOFocus doesn't
+  save them; they go to the agent, like the rest of a tool's response.
 - Recording audio is experimental and opt-in. Recordings stay on the Mac and are
   transcribed on the Mac.
 
@@ -65,9 +67,16 @@ security design.
   - **Request size:** at most 1 MB per request.
   - **Order:** requests are handled one at a time on the main thread.
 - **What a client can do:** with the token, it can do what a UI test can.
-  - Launch installed apps by bundle ID.
+  - Launch installed apps by bundle ID, and close them.
   - Tap, type, swipe and read the accessibility tree of the app under test.
   - Turn VoiceOver on and off.
+  - Take a screenshot of the Simulator or device screen (`GET /screenshot`), as any UI
+    test can. The runner answers this for any client with the token; the MCP server
+    only offers its `screenshot` tool with `VOFOCUS_SCREENSHOTS=1`.
+  - Turn VoiceOver's **Caption Panel** on or off by driving the Settings app. The MCP
+    server does this only with screenshots on, so a screenshot shows what VoiceOver
+    is saying. It turns the panel on at `runner_start` only if it was off, and turns
+    it back off when the runner stops or the MCP session ends.
   - Read what VoiceOver says, and turn its rotor.
   - Change VoiceOver's **Navigation Style** (flat or grouped) by driving the Settings
     app. The setting persists, so the CLI and MCP server remember the original and
@@ -132,6 +141,7 @@ security design.
 | Runner pid file | Same build folder | While `runner.sh` runs |
 | Scenario results, JUnit | Printed, or the file you name | Until you delete it |
 | Audio recordings (WAV) and timelines (JSON), only with `--audio` or `audio_start` | The folder you name, or `<build>/audio/` for the MCP server | Until you delete them |
+| Screenshots (JPEG), only with `VOFOCUS_SCREENSHOTS=1` | Not saved: returned to the agent in the tool response | As long as the agent's conversation keeps them |
 
 Request bodies (text typed into the app, element labels) aren't logged, nor are XCUI
 failure descriptions, which go back to the client in the response. A scenario run
@@ -143,6 +153,12 @@ include element labels, which on a device signed in to real accounts can be pers
 data (names, message previews), so leave it off where logs are kept or uploaded, as
 in CI. Scenario results
 include what VoiceOver said, which is the app's on-screen text.
+
+What the MCP server returns goes wherever the agent sends its conversation, usually
+the model provider. That includes VoiceOver's speech and `ui_tree` labels (the app's
+on-screen text) and, with screenshots on, pictures of the whole screen, status bar and
+notifications included. On a device signed in to real accounts these can hold personal
+or company data. Leave screenshots off for such devices unless that's acceptable.
 
 ## Permissions
 
@@ -184,6 +200,8 @@ The smallest setup to start with:
 - **Simulator only:** no device signing, no device permissions, and the runner on
   loopback only.
 - **Audio off:** it's opt-in. Without it, VOFocus needs no macOS privacy permission.
+- **Screenshots off:** leave `VOFOCUS_SCREENSHOTS` unset, and the MCP server offers no
+  screenshot tool and doesn't change the Caption Panel.
 - **CLI or MCP server, built from source:** a reviewed commit, or installed with
   Homebrew from a tagged release.
 

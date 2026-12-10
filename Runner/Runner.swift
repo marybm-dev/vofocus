@@ -231,17 +231,35 @@ final class Runner {
                 if vo.isEnabled { _ = try moveFocus(to: element, query: query) }
                 target = element
             }
-            switch body.direction {
-            case "up": app.swipeUp()
-            case "down": app.swipeDown()
-            default: throw RunnerError.badRequest("direction must be up or down (for left and right, use vo_move next and previous: POST /vo/next, /vo/previous)")
+            guard ["up", "down"].contains(body.direction) else {
+                throw RunnerError.badRequest("direction must be up or down (for left and right, use vo_move next and previous: POST /vo/next, /vo/previous)")
             }
-            Thread.sleep(forTimeInterval: 0.8)
-            let speech = vo.isEnabled ? (try? vo.currentSpeech())?.utterance : nil
-            let note = speech.map(Self.isRotorEnd) == true ? """
-                VoiceOver found nothing more for the rotor setting in that direction (focus \
-                didn't move). vo_rotor with list: true lists them all.
-                """ : nil
+            let before = vo.isEnabled ? (try? vo.currentSpeech())?.utterance : nil
+            if body.direction == "up" { app.swipeUp() } else { app.swipeDown() }
+            // Some rotor settings (Containers among them) answer a swipe with nothing
+            // further by saying nothing, so the speech read back is the last thing said.
+            var speech: String?
+            if vo.isEnabled {
+                speech = (try? waitForNewSpeech(after: before, timeout: 1.5)) ?? before
+            }
+            let saidNothing = speech != nil && speech == before
+            let note: String?
+            if saidNothing {
+                note = """
+                    VoiceOver said nothing new, so focus most likely didn't move: utterance is \
+                    the last thing it said. With the rotor set, there's nothing further that way \
+                    (some settings, such as Containers, say nothing there); on an adjustable \
+                    element, the value is at its end. Less often, focus moved to something read \
+                    exactly the same; vo_speech shows where focus is.
+                    """
+            } else if speech.map(Self.isRotorEnd) == true {
+                note = """
+                    VoiceOver found nothing more for the rotor setting in that direction (focus \
+                    didn't move). vo_rotor with list: true lists them all.
+                    """
+            } else {
+                note = nil
+            }
             return .json(SwipeResult(utterance: speech, value: target?.value as? String, note: note))
 
         case ("POST", "/type"):
