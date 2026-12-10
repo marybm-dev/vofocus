@@ -23,7 +23,7 @@ permissions:
 jobs:
   video:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       SIM_NAME: iPhone 18 Pro
     steps:
@@ -67,7 +67,8 @@ jobs:
 
       - name: Record a scenario
         # Fails rather than waits if a permission prompt nobody can answer appears.
-        timeout-minutes: 20
+        # Starting the runner and turning on the Caption Panel can take minutes on GitHub's Simulators.
+        timeout-minutes: 40
         run: |
           sound=()
           [[ "${{ inputs.sound }}" == "true" ]] && sound=(--video-sound)
