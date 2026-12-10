@@ -25,6 +25,8 @@ let captions = URL(fileURLWithPath: arguments[2])
 let framePath = URL(fileURLWithPath: arguments[3])
 let expectSound = ProcessInfo.processInfo.environment["EXPECT_SOUND"] == "1"
 
+guard FileManager.default.fileExists(atPath: video.path) else { fail("no video at \(video.path) (the run's output says why)") }
+guard FileManager.default.fileExists(atPath: captions.path) else { fail("no captions at \(captions.path)") }
 let asset = AVURLAsset(url: video)
 let seconds = try await asset.load(.duration).seconds
 guard seconds > 5 else { fail("the video is \(seconds) s long") }

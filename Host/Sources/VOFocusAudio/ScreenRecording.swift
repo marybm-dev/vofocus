@@ -134,7 +134,8 @@ public actor ScreenRecorder {
         try process.run()
         simctl = process
         simctlOutput = output
-        let deadline = Date().addingTimeInterval(10)
+        // Usually a second or two; on a slow CI machine it has taken over 10.
+        let deadline = Date().addingTimeInterval(60)
         while !started.isSet && process.isRunning && Date() < deadline {
             try? await Task.sleep(for: .milliseconds(50))
         }
