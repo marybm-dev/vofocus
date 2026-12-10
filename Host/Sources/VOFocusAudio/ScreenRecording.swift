@@ -269,7 +269,6 @@ public actor ScreenRecorder {
             ], for: connection)
         }
         let delegate = MovieDelegate()
-        if !sound { movie.connection(with: .audio)?.isEnabled = false }
         movie.startRecording(to: folder.appending(path: "\(name).mov"), recordingDelegate: delegate)
         self.session = session
         self.movie = movie
@@ -301,7 +300,35 @@ public actor ScreenRecorder {
             let file = folder.appending(path: "\(name).mov")
             return FileManager.default.fileExists(atPath: file.path) ? file : nil
         }
+        if !sound {
+            do {
+                try await Self.removeSound(from: url)
+            } catch {
+                notes.append("Couldn't take the sound out of the video (\(error)).")
+            }
+        }
         return url
+    }
+
+    /// Rewrites a video without its sound track. The phone's capture always includes
+    /// one, even with the audio connection off. A copy, without re-encoding.
+    static func removeSound(from url: URL) async throws {
+        let asset = AVURLAsset(url: url)
+        let composition = AVMutableComposition()
+        let duration = try await asset.load(.duration)
+        for track in try await asset.loadTracks(withMediaType: .video) {
+            guard let copy = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
+            else { continue }
+            try copy.insertTimeRange(CMTimeRange(start: .zero, duration: duration), of: track, at: .zero)
+            copy.preferredTransform = try await track.load(.preferredTransform)
+        }
+        guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough) else {
+            throw ScreenRecordingError("can't copy the video")
+        }
+        let silent = url.deletingPathExtension().appendingPathExtension("picture.mov")
+        try? FileManager.default.removeItem(at: silent)
+        try await export.export(to: silent, as: .mov)
+        _ = try FileManager.default.replaceItemAt(url, withItemAt: silent)
     }
 }
 
