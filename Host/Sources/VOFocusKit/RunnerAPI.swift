@@ -184,6 +184,19 @@ extension RunnerClient {
         try await call("GET", "/status", body: Optional<Int>.none, timeout: 5)
     }
 
+    public struct Volume: Decodable, Sendable {
+        /// Nil where the runner can't read or press the volume (the Simulator).
+        public let previous: Double?
+        public let level: Double?
+    }
+
+    /// Presses the device's volume buttons until it's about `level` (0 to 1);
+    /// `onlyLower` leaves a quieter device as it is.
+    public func volume(set level: Double, onlyLower: Bool = false) async throws -> Volume {
+        struct Body: Encodable { let level: Double; let onlyLower: Bool }
+        return try await call("POST", "/settings/volume", body: Body(level: level, onlyLower: onlyLower))
+    }
+
     public struct CaptionPanel: Decodable, Sendable {
         public let on: Bool
         public let previous: Bool

@@ -80,6 +80,12 @@ security design.
     is saying. It turns the panel on at `runner_start` only if it was off, and turns
     it back off when the runner stops or the MCP session ends.
   - Read what VoiceOver says, and turn its rotor.
+  - Read a device's **output volume** and press its volume buttons (`POST
+    /settings/volume`). The runner starts a silent audio session that mixes with other
+    audio to read the level; it records nothing. The MCP server turns a device down to
+    25% (`VOFOCUS_VOLUME`; `keep` turns this off) at `runner_start` if it's louder,
+    and back up when the runner stops or the MCP session ends. The levels go in the
+    runner log and, as percentages, to the agent. It does nothing on the Simulator.
   - Change VoiceOver's **Navigation Style** (flat or grouped) by driving the Settings
     app. The setting persists, so the CLI and MCP server remember the original and
     put it back when the runner stops, when the MCP session ends, and on Ctrl-C.
@@ -138,7 +144,7 @@ security design.
 | Data | Where | Kept |
 | --- | --- | --- |
 | Runner token | `build/runner-<port>[-<device>].token` (checkout) or `~/Library/Caches/vofocus` (installed), mode `0600` | Replaced each run |
-| Runner log (requests: method, path, status, time; that an XCUI call failed, without its text unless `VOFOCUS_VERBOSE_LOG=1`) | Same build folder | Previous run kept |
+| Runner log (requests: method, path, status, time; that an XCUI call failed, without its text unless `VOFOCUS_VERBOSE_LOG=1`; a device's volume when VOFocus changes it) | Same build folder | Previous run kept |
 | `xcodebuild` log (build and test output, including signing errors, which can name the team) | Same build folder | Previous run kept |
 | Runner pid file | Same build folder | While `runner.sh` runs |
 | Scenario results, JUnit | Printed, or the file you name | Until you delete it |
@@ -205,6 +211,8 @@ The smallest setup to start with:
 - **Screenshots off:** leave `VOFOCUS_SCREENSHOTS` unset, and the MCP server offers no
   screenshot tool and doesn't change the Caption Panel.
 - **Your apps only:** set `VOFOCUS_APPS` to the bundle IDs of the apps under test.
+- **Volume left alone (optional):** `VOFOCUS_VOLUME=keep` stops VOFocus from pressing a
+  device's volume buttons. By default it only turns a device down while testing.
 - **CLI or MCP server, built from source:** a reviewed commit, or installed with
   Homebrew from a tagged release.
 

@@ -101,6 +101,9 @@ public actor RunnerManager {
     private var originalNavigationStyle: String?
     /// The Caption Panel's setting before this manager turned it on, put back at stop.
     private var originalCaptionPanel: Bool?
+    /// The device's volume before this manager lowered it, put back at stop.
+    private var originalVolume: Double?
+    public private(set) var volumeChecked = false
     /// Whether this runner has turned the Caption Panel on (or found it on).
     public private(set) var captionPanelChecked = false
     /// Whether the runner found VoiceOver already on when it started (read once).
@@ -343,6 +346,7 @@ public actor RunnerManager {
         if wasUp || busy {
             restored += await restoreNavigationStyle().map { $0 + " " } ?? ""
             restored += await restoreCaptionPanel().map { $0 + " " } ?? ""
+            restored += await restoreVolume().map { $0 + " " } ?? ""
         }
         if wasUp || busy, let client = try? await client() {
             _ = try? await client.send("POST", "/shutdown", timeout: busy ? 60 : 10)
@@ -680,6 +684,37 @@ public actor RunnerManager {
             : "Turned on VoiceOver's Caption Panel, so screenshots show what VoiceOver says; runner_stop turns it off again."
     }
 
+    // MARK: - Volume
+
+    /// Lowers a device's volume to `level` (0 to 1) if it's louder, remembering where it
+    /// was for stop() and shutdownIfOwned(). Returns what happened, or nil if nothing
+    /// changed (a quieter device, or the Simulator).
+    public func lowerVolume(to level: Double) async throws -> String? {
+        volumeChecked = true
+        let result = try await client().volume(set: level, onlyLower: true)
+        guard let previous = result.previous, let now = result.level, now < previous - 0.001 else { return nil }
+        if originalVolume == nil { originalVolume = previous }
+        return """
+            Lowered the device's volume from \(Self.percent(previous)) to \(Self.percent(now)) while testing \
+            (VOFOCUS_VOLUME); runner_stop puts it back.
+            """
+    }
+
+    /// Puts the volume back if this manager lowered it. Returns what happened, or nil.
+    public func restoreVolume() async -> String? {
+        volumeChecked = false
+        guard let original = originalVolume else { return nil }
+        originalVolume = nil
+        do {
+            let result = try await client().volume(set: original)
+            return "Put the device's volume back to \(Self.percent(result.level ?? original))."
+        } catch {
+            return "Couldn't put the device's volume back to \(Self.percent(original)) (\(error))."
+        }
+    }
+
+    static func percent(_ level: Double) -> String { "\(Int((level * 100).rounded()))%" }
+
     /// Turns the Caption Panel back off if this manager turned it on. Returns what
     /// happened, or nil if it changed nothing.
     public func restoreCaptionPanel() async -> String? {
@@ -705,6 +740,7 @@ public actor RunnerManager {
     public func shutdownIfOwned(progress: (@Sendable (String) -> Void)? = nil) async {
         if let restored = await restoreNavigationStyle() { progress?(restored) }
         if let restored = await restoreCaptionPanel() { progress?(restored) }
+        if let restored = await restoreVolume() { progress?(restored) }
         if process != nil {
             let message = await stop(timeout: 30)
             if !message.hasPrefix("Runner stopped") { progress?(message) }

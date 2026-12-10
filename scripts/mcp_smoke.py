@@ -132,6 +132,10 @@ def main():
             time.sleep(5)
             text, is_error = client.tool("runner_status")
         check(f"runner ready ({int(time.time() - started)} s)", text.startswith("ready"), text)
+        lowered = "Lowered the device's volume" in text
+        check("the volume step didn't fail", "Couldn't lower" not in text, text)
+        if not os.environ.get("VOFOCUS_DEVICE"):
+            check("the Simulator's volume is left alone", not lowered, text)
 
         text, is_error = client.tool("app_install", path=str(DEMO_APP))
         check("app_install", not is_error, text)
@@ -284,6 +288,8 @@ def main():
         print("== Stop")
         text, is_error = client.tool("runner_stop")
         check("runner_stop exits cleanly", "exit status 0" in text, text)
+        if lowered:
+            check("runner_stop puts the volume back", "volume back to" in text and "Couldn't" not in text, text)
     finally:
         client.close()
 

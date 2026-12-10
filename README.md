@@ -142,7 +142,7 @@ the runner first turned it.
 **Settings** (environment): `VOFOCUS_ROOT` (a checkout to use; not needed when
 installed), `VOFOCUS_BUILD_DIR` (where the runner is built and its logs and tokens go),
 `VOFOCUS_PORT` (8740), `VOFOCUS_SIMULATOR` ("iPhone 18 Pro"), `VOFOCUS_DEVICE`,
-`VOFOCUS_DEVICES` (see below), `VOFOCUS_APPS` (see below), `VOFOCUS_SCREENSHOTS=1` (see below),
+`VOFOCUS_DEVICES` (see below), `VOFOCUS_APPS` (see below), `VOFOCUS_VOLUME` (see below), `VOFOCUS_SCREENSHOTS=1` (see below),
 `VOFOCUS_VERBOSE_LOG=1` (also log XCUI failure details,
 which can include on-screen text; the CLI reads it too) and `DEVELOPER_DIR`.
 
@@ -163,6 +163,14 @@ that, set `VOFOCUS_APPS` to bundle IDs, comma-separated; an entry ending in `.*`
 a prefix, so `com.example.*` allows every app under `com.example`. `app_launch`,
 `app_install` (checked against the `.app`'s Info.plist) and `app_terminate` refuse
 anything else.
+
+**Volume:** VoiceOver is loud on a phone at full volume, so on a device `runner_start`
+turns the volume down to 25% if it's louder, by pressing the volume buttons, and
+`runner_stop` turns it back up. Set `VOFOCUS_VOLUME` to another percent, or to `keep`
+to leave the volume alone. iOS doesn't tell the runner the volume after it starts, so
+VOFocus reads it once and counts the presses each way; if someone changes the volume
+during a run, it ends up that much off. On the Simulator, which plays through the Mac,
+it does nothing.
 
 ### Screenshots (opt-in)
 

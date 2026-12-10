@@ -15,6 +15,8 @@ import VOFocusKit
 //   VOFOCUS_DEVICE     run on this connected device (name or UDID) instead of a Simulator
 //   VOFOCUS_DEVICES    devices an agent may choose with runner_start, by name or UDID,
 //                      comma-separated (default: any ready device; "simulator": none)
+//   VOFOCUS_VOLUME     how loud a device may be while testing, in percent (default 25;
+//                      "keep" leaves it alone); runner_stop puts it back
 //   VOFOCUS_APPS       apps an agent may launch, install and close, by bundle ID,
 //                      comma-separated; "com.example.*" allows a prefix (default: any)
 //   VOFOCUS_VERBOSE_LOG  1: the runner log also gets XCUI failure details, which can

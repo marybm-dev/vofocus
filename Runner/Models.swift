@@ -53,6 +53,19 @@ struct CaptionPanelRequest: Decodable {
     let on: Bool
 }
 
+struct VolumeRequest: Decodable {
+    /// 0 to 1.
+    let level: Double
+    /// Only turn it down: a quieter device is left as it is.
+    var onlyLower: Bool?
+}
+
+struct VolumeResult: Encodable {
+    /// Nil where the runner can't read or press the volume (the Simulator).
+    let previous: Double?
+    let level: Double?
+}
+
 struct CaptionPanelResult: Encodable {
     let on: Bool
     let previous: Bool

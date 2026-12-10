@@ -1,5 +1,9 @@
 import XCTest
 import UIKit
+#if !targetEnvironment(simulator)
+// Only on devices, for the volume: the Simulator has no volume to read.
+import AVFoundation
+#endif
 
 /// Turns HTTP requests into XCUI and VoiceOver calls. Runs on the main thread only.
 ///
@@ -148,6 +152,9 @@ final class Runner {
 
         case ("GET", "/screenshot"):
             return .json(screenshot(width: request.query["width"].flatMap(Double.init) ?? 600))
+
+        case ("POST", "/settings/volume"):
+            return .json(setVolume(try decode(VolumeRequest.self, from: request)))
 
         case ("GET", "/settings/captionPanel"):
             return .json(try captionPanel(set: nil))
@@ -1015,6 +1022,65 @@ final class Runner {
     }
 
     // MARK: - Screenshot
+
+    // MARK: - Volume
+
+    /// The volume as the runner left it: read once, then moved by 1/16 for each button
+    /// press. iOS gives this process the volume when its audio session first starts but
+    /// doesn't update it afterwards (reading again or observing it still shows the
+    /// first level), so later levels are counted from the presses.
+    private var volumeEstimate: Double?
+
+    /// The device's output volume, 0 to 1, when the runner first reads it; nil on the
+    /// Simulator (which plays through the Mac, and has no volume buttons to press).
+    private func startVolume() -> Double? {
+        #if targetEnvironment(simulator)
+        return nil
+        #else
+        // Starting an audio session blocks, and XCTest flags that on the main thread, so
+        // read it on another and wait. Mixing and silent, so it interrupts nothing.
+        final class Box: @unchecked Sendable { var level: Float? }
+        let box = Box()
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.ambient, options: .mixWithOthers)
+            try? session.setActive(true)
+            box.level = session.outputVolume
+            done.signal()
+        }
+        guard done.wait(timeout: .now() + 3) == .success, let level = box.level else { return nil }
+        return Double(level)
+        #endif
+    }
+
+    /// Presses the volume buttons to bring the volume to about `level`. iOS moves it in
+    /// steps of 1/16, so it lands on the nearest step. Going back to a level it started
+    /// from takes the same number of presses the other way, so it ends where it began.
+    private func setVolume(_ request: VolumeRequest) -> VolumeResult {
+        #if targetEnvironment(simulator)
+        return VolumeResult(previous: nil, level: nil)
+        #else
+        if volumeEstimate == nil { volumeEstimate = startVolume() }
+        guard let previous = volumeEstimate else {
+            print("VOFOCUS volume: couldn't read it")
+            return VolumeResult(previous: nil, level: nil)
+        }
+        let target = min(max(request.level, 0), 1)
+        let steps = Int(((target - previous) * 16).rounded())
+        if steps == 0 || (request.onlyLower == true && steps > 0) {
+            return VolumeResult(previous: previous, level: previous)
+        }
+        for _ in 0..<abs(steps) {
+            XCUIDevice.shared.press(steps < 0 ? .volumeDown : .volumeUp)
+            settle(0.15)
+        }
+        let level = min(max(previous + Double(steps) / 16, 0), 1)
+        volumeEstimate = level
+        print("VOFOCUS volume: \(previous) -> \(level) (\(steps) presses)")
+        return VolumeResult(previous: previous, level: level)
+        #endif
+    }
 
     /// The screen as a JPEG, scaled to `width` points wide so it stays small enough for
     /// an agent to look at.

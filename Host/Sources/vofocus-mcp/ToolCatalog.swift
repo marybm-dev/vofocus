@@ -44,6 +44,9 @@ enum ToolCatalog {
     /// VOFOCUS_APPS, when set: the apps an agent may launch, install and close.
     static let allowedApps = AppAllowlist(ProcessInfo.processInfo.environment["VOFOCUS_APPS"])
 
+    /// VOFOCUS_VOLUME: how loud a device may be while testing (nil: leave it alone).
+    static let volumeLevel = VolumeSetting.level(ProcessInfo.processInfo.environment["VOFOCUS_VOLUME"])
+
     static var tools: [Tool] { screenshotsEnabled ? baseTools + [screenshotTool] : baseTools }
 
     static let screenshotTool = Tool(
@@ -617,6 +620,13 @@ enum ToolCatalog {
         guard case .ready = state else { return result }
         var result = result
         if let note = await manager.voiceOverAtStartNote() { result.content.append(.text(note)) }
+        if let volumeLevel, await !manager.volumeChecked {
+            do {
+                if let note = try await manager.lowerVolume(to: volumeLevel) { result.content.append(.text(note)) }
+            } catch {
+                result.content.append(.text("Couldn't lower the device's volume (\(error))."))
+            }
+        }
         guard screenshotsEnabled, await !manager.captionPanelChecked else { return result }
         do {
             result.content.append(.text(try await manager.turnOnCaptionPanel()))
