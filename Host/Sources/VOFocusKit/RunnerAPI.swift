@@ -197,6 +197,22 @@ extension RunnerClient {
         return try await call("POST", "/settings/volume", body: Body(level: level, onlyLower: onlyLower))
     }
 
+    public struct Broadcast: Decodable, Sendable {
+        /// Whether iOS shows its recording indicator.
+        public let recording: Bool
+        /// After a start: when the app under test was back in front, in seconds since
+        /// 1970 by the device's clock.
+        public let handedBackAt: Double?
+        /// The extension's bundle ID, which names its storage on the device.
+        public let extensionID: String
+    }
+
+    /// Starts a broadcast to VOFocus's extension in the runner app (a device whose
+    /// runner was started with VOFOCUS_BROADCAST=1), or stops it.
+    public func broadcast(start: Bool) async throws -> Broadcast {
+        try await call("POST", start ? "/broadcast/start" : "/broadcast/stop", body: Optional<Int>.none, timeout: 60)
+    }
+
     public struct CaptionPanel: Decodable, Sendable {
         public let on: Bool
         public let previous: Bool

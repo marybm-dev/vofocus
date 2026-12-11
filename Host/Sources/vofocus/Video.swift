@@ -21,11 +21,12 @@ struct VideoCapture {
     /// Starting with sound longer than this turns sound off for the rest of the run.
     static let slowStart: TimeInterval = 20
 
-    static func prepare(folder path: String, sound: Bool, simulatorName: String, device: String?) async throws -> VideoCapture {
+    static func prepare(folder path: String, sound: Bool, simulatorName: String, device: String?,
+                        runner: RunnerClient) async throws -> VideoCapture {
         let folder = URL(fileURLWithPath: path).standardizedFileURL
         if let device {
             note(ScreenRecorder.deviceNotice)
-            return VideoCapture(folder: folder, source: .device(device), sound: sound)
+            return VideoCapture(folder: folder, source: .device(device, runner: runner), sound: sound)
         }
         guard let udid = try await Shell.simulatorUDID(named: simulatorName) else {
             throw RuntimeError("--video: no iOS 27 Simulator named \"\(simulatorName)\".")

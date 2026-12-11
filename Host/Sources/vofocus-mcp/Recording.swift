@@ -31,7 +31,7 @@ actor RecordingTools {
         let recorder: ScreenRecorder
         var notice = ""
         if let device = manager.configuration.device {
-            recorder = ScreenRecorder(source: .device(device), folder: folder)
+            recorder = ScreenRecorder(source: .device(device, runner: try await manager.client()), folder: folder)
             notice = " " + ScreenRecorder.deviceNotice + " Tell the user."
         } else {
             guard let udid = try await Shell.simulatorUDID(named: manager.configuration.simulator) else {

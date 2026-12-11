@@ -20,13 +20,17 @@ public struct ScreenRecording: Sendable {
 ///   recorder for the sound (VoiceOver's speech and sounds only, never the
 ///   microphone), put together into one MP4 when it stops. macOS asks once for
 ///   permission to record system audio; without it the video has no sound.
-/// - **Device:** the phone's screen and everything it plays over USB, the way
-///   QuickTime's iPhone recording does (camera permission, as for audio). The phone's
-///   speaker is silent while recording.
+/// - **Device:** a broadcast to VOFocus's extension in the runner app (ReplayKit), over
+///   the cable or Wi-Fi: the screen and the sound apps play, VoiceOver included, never
+///   the microphone. The runner starts and stops it; the Mac copies the video with
+///   devicectl, deletes it on the device, and trims off the start (the runner and iOS's
+///   sheet) and the end (iOS's "stopped" alert).
 public actor ScreenRecorder {
     public enum Source: Sendable {
         case simulator(udid: String)
-        case device(String)
+        /// A device whose runner has the broadcast extension (`broadcast` in
+        /// RunnerManager.Configuration), by the name or UDID devicectl knows it by.
+        case device(String, runner: RunnerClient)
     }
 
     private let source: Source
@@ -41,15 +45,12 @@ public actor ScreenRecorder {
     private var simctlOutput: Pipe?
     private var audio: (any VoiceOverAudioRecorder)?
     // Device
-    private var session: AVCaptureSession?
-    private var movie: AVCaptureMovieFileOutput?
-    private var delegate: MovieDelegate?
+    private var broadcast: RunnerClient.Broadcast?
 
     private let name: String
     private let sound: Bool
 
-    /// The files go in `folder`: `<name>.mp4` (Simulator) or `<name>.mov` (device), and
-    /// `<name>.vtt`. Without `sound` the video has no sound track, and the Simulator
+    /// The files go in `folder`: `<name>.mp4` and `<name>.vtt`. Without `sound` the video has no sound track, and the Simulator
     /// needs no macOS permission.
     public init(source: Source, folder: URL, name: String = "screen", sound: Bool = true) {
         self.source = source
@@ -60,9 +61,8 @@ public actor ScreenRecorder {
 
     /// What to tell someone before recording a device.
     public static let deviceNotice = """
-        Recording the iPhone's screen and everything it plays over USB: turn on Do Not \
-        Disturb on the phone so notifications aren't recorded. The phone's speaker is \
-        silent while recording.
+        Recording the device's screen and everything it plays: turn on Do Not Disturb on \
+        it so notifications aren't recorded. iOS shows its recording indicator meanwhile.
         """
 
     public func start() async throws {
@@ -71,7 +71,7 @@ public actor ScreenRecorder {
         for ext in ["mp4", "mov", "vtt"] { try? FileManager.default.removeItem(at: folder.appending(path: "\(name).\(ext)")) }
         switch source {
         case .simulator(let udid): try await startSimulator(udid)
-        case .device(let device): try await startDevice(device)
+        case .device(_, let runner): try await startDevice(runner)
         }
     }
 
@@ -85,7 +85,7 @@ public actor ScreenRecorder {
         var video: URL?
         switch source {
         case .simulator: video = await stopSimulator()
-        case .device: video = await stopDevice()
+        case .device(let device, let runner): video = await stopDevice(device, runner: runner, stopped: stopped)
         }
         var seconds = 0.0
         var bytes = 0
@@ -250,86 +250,127 @@ public actor ScreenRecorder {
 
     // MARK: - Device
 
-    private func startDevice(_ device: String) async throws {
-        try await DeviceAudioRecorder.requestAccess()
-        let capture = try await DeviceAudioRecorder.captureDevice(matching: device)
-        let session = AVCaptureSession()
-        let input = try AVCaptureDeviceInput(device: capture)
-        guard session.canAddInput(input) else { throw ScreenRecordingError("Can't record \(capture.localizedName).") }
-        session.addInput(input)
-        let movie = AVCaptureMovieFileOutput()
-        guard session.canAddOutput(movie) else { throw ScreenRecordingError("Can't record \(capture.localizedName)'s screen.") }
-        session.addOutput(movie)
-        session.startRunning()
-        // HEVC keeps a phone's full-resolution screen to a manageable size.
-        // (The default, H.264 at a high bitrate, is about 3 MB a second.)
-        if let connection = movie.connection(with: .video) {
-            movie.setOutputSettings([
-                AVVideoCodecKey: AVVideoCodecType.hevc,
-                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 3_000_000],
-            ], for: connection)
+    private func startDevice(_ runner: RunnerClient) async throws {
+        let result: RunnerClient.Broadcast
+        do {
+            result = try await runner.broadcast(start: true)
+        } catch {
+            throw ScreenRecordingError("The device didn't start recording: \(error)")
         }
-        let delegate = MovieDelegate()
-        movie.startRecording(to: folder.appending(path: "\(name).mov"), recordingDelegate: delegate)
-        self.session = session
-        self.movie = movie
-        self.delegate = delegate
-        let deadline = Date().addingTimeInterval(10)
-        while delegate.startedAt == nil && delegate.finished == nil && Date() < deadline {
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        guard let startedAt = delegate.startedAt else {
-            movie.stopRecording()
-            session.stopRunning()
-            self.session = nil
-            throw ScreenRecordingError("\(capture.localizedName) didn't start sending its screen. Is it unlocked?")
-        }
-        videoStarted = startedAt
+        guard result.recording else { throw ScreenRecordingError("The device didn't start recording.") }
+        broadcast = result
+        // Captions count from when the app under test was back in front: the video is
+        // trimmed to start there.
+        videoStarted = result.handedBackAt.map { Date(timeIntervalSince1970: $0) } ?? Date()
     }
 
-    private func stopDevice() async -> URL? {
-        guard let movie, let delegate, let session else { return nil }
-        movie.stopRecording()
-        let deadline = Date().addingTimeInterval(30)
-        while delegate.finished == nil && Date() < deadline { try? await Task.sleep(for: .milliseconds(100)) }
-        session.stopRunning()
-        self.session = nil
-        self.movie = nil
-        self.delegate = nil
-        guard case .some(.success(let url)) = delegate.finished else {
-            if case .some(.failure(let error)) = delegate.finished { notes.append("Recording failed: \(error.localizedDescription)") }
-            let file = folder.appending(path: "\(name).mov")
-            return FileManager.default.fileExists(atPath: file.path) ? file : nil
+    /// What the extension wrote next to the video (counts only).
+    struct BroadcastStatus: Decodable {
+        let finished: Bool
+        let firstFrameAt: Double?
+        let problem: String?
+    }
+
+    private func stopDevice(_ device: String, runner: RunnerClient, stopped: Date) async -> URL? {
+        guard let started = broadcast else { return nil }
+        broadcast = nil
+        do {
+            let result = try await runner.broadcast(start: false)
+            if result.recording { notes.append("iOS still showed its recording indicator after the recording stopped.") }
+        } catch {
+            notes.append("Couldn't stop the device's recording (\(error)); stop it from the indicator at the top of its screen.")
         }
-        if !sound {
+        let copied = folder.appending(path: "\(name)-device", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: copied) }
+        var status: BroadcastStatus?
+        // The extension finishes the file when asked to stop; give it a moment if not yet.
+        for attempt in 0..<4 {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
+            try? FileManager.default.removeItem(at: copied)
             do {
-                try await Self.removeSound(from: url)
+                try await Self.devicectl(["copy", "from", "--device", device, "--domain-type", "appDataContainer",
+                                          "--domain-identifier", started.extensionID, "--source", "Documents/broadcast",
+                                          "--destination", copied.path])
             } catch {
-                notes.append("Couldn't take the sound out of the video (\(error)).")
+                notes.append("Couldn't copy the video from the device (\(error)).")
+                return nil
             }
+            status = try? JSONDecoder().decode(BroadcastStatus.self, from: Data(contentsOf: copied.appending(path: "status.json")))
+            if status?.finished == true { break }
         }
-        return url
+        await deleteOnDevice(device, extensionID: started.extensionID)
+        if let problem = status?.problem { notes.append("The device's recording: \(problem).") }
+        let raw = copied.appending(path: "broadcast.mp4")
+        guard FileManager.default.fileExists(atPath: raw.path) else {
+            notes.append("The device recorded no video.")
+            return nil
+        }
+        // The video's time zero is its first frame; keep from when the app under test was
+        // back in front until the stop was asked for.
+        let firstFrame = status?.firstFrameAt
+        let from = max(0, (started.handedBackAt ?? firstFrame ?? 0) - (firstFrame ?? started.handedBackAt ?? 0))
+        let to = firstFrame.map { stopped.timeIntervalSince1970 - $0 + 0.3 }
+        let file = folder.appending(path: "\(name).mp4")
+        do {
+            try await Self.trim(raw, from: from, to: to, sound: sound, into: file)
+        } catch {
+            notes.append("Couldn't trim the video (\(error)); it's the whole recording.")
+            try? FileManager.default.removeItem(at: file)
+            try? FileManager.default.moveItem(at: raw, to: file)
+        }
+        return file
     }
 
-    /// Rewrites a video without its sound track. The phone's capture always includes
-    /// one, even with the audio connection off. A copy, without re-encoding.
-    static func removeSound(from url: URL) async throws {
+    /// Deletes the recording from the extension's storage: copying an empty folder over
+    /// it with --remove-existing-content leaves only the empty placeholder.
+    private func deleteOnDevice(_ device: String, extensionID: String) async {
+        let empty = folder.appending(path: "\(name)-empty", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: empty) }
+        try? FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: empty.appending(path: "deleted").path, contents: Data())
+        do {
+            try await Self.devicectl(["copy", "to", "--device", device, "--domain-type", "appDataContainer",
+                                      "--domain-identifier", extensionID, "--source", empty.path + "/",
+                                      "--destination", "Documents/broadcast", "--remove-existing-content", "true"])
+        } catch {
+            notes.append("""
+                Couldn't delete the recording on the device (\(error)); the next recording replaces it, \
+                and removing the runner app deletes it.
+                """)
+        }
+    }
+
+    static func devicectl(_ arguments: [String]) async throws {
+        let output = try await Shell.run(["xcrun", "devicectl", "device"] + arguments)
+        guard output.status == 0 else {
+            let line = output.text.split(separator: "\n").last { $0.contains("ERROR") || $0.contains("rror:") }
+            throw ScreenRecordingError(line.map(String.init) ?? "devicectl failed (\(output.status))")
+        }
+    }
+
+    /// Copies the part of `url` from `from` to `to` seconds into `file`, without
+    /// re-encoding, leaving out the sound track unless `sound`.
+    static func trim(_ url: URL, from: Double, to: Double?, sound: Bool, into file: URL) async throws {
         let asset = AVURLAsset(url: url)
+        let duration = try await asset.load(.duration).seconds
+        let start = min(max(0, from), duration)
+        let end = min(max(start, to ?? duration), duration)
+        let range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600),
+                                end: CMTime(seconds: end, preferredTimescale: 600))
         let composition = AVMutableComposition()
-        let duration = try await asset.load(.duration)
-        for track in try await asset.loadTracks(withMediaType: .video) {
-            guard let copy = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
-            else { continue }
-            try copy.insertTimeRange(CMTimeRange(start: .zero, duration: duration), of: track, at: .zero)
-            copy.preferredTransform = try await track.load(.preferredTransform)
+        for type in sound ? [AVMediaType.video, .audio] : [.video] {
+            for track in try await asset.loadTracks(withMediaType: type) {
+                guard let copy = composition.addMutableTrack(withMediaType: type, preferredTrackID: kCMPersistentTrackID_Invalid)
+                else { continue }
+                try copy.insertTimeRange(range, of: track, at: .zero)
+                if type == .video { copy.preferredTransform = try await track.load(.preferredTransform) }
+            }
         }
         guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough) else {
             throw ScreenRecordingError("can't copy the video")
         }
-        let silent = url.deletingPathExtension().appendingPathExtension("picture.mov")
-        try? FileManager.default.removeItem(at: silent)
-        try await export.export(to: silent, as: .mov)
-        _ = try FileManager.default.replaceItemAt(url, withItemAt: silent)
+        try? FileManager.default.removeItem(at: file)
+        try await export.export(to: file, as: .mp4)
     }
 }
 
@@ -343,25 +384,6 @@ private final class StartedFlag: @unchecked Sendable {
     private var value = false
     var isSet: Bool { lock.withLock { value } }
     func set() { lock.withLock { value = true } }
-}
-
-private final class MovieDelegate: NSObject, AVCaptureFileOutputRecordingDelegate, @unchecked Sendable {
-    private let lock = NSLock()
-    private var _startedAt: Date?
-    private var _finished: Result<URL, Error>?
-    var startedAt: Date? { lock.withLock { _startedAt } }
-    var finished: Result<URL, Error>? { lock.withLock { _finished } }
-
-    func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
-        lock.withLock { _startedAt = Date() }
-    }
-
-    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL,
-                    from connections: [AVCaptureConnection], error: Error?) {
-        // A recording stopped on request can report an error yet be complete.
-        let complete = (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? (error == nil)
-        lock.withLock { _finished = complete ? .success(outputFileURL) : .failure(error!) }
-    }
 }
 
 /// What VoiceOver said and when, written as WebVTT subtitles.

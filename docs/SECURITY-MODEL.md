@@ -26,12 +26,18 @@ vulnerability, see [SECURITY.md](../SECURITY.md).
 - Screen recording is opt-in: `VOFOCUS_RECORDING=1` for the MCP server, `--video` for
   `vofocus run`. Videos stay on the Mac until you delete them (or a CI job uploads
   them); the agent gets their paths. `--video` records no sound unless `--video-sound`.
+- On a device, screen recording goes through VOFocus's broadcast extension, which is in
+  the runner app only while recording is on. To start it, the runner presses **Start
+  Sharing** on iOS's screen sharing sheet, and iOS shows its recording indicator until
+  it stops. The video goes to the Mac only through `devicectl` and is then deleted on
+  the device.
 
 ## Parts
 
 | Part | Runs on | What it is |
 | --- | --- | --- |
 | Runner (`Runner/`) | The Simulator or device | An XCUITest app that serves HTTP and turns requests into XCUI and VoiceOver calls |
+| Broadcast extension (`Broadcast/`) | A device, inside the runner app, only while recording is on | A ReplayKit broadcast upload extension that writes the screen and the sound apps play to a video in its own storage. It has no network code |
 | `vofocus` CLI (`Host/`) | The Mac | Runs YAML scenarios against the runner |
 | `vofocus-mcp` (`Host/`) | The Mac | An MCP server for coding agents, over standard input and output only (it opens no port) |
 | Scripts (`scripts/`) | The Mac | Build and start the runner with `xcodebuild` |
@@ -84,6 +90,15 @@ security design.
     panel on only if it was off (the MCP server at `runner_start`, `vofocus run` before
     the first scenario), and turns it back off after the run, when the runner stops or
     when the MCP session ends.
+  - On a device whose runner has the broadcast extension, start and stop recording the
+    screen (`POST /broadcast/start`, `/broadcast/stop`). Starting opens iOS's screen
+    sharing sheet with the extension chosen and presses **Start Sharing** for you, which
+    is the consent step iOS asks for; the runner comes to the front for a moment, as iOS
+    requires. iOS shows its recording indicator for as long as the broadcast runs.
+    Stopping posts the Darwin notification `dev.vofocus.broadcast.stop`, which the
+    extension listens for. Any app on the device can post it, so all it can do is end a
+    recording early, never start one, change where it goes or delete it. The runner then
+    closes iOS's "stopped" alert.
   - Read what VoiceOver says, and turn its rotor.
   - Read a device's **output volume** and press its volume buttons (`POST
     /settings/volume`). The runner starts a silent audio session that mixes with other
@@ -120,9 +135,13 @@ security design.
   - `defaults export com.apple.dt.Xcode` (`vofocus setup` only, to list the
     development teams Xcode knows),
   - `ps` (to confirm a pid file belongs to `runner.sh`).
+  - For a device recording: `xcrun devicectl device copy from` to copy the video from
+    the broadcast extension's storage, and `xcrun devicectl device copy to …
+    --remove-existing-content` to delete it there. Both go over Apple's encrypted
+    connection to a paired device, by cable or Wi-Fi.
 - **In the scripts:** `xcodebuild`, `xcodegen` and `plutil` (building), `openssl rand`
   (the token), `curl` (`POST /shutdown` to the runner, on loopback or the tunnel),
-  and `codesign` and `PlistBuddy` (`brand-runner.sh`).
+  and `codesign` and `PlistBuddy` (`brand-runner.sh` and `embed-broadcast.sh`).
 - **No shell:** arguments are passed as an argument list, never through a shell.
 - **Scenario values:** a scenario's values (an app path to install, launch arguments,
   `${VARIABLE}` from the environment) become arguments or request fields. They're
@@ -144,6 +163,11 @@ security design.
   - **If it fails:** the app stays as Xcode built it.
   - **Skipping it:** set `VOFOCUS_BRAND=0` and the app Xcode built isn't touched (it
     shows a blank icon).
+- **`embed-broadcast.sh`:** on a device, it copies the broadcast extension into the
+  runner app when recording is on (`VOFOCUS_BROADCAST=1`, set by the MCP server with
+  `VOFOCUS_RECORDING=1` and by `vofocus run --video`), or takes it out otherwise, then
+  re-signs the app like `brand-runner.sh`. The extension keeps Xcode's own signature and
+  has no entitlements beyond the defaults.
 
 ## Data
 
@@ -156,8 +180,9 @@ security design.
 | Scenario results, JUnit | Printed, or the file you name | Until you delete it |
 | Audio recordings (WAV) and timelines (JSON), only with `--audio` or `audio_start` | The folder you name, or `<build>/audio/` for the MCP server | Until you delete them |
 | Screenshots (JPEG), only with `VOFOCUS_SCREENSHOTS=1` | Not saved: returned to the agent in the tool response | As long as the agent's conversation keeps them |
-| Screen recordings (video with sound, `screen.mp4` or `screen.mov`) and captions of what VoiceOver said (`screen.vtt`), only with `VOFOCUS_RECORDING=1` | `<build>/recordings/<date-time>/`; the agent gets the paths | Until you delete them |
-| Scenario videos (`<scenario>.mp4` or `.mov`, without sound unless `--video-sound`) and captions (`<scenario>.vtt`), only with `vofocus run --video` | The folder you name (in CI, usually uploaded as artifacts) | Until you delete them |
+| Screen recordings (video with sound, `screen.mp4`) and captions of what VoiceOver said (`screen.vtt`), only with `VOFOCUS_RECORDING=1` | `<build>/recordings/<date-time>/`; the agent gets the paths | Until you delete them |
+| Scenario videos (`<scenario>.mp4`, without sound unless `--video-sound`) and captions (`<scenario>.vtt`), only with `vofocus run --video` | The folder you name (in CI, usually uploaded as artifacts) | Until you delete them |
+| A device recording while it's made, and a status file with counts (frames, sound buffers; never what's on the screen) | The broadcast extension's own storage on the device: excluded from backups, unreadable while the device is locked | Deleted once copied to the Mac, and at the start of every recording. If the Mac disconnects during a recording, it stays until the next one or until the runner app is removed |
 
 Request bodies (text typed into the app, element labels) aren't logged, nor are XCUI
 failure descriptions, which go back to the client in the response. A scenario run
@@ -186,7 +211,8 @@ Mac could open them.
 | Settings → Developer → **Enable UI Automation** (device) | Running the XCUITest runner on a device | The device |
 | A development team that can sign apps (device) | Installing the runner on a device | `vofocus setup` reads the teams' IDs, names and types from Xcode's preferences, and saves the chosen team ID to `~/.config/vofocus/signing.xcconfig` |
 | **System audio recording** (macOS) | Audio, and a screen recording's sound (`record_start`, or `--video-sound`), on the Simulator: recording VoiceOver's two Simulator processes, never the microphone | The app that runs VOFocus (such as Terminal) |
-| **Camera** (macOS) | Audio and screen recording on a device: macOS lists a USB-connected iPhone's screen and audio under camera access. No camera is opened, and macOS shows the camera indicator while recording | The app that runs VOFocus |
+| **Camera** (macOS) | Audio on a device: macOS lists a USB-connected iPhone's audio under camera access. No camera is opened, and macOS shows the camera indicator while recording | The app that runs VOFocus |
+| **Screen sharing** (iOS) | Screen recording on a device: iOS's sheet asks before a broadcast starts, and the runner presses Start Sharing | Each recording, on the device |
 
 The runner app's Info.plist comes from Xcode's XCTRunner template, which every UI test
 runner uses. It lists about 50 privacy usage descriptions ("Access is necessary for
@@ -198,8 +224,11 @@ recording, VOFocus needs neither macOS permission. Recording the Simulator's scr
 uses `simctl io recordVideo` and needs no macOS permission; macOS's Screen Recording
 permission isn't used.
 Like screenshots, a screen recording holds everything on the screen, notifications
-included, and on a device everything the phone plays. On a device, recording audio captures everything the
-phone plays and silences its speaker, so VOFocus asks you to turn on Do Not Disturb.
+included, not only the app under test. On a device it also holds the sound every app
+plays, VoiceOver included, whatever the device's volume; never the microphone (the
+extension has no microphone usage description, so iOS can't let it record from one).
+On a device, recording audio captures everything the phone plays and silences its
+speaker. Either way, VOFocus asks you to turn on Do Not Disturb.
 See [AUDIO.md](AUDIO.md#privacy).
 
 ## Supply chain
@@ -224,7 +253,9 @@ The smallest setup to start with:
   loopback only.
 - **Audio off:** it's opt-in. Without it, VOFocus needs no macOS privacy permission.
 - **Screen recording off:** leave `VOFOCUS_RECORDING` unset, and the MCP server offers
-  no recording tools.
+  no recording tools and puts no broadcast extension on a device. A device management
+  profile that forbids screen recording also stops device recordings: VOFocus then
+  reports that the recording didn't start.
 - **Screenshots off:** leave `VOFOCUS_SCREENSHOTS` unset, and the MCP server offers no
   screenshot tool and doesn't change the Caption Panel.
 - **Your apps only:** set `VOFOCUS_APPS` to the bundle IDs of the apps under test.

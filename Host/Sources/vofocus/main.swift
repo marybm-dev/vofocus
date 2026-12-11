@@ -43,9 +43,11 @@ let usage = """
                                (WebVTT) of what VoiceOver said at each step, into the
                                folder. VoiceOver's Caption Panel is on for the run. No
                                sound, so it needs no macOS permission (as in CI)
-      --video-sound            run: give the videos VoiceOver's speech and sounds; macOS
-                               asks once for permission to record system audio (a
-                               device needs a cable and camera access for any video)
+      --video-sound            run: give the videos VoiceOver's speech and sounds. On
+                               the Simulator, macOS asks once for permission to record
+                               system audio. On a device, videos come from VOFocus's
+                               broadcast extension, over the cable or Wi-Fi, and iOS
+                               shows its recording indicator
       --navigation-style <flat|grouped>
                                Set VoiceOver's Navigation Style in the device's Settings
                                for the run, and put it back afterwards. Scenarios with
@@ -141,7 +143,9 @@ struct Options {
             throw RuntimeError(Installation.notFoundMessage)
         }
         let device = self.device ?? ProcessInfo.processInfo.environment["VOFOCUS_DEVICE"].flatMap { $0.isEmpty ? nil : $0 }
-        return RunnerManager(configuration: .init(installation: installation, port: port, simulator: simulator, device: device))
+        // On a device, videos come from VOFocus's broadcast extension in the runner app.
+        return RunnerManager(configuration: .init(installation: installation, port: port, simulator: simulator, device: device,
+                                                  broadcast: video != nil && device != nil))
     }
 }
 
@@ -381,11 +385,8 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
     }
     var video: VideoCapture?
     if let folder = options.video {
-        if onDevice && options.audio != nil {
-            throw UsageError("on a device, --video and --audio share the phone's USB connection; use one (--video-sound gives the video sound)")
-        }
         video = try await VideoCapture.prepare(folder: folder, sound: options.videoSound, simulatorName: options.simulator,
-                                               device: manager.configuration.device)
+                                               device: manager.configuration.device, runner: try await manager.client())
     }
 
     for scenario in scenarios {

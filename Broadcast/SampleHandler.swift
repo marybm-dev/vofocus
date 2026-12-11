@@ -23,6 +23,8 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
     private var droppedFrames = 0
     private var audioBuffers = 0
     private var problem: String?
+    /// When the first frame arrived (seconds since 1970): the video's time zero.
+    private var firstFrameAt: Double?
 
     private var folder: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -108,6 +110,7 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
             return
         }
         writer.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+        firstFrameAt = Date().timeIntervalSince1970
         video = picture
         audio = sound
         started = true
@@ -151,6 +154,7 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
             "audioBuffers": audioBuffers,
         ]
         if let problem { status["problem"] = problem }
+        if let firstFrameAt { status["firstFrameAt"] = firstFrameAt }
         if let data = try? JSONSerialization.data(withJSONObject: status) {
             try? data.write(to: folder.appendingPathComponent("status.json"))
         }

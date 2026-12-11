@@ -59,12 +59,12 @@ enum ToolCatalog {
                 person to watch VoiceOver's focus move. VoiceOver's Caption Panel is on while \
                 recording is enabled, and a captions file (WebVTT) gets what VoiceOver said after \
                 each tool call. Start it after runner_start, use the other tools, then call \
-                record_stop. On a device it needs a cable (it records everything the phone plays, \
-                so the reply asks you to tell the user to turn on Do Not Disturb) and can't run at \
-                the same time as audio_start. macOS asks once for permission to record system \
-                audio (Simulator), or for camera access, which it requires to record an iPhone \
-                over USB (the Mac's camera isn't used). You can't watch the video; the captions \
-                are text.
+                record_stop. On a device it works over the cable or Wi-Fi through VOFocus's \
+                broadcast extension in the runner app; it records everything the device shows and \
+                plays (never the microphone), so the reply asks you to tell the user to turn on Do \
+                Not Disturb, and iOS shows its recording indicator. On the Simulator, macOS asks \
+                once for permission to record system audio. You can't watch the video; the \
+                captions are text.
                 """,
             inputSchema: object([
                 "maxMinutes": prop("number", "Stop recording after this many minutes if record_stop isn't called (default 10, at most 60)"),
@@ -527,18 +527,12 @@ enum ToolCatalog {
                 return text(await manager.stop() + (video.map { "\n\nThe recording stopped with the runner.\n" + $0 } ?? ""))
             case "record_start":
                 guard RecordingTools.enabled else { return failure("Recording is off (VOFOCUS_RECORDING=1 turns it on).") }
-                if manager.configuration.device != nil, await audio.isListening {
-                    return failure("On a device, recording and audio_start share the phone's USB capture: call audio_report first.")
-                }
                 let minutes = arguments["maxMinutes"].flatMap { $0.doubleValue ?? $0.intValue.map(Double.init) } ?? 10
                 return text(try await recording.start(maxMinutes: min(60, max(0.5, minutes))))
             case "record_stop":
                 guard RecordingTools.enabled else { return failure("Recording is off (VOFOCUS_RECORDING=1 turns it on).") }
                 return text(try await recording.finish())
             case "audio_start":
-                if manager.configuration.device != nil, await recording.isRecording {
-                    return failure("On a device, audio_start and recording share the phone's USB capture: call record_stop first. The recording has the sound.")
-                }
                 let minutes = arguments["maxMinutes"].flatMap { $0.doubleValue ?? $0.intValue.map(Double.init) } ?? 10
                 return text(try await audio.start(maxMinutes: max(0.5, minutes)))
             case "audio_report":

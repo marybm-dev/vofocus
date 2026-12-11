@@ -194,11 +194,11 @@ anything else.
 
 VoiceOver is loud on a phone at full volume, so on a device `runner_start` and
 `vofocus run` turn the volume down to 25% if it's louder, by pressing the volume
-buttons, and turn it back up at `runner_stop` or the end of the run. Set `VOFOCUS_VOLUME` to another percent, or to `keep`
-to leave the volume alone. iOS doesn't tell the runner the volume after it starts, so
-VOFocus reads it once and counts the presses each way; if someone changes the volume
-during a run, it ends up that much off. On the Simulator, which plays through the Mac,
-it does nothing.
+buttons, and turn it back up at `runner_stop` or the end of the run. Set
+`VOFOCUS_VOLUME` to another percent, or to `keep` to leave the volume alone. iOS
+doesn't tell the runner the volume after it starts, so VOFocus reads it once and counts
+the presses each way; if someone changes the volume during a run, it ends up that much
+off. On the Simulator, which plays through the Mac, it does nothing.
 
 ## Screenshots and videos
 
@@ -237,11 +237,14 @@ GitHub-hosted runners, the rest of the run continues without sound.
 - **Simulator:** `simctl io recordVideo` for the picture, which needs no permission.
   With sound, VOFocus adds VoiceOver's speech and sounds (never the microphone) to the
   same MP4; macOS asks once for permission to record system audio, as for audio.
-- **Device:** over a cable only, the way QuickTime records an iPhone, so it holds
-  everything the phone shows and plays. Turn on Do Not Disturb first. macOS asks for
-  camera access, which it requires for this; the Mac's camera isn't used. It can't run
-  at the same time as audio (`audio_start` or `--audio`), which uses the same
-  connection; a recording with sound has the sound anyway. Screenshots work over Wi-Fi.
+- **Device:** over the cable or Wi-Fi, through VOFocus's broadcast extension (ReplayKit),
+  which is in the runner app only while recording is on. It holds everything the device
+  shows and the sound every app plays, VoiceOver included, whatever the volume; never the
+  microphone. Turn on Do Not Disturb first. To start, the runner opens iOS's screen
+  sharing sheet and presses Start Sharing, coming to the front for a moment, and iOS
+  shows its recording indicator until the recording stops. The Mac then copies the video
+  with `devicectl`, deletes it on the device, and trims off the start and the end. No
+  macOS permission is needed. Screenshots also work over Wi-Fi.
 
 `scripts/mcp_smoke.py` checks the whole flow end to end, on the Simulator or (with
 `VOFOCUS_DEVICE`) a device; with `VOFOCUS_SCREENSHOTS=1` it checks screenshots too, and
@@ -311,6 +314,7 @@ curl -H "$AUTH" 'localhost:8740/vo/current?contains=Saved%20successfully&timeout
 | `POST /vo/rotor` | `{"item":"Containers"}`: turns the rotor until VoiceOver says that setting |
 | `GET`, `POST /settings/navigationStyle` | Reads VoiceOver's Navigation Style, or sets it: `{"style":"flat"\|"grouped"}`. Drives the Settings app with VoiceOver off, so it ends the session |
 | `GET`, `POST /settings/captionPanel` | Reads whether VoiceOver's Caption Panel is on, or sets it: `{"on":true}`. Drives the Settings app with VoiceOver off, so it ends the session |
+| `POST /broadcast/start`, `/broadcast/stop` | On a device whose runner has the broadcast extension: start recording the screen (presses Start Sharing on iOS's sheet; returns when the app under test was back in front, and the extension's bundle ID), or stop it |
 | `POST /settings/volume` | On a device, sets the volume with the volume buttons: `{"level":0.25,"onlyLower":true}` (0 to 1; `onlyLower` leaves a quieter device alone) |
 | `GET /screenshot` | The screen as a base64 JPEG; `?width=` in points (600) |
 | `POST /swipe` | `{"direction":"up"\|"down","element":…}`: VoiceOver's swipe up or down, made across the screen. Returns what VoiceOver said and the element's value |
@@ -408,9 +412,10 @@ new iOS versions. It runs on a Simulator (`SIM_NAME` picks one) or with
 
 Nothing from VOFocus goes into the app under test: the runner is a separate UI-test
 bundle that uses only Apple frameworks (XCTest, UIKit, Network and Synchronization, plus
-AVFoundation on a device, for the volume). The Mac tools in `Host/` use one dependency,
-[Yams](https://github.com/jpsim/Yams) (MIT), for parsing scenarios. Audio, screen
-recordings and videos use only Apple frameworks.
+AVFoundation and ReplayKit on a device, for the volume and screen recording). The
+broadcast extension uses only ReplayKit and AVFoundation. The Mac tools in `Host/` use
+one dependency, [Yams](https://github.com/jpsim/Yams) (MIT), for parsing scenarios.
+Audio, screen recordings and videos use only Apple frameworks.
 
 ## License
 

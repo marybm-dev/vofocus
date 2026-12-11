@@ -41,7 +41,9 @@ let target = Target(.init(
     installation: installation,
     port: environment["VOFOCUS_PORT"].flatMap(Int.init) ?? 8740,
     simulator: environment["VOFOCUS_SIMULATOR"] ?? "iPhone 18 Pro",
-    device: environment["VOFOCUS_DEVICE"].flatMap { $0.isEmpty ? nil : $0 }),
+    device: environment["VOFOCUS_DEVICE"].flatMap { $0.isEmpty ? nil : $0 },
+    // On a device, recordings come from VOFocus's broadcast extension in the runner app.
+    broadcast: RecordingTools.enabled),
     allowedDevices: DeviceCheck.allowlist(environment["VOFOCUS_DEVICES"]))
 
 /// Protocol versions this server accepts, newest first. It only uses tools, which

@@ -1073,13 +1073,21 @@ final class Runner {
         if !issues.isEmpty { throw RunnerError.xcuiFailure(issues) }
     }
 
-    /// Polls `condition` every half second until it's true or `timeout` passes.
-    private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+    /// After starting a broadcast: back to the app under test, or the Home Screen if no
+    /// app is open yet (`vofocus run` starts recording before it launches one).
+    private func handBack() {
+        if let app { app.activate() } else { XCUIDevice.shared.press(.home) }
+    }
+
+    /// Polls `condition` every half second until it's true or `timeout` passes, timed
+    /// with the monotonic clock.
+    private func waitUntil(timeout: Duration, _ condition: () -> Bool) -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
         repeat {
             if condition() { return true }
             Thread.sleep(forTimeInterval: 0.5)
-        } while Date() < deadline
+        } while clock.now < deadline
         return condition()
     }
 
@@ -1108,7 +1116,7 @@ final class Runner {
         let runnerApp = XCUIApplication(bundleIdentifier: Bundle.main.bundleIdentifier ?? "")
         runnerApp.activate()
         var handedBack = false
-        defer { if !handedBack { app?.activate() } }
+        defer { if !handedBack { handBack() } }
         // The picker's button opens iOS's broadcast sheet; nobody needs to see the picker.
         let picker = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
         picker.preferredExtension = extensionID
@@ -1125,13 +1133,14 @@ final class Runner {
         // iOS counts down for 3 seconds before it starts, and shows no recording
         // indicator while the broadcasting app is in front.
         settle(4)
-        app?.activate()
+        handBack()
         handedBack = true
-        guard waitUntil(timeout: 20, { self.recordingIndicator().exists }) else {
+        let handedBackAt = Date().timeIntervalSince1970
+        guard waitUntil(timeout: .seconds(20), { self.recordingIndicator().exists }) else {
             throw RunnerError.badRequest("the broadcast didn't start (iOS shows no recording indicator)")
         }
         print("VOFOCUS broadcast started")
-        return BroadcastResult(recording: true)
+        return BroadcastResult(recording: true, handedBackAt: handedBackAt, extensionID: extensionID)
         #endif
     }
 
@@ -1142,13 +1151,20 @@ final class Runner {
             CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("dev.vofocus.broadcast.stop" as CFString),
             nil, nil, true)
         // "Live Broadcast to VOFocus has stopped due to: VOFocus finished recording."
+        // It comes 5 to 6 seconds after the notification, once the extension has finished
+        // the video.
+        let clock = ContinuousClock()
+        let began = clock.now
         let ok = springboard.buttons["OK"]
-        if ok.waitForExistence(timeout: 10) {
+        if ok.waitForExistence(timeout: 20) {
             try pressSystemButton(ok)
+        } else {
+            print("VOFOCUS broadcast: iOS showed no \"stopped\" alert to close")
         }
-        let stopped = waitUntil(timeout: 5, { !self.recordingIndicator().exists })
-        print("VOFOCUS broadcast stopped: \(stopped)")
-        return BroadcastResult(recording: !stopped)
+        let stopped = waitUntil(timeout: .seconds(5), { !self.recordingIndicator().exists })
+        print("VOFOCUS broadcast stopped: \(stopped) (\(clock.now - began))")
+        return BroadcastResult(recording: !stopped, handedBackAt: nil,
+                               extensionID: (Bundle.main.bundleIdentifier ?? "") + ".Broadcast")
     }
 
     // MARK: - Volume
@@ -1416,4 +1432,11 @@ private final class SpeechLog: @unchecked Sendable {
 struct BroadcastResult: Encodable {
     /// Whether iOS still shows its recording indicator.
     let recording: Bool
+    /// When the app under test was back in front after starting (seconds since 1970, by
+    /// the device's clock): the video before that shows the runner and iOS's sheet. Wall
+    /// clock, not ContinuousClock, since the Mac compares it with the extension's first
+    /// frame, from another process.
+    let handedBackAt: Double?
+    /// The extension's bundle ID: its storage, where the video is, goes by it.
+    let extensionID: String
 }

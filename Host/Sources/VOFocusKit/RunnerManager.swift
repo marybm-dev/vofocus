@@ -10,12 +10,17 @@ public actor RunnerManager {
         /// A connected device's name or UDID. When set, the runner runs there instead of
         /// on the Simulator and is reached over the cable's CoreDevice tunnel.
         public var device: String?
+        /// On a device, put VOFocus's broadcast extension in the runner app, for screen
+        /// recordings (scripts/embed-broadcast.sh). Without it, the runner has none.
+        public var broadcast: Bool
 
-        public init(installation: Installation, port: Int = 8740, simulator: String = "iPhone 18 Pro", device: String? = nil) {
+        public init(installation: Installation, port: Int = 8740, simulator: String = "iPhone 18 Pro", device: String? = nil,
+                    broadcast: Bool = false) {
             self.installation = installation
             self.port = port
             self.simulator = simulator
             self.device = device
+            self.broadcast = broadcast
         }
 
         /// "device <name>" or "Simulator <name>", for messages.
@@ -463,6 +468,7 @@ public actor RunnerManager {
             "VOFOCUS_BUILD_DIR": configuration.installation.buildDirectory.path,
             "SIM_NAME": configuration.simulator,
             "FRESH_SIM": freshSimulator ? "1" : "0",
+            "VOFOCUS_BROADCAST": configuration.broadcast ? "1" : "0",
             // The host handles Ctrl-C itself: it puts settings back before stopping.
             "VOFOCUS_HOST_HANDLES_INT": "1",
         ])
