@@ -8,8 +8,9 @@ Checking VoiceOver focus has meant a person swiping through screens on a device.
 drives VoiceOver itself through `XCUIVoiceOverService`, so an agent or CI job can launch a
 screen, trigger an action and verify where VoiceOver goes, including focus the app moves
 itself with `.screenChanged`, `.layoutChanged` or `@AccessibilityFocusState`. It can also
-change adjustable controls the way a VoiceOver user does, and (experimental) record what
-VoiceOver actually says and plays.
+change adjustable controls the way a VoiceOver user does, take screenshots and videos
+that show what VoiceOver says, and (experimental) record what VoiceOver actually says
+and plays.
 
 A test runner on the iPhone or Simulator drives real VoiceOver, and the CLI or MCP server
 on your Mac sends it commands ([diagram](docs/ARCHITECTURE.md)). **Status: early.**
@@ -85,21 +86,18 @@ FAIL  Static screen reads heading, then One, Two, Three (static-order.yml, 28 s)
 `vofocus run` starts and stops the runner itself (`--keep-runner` leaves it up), exits 1
 if any scenario fails, and writes JUnit XML with `--junit`.
 
-**Videos:** `--video <folder>` records each scenario as `<scenario>.mp4`, with captions
-of what VoiceOver said at each step in `<scenario>.vtt`. VoiceOver's Caption Panel is on
-for the run, so the picture shows the speech and where focus is. There's no sound
-track, so it needs no macOS permission and works on a CI machine as is; add
-`--video-sound` for VoiceOver's speech and sounds where macOS allows recording system
-audio. On a device, videos need a cable (see [Screen recordings](#screen-recordings-opt-in)).
+`--video <folder>` adds a video of each scenario, with captions of what VoiceOver said
+([below](#videos-of-scenario-runs-cli)).
 
-**In CI:** `.github/workflows/voiceover-checks.yml` runs the demo scenarios on a GitHub-hosted
-macOS runner's Simulator and uploads the JUnit report. It runs only when started by
-hand; uncomment `pull_request` to run it on every pull request. macOS runner minutes
-cost more than Linux on private repositories. Any macOS CI with Xcode 27 works the same
-way: install XcodeGen, build your app, and run `vofocus run`.
+**In CI:** `.github/workflows/voiceover-checks.yml` runs the demo scenarios on a
+GitHub-hosted macOS runner's Simulator and uploads the JUnit report. It runs only when
+started by hand; uncomment `pull_request` to run it on every pull request. macOS runner
+minutes cost more than Linux on private repositories. Any macOS CI with Xcode 27 works
+the same way: install XcodeGen, build your app, and run `vofocus run`.
+
 `.github/workflows/video-check.yml`, also started by hand, records one scenario with
 `--video` and checks the video with `scripts/check_video.swift`: a picture, no sound
-track, captions, and a frame whose Caption Panel shows words from them.
+track, captions, and a frame that shows the Caption Panel.
 
 ## Use it from an agent (MCP)
 
@@ -118,6 +116,7 @@ It notices when that happens and says so in its tool results.
 
 | Tool | What it does |
 |---|---|
+| `devices` | The iPhones and iPads this Mac knows, with each one's model and whether it's ready ([below](#on-a-device)) |
 | `runner_start`, `runner_status`, `runner_stop` | Start (or attach to), check and stop the runner; stopping turns VoiceOver off. While starting, the status says what it's waiting on (building, the device allowing UI automation, VoiceOver) |
 | `app_install`, `app_launch`, `app_terminate` | Install a built `.app` (a Simulator build, or a signed device build); launch an app with VoiceOver on (`wasRunning` says whether it was open; `relaunch: false` brings a running app to the front on the screen it was showing); close an app |
 | `vo_move`, `vo_walk` | Move VoiceOver one step; get the whole focus order, or walk `until` VoiceOver says some text |
@@ -128,8 +127,8 @@ It notices when that happens and says so in its tool results.
 | `vo_speech` | What VoiceOver said, or wait until it says something (programmatic focus) |
 | `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline, off-screen elements included (narrow it to one section, some text or a type, or a few levels; the keyboard and the text inside a labeled row are left out, and very long runs are shortened); plain XCUI actions |
 | `audio_start`, `audio_report` | Experimental: what VoiceOver actually said and played after each call ([below](#hear-what-voiceover-says-experimental)) |
-| `screenshot` | Opt-in (`VOFOCUS_SCREENSHOTS=1`): a picture of the screen, with VoiceOver's Caption Panel showing what it's saying ([below](#screenshots-opt-in)) |
-| `record_start`, `record_stop` | Opt-in (`VOFOCUS_RECORDING=1`): a video of the screen with sound, and captions of what VoiceOver said ([below](#screen-recordings-opt-in)) |
+| `screenshot` | Opt-in (`VOFOCUS_SCREENSHOTS=1`): a picture of the screen, with VoiceOver's Caption Panel showing what it's saying ([below](#screenshots-and-videos)) |
+| `record_start`, `record_stop` | Opt-in (`VOFOCUS_RECORDING=1`): a video of the screen with sound, and captions of what VoiceOver said ([below](#screenshots-and-videos)) |
 
 A typical check: `runner_start` → `app_launch` (with launch arguments that open the
 screen) → `vo_focus` on the trigger → `vo_activate` → `vo_speech` with `contains` →
@@ -147,71 +146,102 @@ neither shows that something can be reached.
 runner it started when the session ends (the client disconnects, or SIGTERM, SIGINT or
 SIGHUP). It leaves alone a runner it didn't start, such as one from `scripts/runner.sh`.
 Stopping also turns VoiceOver off (or leaves it on, if it was on before the runner
-started, as on a VoiceOver user's own phone) and turns the rotor back to the setting it had before
-the runner first turned it.
+started, as on a VoiceOver user's own phone) and turns the rotor back to the setting it
+had before the runner first turned it.
 
-**Settings** (environment): `VOFOCUS_ROOT` (a checkout to use; not needed when
-installed), `VOFOCUS_BUILD_DIR` (where the runner is built and its logs and tokens go),
-`VOFOCUS_PORT` (8740), `VOFOCUS_SIMULATOR` ("iPhone 18 Pro"), `VOFOCUS_DEVICE`,
-`VOFOCUS_DEVICES` (see below), `VOFOCUS_APPS` (see below), `VOFOCUS_VOLUME` (see below), `VOFOCUS_SCREENSHOTS=1` (see below), `VOFOCUS_RECORDING=1` (see below),
-`VOFOCUS_VERBOSE_LOG=1` (also log XCUI failure details,
-which can include on-screen text; the CLI reads it too) and `DEVELOPER_DIR`.
+### Settings
 
-**On a device:** one server covers the Simulator and your devices. The `devices` tool
-lists the iPhones and iPads this Mac knows, with each one's model and whether it's ready; the agent asks
+Set these in the server's environment:
+
+| Variable | What it does |
+|---|---|
+| `VOFOCUS_ROOT` | A checkout to use; not needed when installed |
+| `VOFOCUS_BUILD_DIR` | Where the runner is built and its logs and tokens go |
+| `VOFOCUS_PORT` | The runner's port (8740) |
+| `VOFOCUS_SIMULATOR` | The Simulator to use ("iPhone 18 Pro") |
+| `VOFOCUS_DEVICE` | Start on this device instead of the Simulator ([below](#on-a-device)) |
+| `VOFOCUS_DEVICES` | The only devices an agent may choose ([below](#on-a-device)) |
+| `VOFOCUS_APPS` | The only apps an agent may launch, install or close ([below](#which-apps)) |
+| `VOFOCUS_VOLUME` | The volume on a device while the runner runs ([below](#volume)) |
+| `VOFOCUS_SCREENSHOTS=1` | Adds the `screenshot` tool ([below](#screenshots-and-videos)) |
+| `VOFOCUS_RECORDING=1` | Adds `record_start` and `record_stop` ([below](#screenshots-and-videos)) |
+| `VOFOCUS_VERBOSE_LOG=1` | Also log XCUI failure details, which can include on-screen text; the CLI reads it too |
+| `DEVELOPER_DIR` | The Xcode to use |
+
+### On a device
+
+One server covers the Simulator and your devices. The `devices` tool lists the iPhones
+and iPads this Mac knows, with each one's model and whether it's ready; the agent asks
 you which to use and passes it to `runner_start` as `device` (`"simulator"` switches
 back). Nothing is saved: each session starts on the Simulator, or on `VOFOCUS_DEVICE`
 if you registered the server with one. The server reaches the runner over the
 CoreDevice tunnel, with no port forwarding. Run `vofocus setup` once first, to choose
 the team that signs the runner. The device may ask for its passcode to allow UI
 automation, usually on the first start after it was locked or restarted, so keep an eye
-on it. To limit which devices an agent can
-choose, set `VOFOCUS_DEVICES` to their names or UDIDs, comma-separated
+on it. To limit which devices an agent can choose, set `VOFOCUS_DEVICES` to their names
+or UDIDs, comma-separated
 ([security model](docs/SECURITY-MODEL.md#using-it-at-a-company)).
 
-**Which apps:** by default an agent can launch, install and close any app. To limit
+### Which apps
+
+By default an agent can launch, install and close any app. To limit
 that, set `VOFOCUS_APPS` to bundle IDs, comma-separated; an entry ending in `.*` allows
 a prefix, so `com.example.*` allows every app under `com.example`. `app_launch`,
 `app_install` (checked against the `.app`'s Info.plist) and `app_terminate` refuse
 anything else.
 
-**Volume:** VoiceOver is loud on a phone at full volume, so on a device `runner_start`
+### Volume
+
+VoiceOver is loud on a phone at full volume, so on a device `runner_start`
 turns the volume down to 25% if it's louder, by pressing the volume buttons, and
 `runner_stop` turns it back up. Set `VOFOCUS_VOLUME` to another percent, or to `keep`
 to leave the volume alone. iOS doesn't tell the runner the volume after it starts, so
 VOFocus reads it once and counts the presses each way; if someone changes the volume
 during a run, it ends up that much off. On the Simulator, which plays through the Mac,
-it does nothing.
+it does nothing. `vofocus run` doesn't change the volume.
 
-### Screenshots (opt-in)
+## Screenshots and videos
 
-A screenshot holds whatever is on the screen, including anything personal, so the
-`screenshot` tool exists only when the server runs with `VOFOCUS_SCREENSHOTS=1`. Then
-`runner_start` turns on VoiceOver's Caption Panel (Settings > Accessibility > VoiceOver),
-which shows what VoiceOver is saying along the bottom of the screen, and `runner_stop`
-turns it off again if it was off. The panel scrolls like a marquee, so a screenshot
-shows the part of an utterance passing at that moment, not all of it. Turning it on
-goes through the Settings app once, before any app is open. Screenshots are JPEGs 600
-points wide.
+Both show what VoiceOver says, using VoiceOver's **Caption Panel** (Settings >
+Accessibility > VoiceOver), which shows the speech along the bottom of the screen. The
+panel is turned on through the Settings app, before any app is open, and turned off
+again afterwards if it was off. It scrolls like a marquee, so a single frame shows the
+part of an utterance passing at that moment, not all of it.
 
-### Screen recordings (opt-in)
+A picture holds whatever is on the screen, including anything personal, so each of
+these is off unless you turn it on.
 
-To watch VoiceOver's focus move, run the server with `VOFOCUS_RECORDING=1`. That adds
+**Screenshots (MCP):** with `VOFOCUS_SCREENSHOTS=1`, the server adds the `screenshot`
+tool and `runner_start` turns on the Caption Panel. Screenshots are JPEGs 600 points
+wide.
+
+**Screen recordings (MCP):** with `VOFOCUS_RECORDING=1`, the server adds
 `record_start` and `record_stop`. They save a video of the screen with sound, and a
 captions file (WebVTT) of what VoiceOver said after each tool call, to
 `<build>/recordings/<date-time>/`, and they stay until you delete them. The agent gets
-the paths, not the video. The Caption Panel is on while recording is enabled, as for
-screenshots. A recording stops at `record_stop`, at `runner_stop`, when the server
-exits, or after `maxMinutes` (10 by default).
+the paths, not the video. The Caption Panel is on while recording is enabled. A
+recording stops at `record_stop`, at `runner_stop`, when the server exits, or after
+`maxMinutes` (10 by default).
 
-- **Simulator:** `simctl io recordVideo` for the picture, plus VoiceOver's speech and
-  sounds (never the microphone), in one MP4. macOS asks once for permission to record
-  system audio, as for audio.
+### Videos of scenario runs (CLI)
+
+`vofocus run --video <folder>` records each scenario as `<scenario>.mp4`, with captions
+of what VoiceOver said at each step in `<scenario>.vtt`. The Caption Panel is on for the
+run and put back afterwards. There's no sound track, so it needs no macOS permission and
+works on a CI machine as is; add `--video-sound` for VoiceOver's speech and sounds where
+macOS allows recording system audio. If starting with sound stalls, as it does on
+GitHub-hosted runners, the rest of the run continues without sound.
+
+### Simulator and device
+
+- **Simulator:** `simctl io recordVideo` for the picture, which needs no permission.
+  With sound, VOFocus adds VoiceOver's speech and sounds (never the microphone) to the
+  same MP4; macOS asks once for permission to record system audio, as for audio.
 - **Device:** over a cable only, the way QuickTime records an iPhone, so it holds
   everything the phone shows and plays. Turn on Do Not Disturb first. macOS asks for
   camera access, which it requires for this; the Mac's camera isn't used. It can't run
-  at the same time as `audio_start`, which uses the same connection; the recording has
-  the sound anyway.
+  at the same time as audio (`audio_start` or `--audio`), which uses the same
+  connection; a recording with sound has the sound anyway. Screenshots work over Wi-Fi.
 
 `scripts/mcp_smoke.py` checks the whole flow end to end, on the Simulator or (with
 `VOFOCUS_DEVICE`) a device; with `VOFOCUS_SCREENSHOTS=1` it checks screenshots too, and
@@ -219,7 +249,7 @@ with `VOFOCUS_RECORDING=1` screen recordings.
 
 ## Hear what VoiceOver says (experimental)
 
-The runner reports what VoiceOver *meant* to say. With recording on, VOFocus also
+The runner reports what VoiceOver *meant* to say. With audio on, VOFocus also
 reports what was actually heard at each step: speech that was cut off or never audible,
 and VoiceOver's sounds (the boundary "bonk", focus moves, screen changes).
 
@@ -272,6 +302,7 @@ curl -H "$AUTH" 'localhost:8740/vo/current?contains=Saved%20successfully&timeout
 |---|---|
 | `GET /status` | Runner health, current app, whether VoiceOver is on |
 | `POST /session` | Launch or relaunch an app: `bundleId`, `arguments`, `environment`, `voiceOver` (default true). If VoiceOver doesn't announce the app, the session still starts and `note` says the landing is unknown |
+| `POST /app/terminate` | Close an app: `{"bundleId":…}`. `wasRunning` says whether it was open |
 | `POST /vo/next`, `/vo/previous`, `/vo/in`, `/vo/out` | Move VoiceOver, like a swipe; returns the speech |
 | `POST /vo/walk` | The whole focus order: `{"from":"start"\|"current","direction":"next"\|"previous","max":50}` |
 | `GET /vo/current` | VoiceOver's last speech; `?contains=…&timeout=…` waits for it, e.g. after programmatic focus |
@@ -279,6 +310,9 @@ curl -H "$AUTH" 'localhost:8740/vo/current?contains=Saved%20successfully&timeout
 | `POST /vo/activate` | Activate the focused element (VoiceOver double tap), or `{"element":…}` |
 | `POST /vo/rotor` | `{"item":"Containers"}`: turns the rotor until VoiceOver says that setting |
 | `GET`, `POST /settings/navigationStyle` | Reads VoiceOver's Navigation Style, or sets it: `{"style":"flat"\|"grouped"}`. Drives the Settings app with VoiceOver off, so it ends the session |
+| `GET`, `POST /settings/captionPanel` | Reads whether VoiceOver's Caption Panel is on, or sets it: `{"on":true}`. Drives the Settings app with VoiceOver off, so it ends the session |
+| `POST /settings/volume` | On a device, sets the volume with the volume buttons: `{"level":0.25,"onlyLower":true}` (0 to 1; `onlyLower` leaves a quieter device alone) |
+| `GET /screenshot` | The screen as a base64 JPEG; `?width=` in points (600) |
 | `POST /swipe` | `{"direction":"up"\|"down","element":…}`: VoiceOver's swipe up or down, made across the screen. Returns what VoiceOver said and the element's value |
 | `POST /tap`, `/doubleTap`, `/type` | Plain XCUI actions. With VoiceOver on, a tap only moves focus, and the response's `note` says so; use `/vo/activate` to activate |
 | `GET /tree` | The app's UI tree as JSON: type, identifier, label, value, frame |
@@ -356,6 +390,9 @@ focus order deterministic.
 | `long-list` | An off-screen row whose combined label has commas, which VoiceOver speaks with extra spaces |
 | `adjustable` | A custom adjustable control and a slider, changed with VoiceOver's swipe up and down |
 | `containers` | A SwiftUI card and a UIKit card that VoiceOver treats as containers: walked flat, skipped with the rotor, and entered with grouped navigation |
+| `forecast` | Day rows VoiceOver reads by another label than XCUI's; `-VOTip YES` covers one with a tip |
+| `sections` | Two headings read alike, a long way to the top, and a row with three custom actions |
+| `nested` | Containers at different depths: sibling cards, a strip, and a section holding two lists |
 
 Every focus change is logged to `os.log` (subsystem `dev.vofocus.DemoApp`, category `focus`).
 
@@ -370,9 +407,10 @@ new iOS versions. It runs on a Simulator (`SIM_NAME` picks one) or with
 ## Dependencies
 
 Nothing from VOFocus goes into the app under test: the runner is a separate UI-test
-bundle that uses only XCTest, Network and Synchronization. The Mac tools in `Host/` use
-one dependency, [Yams](https://github.com/jpsim/Yams) (MIT), for parsing scenarios.
-Audio recording uses only Apple frameworks.
+bundle that uses only Apple frameworks (XCTest, UIKit, Network and Synchronization, plus
+AVFoundation on a device, for the volume). The Mac tools in `Host/` use one dependency,
+[Yams](https://github.com/jpsim/Yams) (MIT), for parsing scenarios. Audio, screen
+recordings and videos use only Apple frameworks.
 
 ## License
 
