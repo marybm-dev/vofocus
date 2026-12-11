@@ -63,6 +63,13 @@ xcodebuild build-for-testing -project VOFocus.xcodeproj -scheme VOFocusRunner \
   -destination "$DESTINATION" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet \
   ${SIGNING_ARGS[@]+"${SIGNING_ARGS[@]}"}
 
+# On a device, the broadcast extension for screen recording is in the runner app only
+# while recording is on (see embed-broadcast.sh).
+if [[ -n "$DEVICE" ]]; then
+  scripts/embed-broadcast.sh "$DERIVED/Build/Products/Debug-iphoneos/VOFocusRunner-Runner.app" \
+    "$([[ "${VOFOCUS_BROADCAST:-0}" == "1" ]] && echo on || echo off)"
+fi
+
 # Cosmetic: the runner app's home screen icon and name. This re-signs the app Xcode
 # built (see brand-runner.sh); VOFOCUS_BRAND=0 skips it and leaves Xcode's app as is.
 PLATFORM=$([[ -n "$DEVICE" ]] && echo iphoneos || echo iphonesimulator)

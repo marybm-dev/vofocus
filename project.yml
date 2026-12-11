@@ -46,11 +46,34 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(VOFOCUS_BUNDLE_PREFIX).Runner
+  # Screen recording on a device: a ReplayKit broadcast upload extension. Xcode can't
+  # embed an extension in the generated runner app, so scripts/brand-runner.sh copies
+  # it in after build-for-testing. Its bundle ID sits under the runner app's.
+  VOFocusBroadcast:
+    type: app-extension
+    platform: iOS
+    sources: [Broadcast]
+    info:
+      path: Broadcast/Info.plist
+      properties:
+        CFBundleDisplayName: VOFocus
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(VOFOCUS_BUNDLE_PREFIX).Runner.xctrunner.Broadcast
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.8.0"
 schemes:
   VOFocusRunner:
     build:
       targets:
         VOFocusRunner: [test]
+        VOFocusBroadcast: [test]
     test:
       targets: [VOFocusRunner]
   DemoApp:

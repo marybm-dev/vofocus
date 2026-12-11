@@ -3,6 +3,8 @@ import UIKit
 #if !targetEnvironment(simulator)
 // Only on devices, for the volume: the Simulator has no volume to read.
 import AVFoundation
+// Only on devices, for screen recording through the broadcast extension.
+import ReplayKit
 #endif
 
 /// Turns HTTP requests into XCUI and VoiceOver calls. Runs on the main thread only.
@@ -156,6 +158,12 @@ final class Runner {
 
         case ("GET", "/screenshot"):
             return .json(screenshot(width: request.query["width"].flatMap(Double.init) ?? 600))
+
+        case ("POST", "/broadcast/start"):
+            return .json(try startBroadcast())
+
+        case ("POST", "/broadcast/stop"):
+            return .json(try stopBroadcast())
 
         case ("POST", "/settings/volume"):
             return .json(setVolume(try decode(VolumeRequest.self, from: request)))
@@ -1044,6 +1052,105 @@ final class Runner {
 
     // MARK: - Screenshot
 
+    // MARK: - Broadcast (screen recording on a device)
+
+    private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
+
+    /// Presses a button of iOS's own UI. With VoiceOver on, a double tap in SpringBoard
+    /// presses whatever VoiceOver is on, so a tap moves VoiceOver to the button first; with
+    /// VoiceOver off, a double tap would also tap whatever is under the button once the
+    /// sheet is gone.
+    private func pressSystemButton(_ button: XCUIElement) throws {
+        let issues = IssueCollector.shared.collect {
+            if vo.isEnabled {
+                button.tap()
+                settle(0.5)
+                button.doubleTap()
+            } else {
+                button.tap()
+            }
+        }
+        if !issues.isEmpty { throw RunnerError.xcuiFailure(issues) }
+    }
+
+    /// Polls `condition` every half second until it's true or `timeout` passes.
+    private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if condition() { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return condition()
+    }
+
+    private func recordingIndicator() -> XCUIElement {
+        springboard.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Screen Recording")).firstMatch
+    }
+
+    /// Starts a broadcast to VOFocus's extension (inside this runner app, see
+    /// scripts/embed-broadcast.sh): opens the system broadcast sheet with the extension
+    /// chosen and presses Start Sharing. Returns once iOS shows its recording indicator.
+    private func startBroadcast() throws -> BroadcastResult {
+        #if targetEnvironment(simulator)
+        throw RunnerError.badRequest("broadcasting needs a device; on the Simulator, the Mac records the screen")
+        #else
+        let extensionID = (Bundle.main.bundleIdentifier ?? "") + ".Broadcast"
+        guard let plugins = Bundle.main.builtInPlugInsURL,
+              FileManager.default.fileExists(atPath: plugins.appendingPathComponent("VOFocusBroadcast.appex").path) else {
+            throw RunnerError.badRequest("the runner was started without its broadcast extension (VOFOCUS_BROADCAST=1)")
+        }
+        if recordingIndicator().exists {
+            throw RunnerError.badRequest("the device is already recording its screen; stop that first")
+        }
+        // iOS rejects a broadcast its extension's app asks for from the background
+        // ("invalid broadcast session"), so the runner comes to the front for the start,
+        // then hands back to the app under test.
+        let runnerApp = XCUIApplication(bundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+        runnerApp.activate()
+        var handedBack = false
+        defer { if !handedBack { app?.activate() } }
+        // The picker's button opens iOS's broadcast sheet; nobody needs to see the picker.
+        let picker = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+        picker.preferredExtension = extensionID
+        picker.showsMicrophoneButton = false
+        guard let button = picker.subviews.compactMap({ $0 as? UIButton }).first else {
+            throw RunnerError.badRequest("iOS's broadcast picker has no button to press")
+        }
+        button.sendActions(for: .touchUpInside)
+        let start = springboard.buttons["Start Sharing"]
+        guard start.waitForExistence(timeout: 10) else {
+            throw RunnerError.badRequest("iOS didn't show its screen sharing sheet")
+        }
+        try pressSystemButton(start)
+        // iOS counts down for 3 seconds before it starts, and shows no recording
+        // indicator while the broadcasting app is in front.
+        settle(4)
+        app?.activate()
+        handedBack = true
+        guard waitUntil(timeout: 20, { self.recordingIndicator().exists }) else {
+            throw RunnerError.badRequest("the broadcast didn't start (iOS shows no recording indicator)")
+        }
+        print("VOFOCUS broadcast started")
+        return BroadcastResult(recording: true)
+        #endif
+    }
+
+    /// Asks the extension to finish its video and end the broadcast, then closes the
+    /// alert iOS shows when an extension ends one.
+    private func stopBroadcast() throws -> BroadcastResult {
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("dev.vofocus.broadcast.stop" as CFString),
+            nil, nil, true)
+        // "Live Broadcast to VOFocus has stopped due to: VOFocus finished recording."
+        let ok = springboard.buttons["OK"]
+        if ok.waitForExistence(timeout: 10) {
+            try pressSystemButton(ok)
+        }
+        let stopped = waitUntil(timeout: 5, { !self.recordingIndicator().exists })
+        print("VOFOCUS broadcast stopped: \(stopped)")
+        return BroadcastResult(recording: !stopped)
+    }
+
     // MARK: - Volume
 
     /// The volume as the runner left it: read once, then moved by 1/16 for each button
@@ -1303,4 +1410,10 @@ private final class SpeechLog: @unchecked Sendable {
         done.wait()
         return lock.withLock { heard }
     }
+}
+
+
+struct BroadcastResult: Encodable {
+    /// Whether iOS still shows its recording indicator.
+    let recording: Bool
 }
