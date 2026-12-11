@@ -270,9 +270,10 @@ enum ToolCatalog {
                 Containers moves among the containers at the level focus is at: from outside a \
                 container, the containers nested in it are skipped, and from inside one, VoiceOver \
                 goes to its siblings, then out past its parent. To reach a nested one, move focus \
-                into its parent first (vo_move next). The rotor keeps its setting until turned again; runner_stop turns it back to where it \
-                was. Returns `focus`, what VoiceOver last said before turning (normally the element \
-                it's on, where vo_swipe moves from). Fails, listing the rotor's settings, if \
+                into its parent first (vo_move next). Headings isn't limited that way: it moves \
+                through every heading in screen order, at any depth. The rotor keeps its setting \
+                until turned again; runner_stop turns it back to where it was. Returns `focus`, \
+                the element VoiceOver is on, where vo_swipe moves from. Fails, listing the rotor's settings, if \
                 the item isn't in the rotor. With list: true it also returns `items`, what \
                 VoiceOver says for every heading (link, container…) on the screen in order, as a \
                 user flicking through them hears it: the way to check heading coverage, since \

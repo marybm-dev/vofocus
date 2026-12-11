@@ -3,7 +3,11 @@ import SwiftUI
 /// Containers at different depths, shaped like a weather screen: sibling cards at
 /// the top level, a horizontal strip, and a section that holds two lists of its
 /// own. For checking which containers the Containers rotor reaches from where.
+/// `-VOHeadings YES` also puts a heading in each container, at each depth, for
+/// checking which headings the Headings rotor reaches from where.
 struct NestedContainersView: View {
+    private let headings = UserDefaults.standard.bool(forKey: "VOHeadings")
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -12,6 +16,7 @@ struct NestedContainersView: View {
                     .accessibilityAddTraits(.isHeader)
 
                 card("Summary card") {
+                    heading("Summary heading")
                     Text("Summary text")
                     Button("Summary button") {}
                 }
@@ -29,7 +34,9 @@ struct NestedContainersView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Forecast section title")
+                        .accessibilityAddTraits(headings ? .isHeader : [])
                     VStack(alignment: .leading, spacing: 8) {
+                        heading("Daily heading")
                         ForEach(1...5, id: \.self) { day in
                             Button("Day \(day)") {}
                         }
@@ -49,12 +56,21 @@ struct NestedContainersView: View {
                 .accessibilityLabel("Forecast section")
 
                 card("Map card") {
+                    heading("Map heading")
                     Button("Map button") {}
                 }
 
+                heading("Footer heading")
                 Button("Done") {}
             }
             .padding()
+        }
+    }
+
+    /// A heading, only with `-VOHeadings YES`.
+    @ViewBuilder private func heading(_ text: String) -> some View {
+        if headings {
+            Text(text).font(.headline).accessibilityAddTraits(.isHeader)
         }
     }
 

@@ -64,6 +64,10 @@ final class Runner {
     /// What VoiceOver said for the rotor's last setting, and where focus was then: the
     /// announcement replaces the element's speech, so the next vo_rotor can't read it.
     private var lastRotorSetting: (said: String, focus: String?)?
+    /// Where focus stayed when a rotor swipe was answered "… not found": what VoiceOver
+    /// said before that swipe. "Heading not found" is then the last speech while focus
+    /// is still on the last heading, so the next vo_rotor reports this as focus instead.
+    private var lastRotorStop: String?
 
     /// Whether two rotor announcements are the same setting. "Actions" comes with the
     /// focused element's first action ("Actions Activate"), which changes.
@@ -258,6 +262,7 @@ final class Runner {
                 speech = (try? waitForNewSpeech(after: before, timeout: 1.5)) ?? before
             }
             let saidNothing = speech != nil && speech == before
+            if let speech, !saidNothing, Self.isRotorEnd(speech) { rememberRotorStop(before) }
             let note: String?
             if saidNothing {
                 note = """
@@ -900,6 +905,7 @@ final class Runner {
         var silentTurns = 0
         var focus = try? vo.currentSpeech().utterance
         if let last = lastRotorSetting, focus == last.said { focus = last.focus }
+        if let said = focus, Self.isRotorEnd(said), let stop = lastRotorStop { focus = stop }
         // Learn the setting to put back at stop: one turn right, then left, says it.
         if originalRotor == nil, turnRotorOnce(right: true, in: app) != nil {
             originalRotor = turnRotorOnce(right: false, in: app)
@@ -936,6 +942,17 @@ final class Runner {
         throw RunnerError.rotor("the rotor never reached \"\(item)\" (heard \(seen.joined(separator: ", ")))")
     }
 
+    /// A rotor swipe was answered "… not found", so focus stayed where VoiceOver was
+    /// before it: `before`, or, right after turning the rotor, the element it was on then.
+    private func rememberRotorStop(_ before: String?) {
+        guard let before, !Self.isRotorEnd(before) else { return }
+        if let last = lastRotorSetting, before == last.said {
+            lastRotorStop = last.focus
+        } else {
+            lastRotorStop = before
+        }
+    }
+
     /// VoiceOver's answer to a rotor swipe with nothing further: "Heading not found".
     static func isRotorEnd(_ speech: String) -> Bool {
         speech.range(of: "not found", options: [.caseInsensitive, .anchored, .backwards]) != nil
@@ -957,7 +974,11 @@ final class Runner {
         let said = try? waitForNewSpeech(after: before, timeout: 3)
         print("VOFOCUS rotor list: swipe \(up ? "up" : "down") from \(before ?? "-") heard \(said ?? "nothing new")")
         guard let said, said != before else { return .same }
-        return Self.isRotorEnd(said) ? .end : .moved(said)
+        if Self.isRotorEnd(said) {
+            rememberRotorStop(before)
+            return .end
+        }
+        return .moved(said)
     }
 
     /// Every element the current rotor setting moves between, in order. Swiping up
