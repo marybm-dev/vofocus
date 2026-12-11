@@ -24,7 +24,9 @@ let usage = """
 
     OPTIONS
       --device <name or UDID>  Run on a connected device instead of a Simulator
-                               (or set VOFOCUS_DEVICE)
+                               (or set VOFOCUS_DEVICE). A device louder than 25% is
+                               turned down for the run and back up afterwards; set
+                               VOFOCUS_VOLUME to another percent, or to keep
       --simulator <name>       Simulator name, on the newest iOS 27 runtime
                                (default "iPhone 18 Pro")
       --port <number>          Runner port (default 8740)
@@ -246,9 +248,22 @@ func turnOnCaptionPanel(_ manager: RunnerManager) async {
     }
 }
 
+/// On a device, turns the volume down to VOFOCUS_VOLUME (25% by default) if it's
+/// louder, since VoiceOver is loud at full volume. It's put back after the run.
+func lowerVolume(_ manager: RunnerManager) async {
+    guard manager.configuration.device != nil,
+          let level = VolumeSetting.level(ProcessInfo.processInfo.environment["VOFOCUS_VOLUME"]) else { return }
+    do {
+        if let message = try await manager.lowerVolume(to: level) { note(message) }
+    } catch {
+        note("Couldn't lower the device's volume (\(error)).")
+    }
+}
+
 func restoreSettings(_ manager: RunnerManager) async {
     await restoreNavigationStyle(manager)
     if let message = await manager.restoreCaptionPanel() { note(message) }
+    if let message = await manager.restoreVolume() { note(message) }
 }
 
 /// Why a scenario can't run with this run's Navigation Style, or nil if it can.
@@ -343,6 +358,7 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
     let client = try await readyRunner(manager)
     let runner = ScenarioRunner(client: client)
     do {
+        await lowerVolume(manager)
         try await applyNavigationStyle(options, manager)
         if options.video != nil { await turnOnCaptionPanel(manager) }
         let results = try await runScenarios(scenarios, options, manager, runner, onDevice: onDevice)

@@ -162,7 +162,7 @@ Set these in the server's environment:
 | `VOFOCUS_DEVICE` | Start on this device instead of the Simulator ([below](#on-a-device)) |
 | `VOFOCUS_DEVICES` | The only devices an agent may choose ([below](#on-a-device)) |
 | `VOFOCUS_APPS` | The only apps an agent may launch, install or close ([below](#which-apps)) |
-| `VOFOCUS_VOLUME` | The volume on a device while the runner runs ([below](#volume)) |
+| `VOFOCUS_VOLUME` | The volume on a device while the runner runs; `vofocus run` reads it too ([below](#volume)) |
 | `VOFOCUS_SCREENSHOTS=1` | Adds the `screenshot` tool ([below](#screenshots-and-videos)) |
 | `VOFOCUS_RECORDING=1` | Adds `record_start` and `record_stop` ([below](#screenshots-and-videos)) |
 | `VOFOCUS_VERBOSE_LOG=1` | Also log XCUI failure details, which can include on-screen text; the CLI reads it too |
@@ -192,13 +192,13 @@ anything else.
 
 ### Volume
 
-VoiceOver is loud on a phone at full volume, so on a device `runner_start`
-turns the volume down to 25% if it's louder, by pressing the volume buttons, and
-`runner_stop` turns it back up. Set `VOFOCUS_VOLUME` to another percent, or to `keep`
+VoiceOver is loud on a phone at full volume, so on a device `runner_start` and
+`vofocus run` turn the volume down to 25% if it's louder, by pressing the volume
+buttons, and turn it back up at `runner_stop` or the end of the run. Set `VOFOCUS_VOLUME` to another percent, or to `keep`
 to leave the volume alone. iOS doesn't tell the runner the volume after it starts, so
 VOFocus reads it once and counts the presses each way; if someone changes the volume
 during a run, it ends up that much off. On the Simulator, which plays through the Mac,
-it does nothing. `vofocus run` doesn't change the volume.
+it does nothing.
 
 ## Screenshots and videos
 

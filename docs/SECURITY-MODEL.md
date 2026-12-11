@@ -89,8 +89,9 @@ security design.
     /settings/volume`). The runner starts a silent audio session that mixes with other
     audio to read the level; it records nothing. The MCP server turns a device down to
     25% (`VOFOCUS_VOLUME`; `keep` turns this off) at `runner_start` if it's louder,
-    and back up when the runner stops or the MCP session ends. The levels go in the
-    runner log and, as percentages, to the agent. It does nothing on the Simulator.
+    and back up when the runner stops or the MCP session ends; `vofocus run --device`
+    does the same for the run. The levels go in the runner log and, as percentages, to
+    the agent or the terminal. It does nothing on the Simulator.
   - Change VoiceOver's **Navigation Style** (flat or grouped) by driving the Settings
     app. The setting persists, so the CLI and MCP server remember the original and
     put it back when the runner stops, when the MCP session ends, and on Ctrl-C.

@@ -696,7 +696,7 @@ public actor RunnerManager {
         if originalVolume == nil { originalVolume = previous }
         return """
             Lowered the device's volume from \(Self.percent(previous)) to \(Self.percent(now)) while testing \
-            (VOFOCUS_VOLUME); runner_stop puts it back.
+            (VOFOCUS_VOLUME); it's put back when VOFocus is done.
             """
     }
 
