@@ -82,7 +82,7 @@ jobs:
         run: |
           audio=()
           [[ "${{ inputs.audio }}" == "true" ]] && audio=(--audio build/audio)
-          scripts/demo.sh run scenarios/demo --retries 2 --junit build/vofocus-junit.xml "${audio[@]}"
+          scripts/demo.sh run scenarios/demo --simulator "$SIM_NAME" --retries 2 --junit build/vofocus-junit.xml "${audio[@]}"
 
       - name: Upload the report and runner log
         if: always()
