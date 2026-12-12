@@ -1294,6 +1294,9 @@ final class Runner {
 
 
     #if !targetEnvironment(simulator)
+    /// Orientations (raw values) in which the volume buttons turned out to be swapped.
+    private var swappedOrientations: Set<Int> = []
+
     /// iOS's ringer indicator, shown when a volume button changed the ringer.
     private func ringerIndicator() -> XCUIElement {
         springboard.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Ringer")).firstMatch
@@ -1311,7 +1314,11 @@ final class Runner {
     private func moveVolume(to target: Double, from start: Double) -> (Double, String?) {
         var level = start
         var nudges = 0
-        var swapped = false
+        // Learned once per orientation, so later calls don't press the wrong way first.
+        let orientation = XCUIDevice.shared.orientation.rawValue
+        var swapped = swappedOrientations.contains(orientation) {
+            didSet { if swapped { swappedOrientations.insert(orientation) } else { swappedOrientations.remove(orientation) } }
+        }
         var misses = 0
         var presses = 0
         var problem: String?

@@ -87,6 +87,7 @@ Simulator, which plays through the Mac, it does nothing.
   volume. A press that changes the ringer is undone, and VOFocus makes VoiceOver speak
   (moving focus forward and back) before trying again.
 - An iPad swaps its volume buttons in one landscape orientation. A press that moves
-  the volume the wrong way tells VOFocus to use the other button.
+  the volume the wrong way tells VOFocus to use the other button, and it remembers that
+  for the orientation until the runner stops.
 
 See [SECURITY-MODEL.md](SECURITY-MODEL.md) for what the runner reads and logs.
