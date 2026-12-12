@@ -1109,13 +1109,38 @@ final class Runner {
         return condition()
     }
 
+    /// Listens for the extension's "started" Darwin notification. Any app could post it,
+    /// so it only ever makes the runner stop waiting; a missing video is then reported
+    /// when the Mac fetches it.
+    final class BroadcastStartWatcher: @unchecked Sendable {
+        private let lock = NSLock()
+        private var didFire = false
+        var fired: Bool { lock.lock(); defer { lock.unlock() }; return didFire }
+
+        init() {
+            CFNotificationCenterAddObserver(
+                CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(),
+                { _, observer, _, _, _ in
+                    guard let observer else { return }
+                    let watcher = Unmanaged<BroadcastStartWatcher>.fromOpaque(observer).takeUnretainedValue()
+                    watcher.lock.lock(); watcher.didFire = true; watcher.lock.unlock()
+                },
+                "dev.vofocus.broadcast.started" as CFString, nil, .deliverImmediately)
+        }
+
+        func stop() {
+            CFNotificationCenterRemoveEveryObserver(
+                CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque())
+        }
+    }
+
     private func recordingIndicator() -> XCUIElement {
         springboard.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Screen Recording")).firstMatch
     }
 
     /// Starts a broadcast to VOFocus's extension (inside this runner app, see
     /// scripts/embed-broadcast.sh): opens the system broadcast sheet with the extension
-    /// chosen and presses Start Sharing. Returns once iOS shows its recording indicator.
+    /// chosen and presses Start Sharing. Returns once the extension reports that it started.
     private func startBroadcast() throws -> BroadcastResult {
         #if targetEnvironment(simulator)
         throw RunnerError.badRequest("broadcasting needs a device; on the Simulator, the Mac records the screen")
@@ -1142,6 +1167,8 @@ final class Runner {
         guard let button = picker.subviews.compactMap({ $0 as? UIButton }).first else {
             throw RunnerError.badRequest("iOS's broadcast picker has no button to press")
         }
+        let started = BroadcastStartWatcher()
+        defer { started.stop() }
         button.sendActions(for: .touchUpInside)
         let start = springboard.buttons["Start Sharing"]
         guard start.waitForExistence(timeout: 10) else {
@@ -1154,8 +1181,10 @@ final class Runner {
         handBack()
         handedBack = true
         let handedBackAt = Date().timeIntervalSince1970
-        guard waitUntil(timeout: .seconds(20), { self.recordingIndicator().exists }) else {
-            throw RunnerError.badRequest("the broadcast didn't start (iOS shows no recording indicator)")
+        // The extension says when it has started. iOS's recording indicator also shows it
+        // on an iPhone; an iPad shows it differently, so it isn't relied on.
+        guard waitUntil(timeout: .seconds(20), { started.fired || self.recordingIndicator().exists }) else {
+            throw RunnerError.badRequest("the broadcast didn't start (the extension never reported starting)")
         }
         print("VOFOCUS broadcast started")
         return BroadcastResult(recording: true, handedBackAt: handedBackAt, extensionID: extensionID)

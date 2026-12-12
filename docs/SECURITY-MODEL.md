@@ -109,7 +109,10 @@ security design.
     Stopping posts the Darwin notification `dev.vofocus.broadcast.stop`, which the
     extension listens for. Any app on the device can post this notification. Posting it
     can only end a recording early; it can't start, redirect or delete one. The runner
-    then closes iOS's "stopped" alert.
+    then closes iOS's "stopped" alert. When a broadcast starts, the extension posts
+    `dev.vofocus.broadcast.started`, which the runner waits for; it carries nothing,
+    and a fake one only makes the runner stop waiting (a missing video is then
+    reported when the Mac fetches it).
   - Read what VoiceOver says, and turn its rotor.
   - Read a device's **output volume** and press its volume buttons
     (`POST /settings/volume`). This is the full description of that behavior:
