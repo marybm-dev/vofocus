@@ -616,15 +616,18 @@ final class Runner {
         let forward = { try (backward ? self.vo.moveBackward() : self.vo.moveForward()).utterance }
         let rewind = { try (backward ? self.vo.moveForward() : self.vo.moveBackward()).utterance }
 
-        /// Moves once. A repeat normally means the edge of the screen, but VoiceOver
-        /// occasionally swallows a move (it did right after a session started on the
-        /// iOS 27.2 Simulator), so a repeat gets one retry after a pause.
-        func step(_ move: () throws -> String, from previous: String) throws -> (String, atEdge: Bool) {
+        /// Moves once and returns the new stops. A repeat normally means the edge of the
+        /// screen, but VoiceOver occasionally swallows a move (it did right after a
+        /// session started on the iOS 27.2 Simulator), so a repeat gets one retry after a
+        /// pause. Speech that only starts like the previous stop ("Search", then "Search
+        /// Text field") is a different element when the retry moves on, so both are kept.
+        func step(_ move: () throws -> String, from previous: String) throws -> ([String], atEdge: Bool) {
             let utterance = try move()
-            guard Self.isSameElement(previous, utterance) else { return (utterance, false) }
+            guard Self.isSameElement(previous, utterance) else { return ([utterance], false) }
             settle(0.5)
             let retry = try move()
-            return Self.isSameElement(previous, retry) ? (retry, true) : (retry, false)
+            if Self.isSameElement(previous, retry) || Self.isSameElement(utterance, retry) { return ([retry], true) }
+            return (Self.isSameStop(previous, utterance) ? [retry] : [utterance, retry], false)
         }
 
         var stops: [String]
@@ -639,7 +642,7 @@ final class Runner {
             for _ in 0..<Self.rewindLimit {
                 let (next, atEdge) = try step(rewind, from: rewound.last!)
                 if atEdge { break }
-                rewound.append(next)
+                rewound += next
                 if Self.loopStart(in: rewound) != nil { break }
             }
             stops = [rewound.last!]
@@ -651,7 +654,7 @@ final class Runner {
 
         for _ in 0..<limit {
             // At the first or last element VoiceOver stays put and repeats it.
-            let (utterance, atEdge) = try step(forward, from: stops.last ?? "")
+            let (new, atEdge) = try step(forward, from: stops.last ?? "")
             if atEdge {
                 var result = WalkResult(stops: stops, reachedEnd: true)
                 if let until = request.until {
@@ -660,9 +663,10 @@ final class Runner {
                 }
                 return completed(result)
             }
-            stops.append(utterance)
-            if says(utterance) {
-                var result = WalkResult(stops: stops, reachedEnd: false)
+            stops += new
+            if let found = new.firstIndex(where: says) {
+                // Stop at the stop that says it, even when a second one came with it.
+                var result = WalkResult(stops: Array(stops.dropLast(new.count - 1 - found)), reachedEnd: false)
                 result.found = true
                 return completed(result)
             }
@@ -728,9 +732,20 @@ final class Runner {
         let tail = stops[(count - loopWindow)...]
         for start in 0..<(count - loopWindow) {
             let run = stops[start..<(start + loopWindow)]
-            if zip(run, tail).allSatisfy({ isSameElement($0, $1) }) { return start }
+            if zip(run, tail).allSatisfy({ isSameStop($0, $1) }) { return start }
         }
         return nil
+    }
+
+    /// Two stops say the same thing: equal apart from spacing, or one is the other cut
+    /// off at 64 characters, where a device stops reporting speech. Stricter than
+    /// isSameElement, which also takes "Search" and "Search Text field" as a repeat (at
+    /// the edge, VoiceOver can say the element again with more or less after it).
+    static func isSameStop(_ a: String, _ b: String) -> Bool {
+        let a = normalized(a), b = normalized(b)
+        if a == b { return true }
+        let (short, long) = a.count < b.count ? (a, b) : (b, a)
+        return short.count >= 63 && long.hasPrefix(short)
     }
 
     static func isSameElement(_ a: String, _ b: String) -> Bool {

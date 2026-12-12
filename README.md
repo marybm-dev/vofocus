@@ -295,6 +295,7 @@ order deterministic. Every focus change is logged to `os.log` (subsystem
 | `forecast` | Day rows VoiceOver reads by another label than XCUI's; `-VOTip YES` covers one with a tip |
 | `sections` | Two headings read alike, a long way to the top, and a row with three custom actions |
 | `nested` | Containers at different depths: sibling cards, a strip, and a section holding two lists; `-VOHeadings YES` puts a heading in each, for checking the Headings rotor |
+| `alike` | Neighbors whose speech starts the same way (a "Search" label above a "Search" field, two "Store Hours" headings), which a walk must keep apart |
 
 ## Checking a new iOS version
 

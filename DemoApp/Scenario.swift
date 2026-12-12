@@ -14,6 +14,7 @@ enum Scenario: String, CaseIterable, Identifiable {
     case forecast
     case sections
     case nested
+    case alike
 
     var id: String { rawValue }
 
@@ -30,6 +31,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .forecast: "Forecast"
         case .sections: "Sections"
         case .nested: "Nested"
+        case .alike: "Speech Alike"
         }
     }
 
@@ -46,6 +48,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .forecast: "Day rows VoiceOver reads by another label than XCUI's; -VOTip YES covers one with a tip"
         case .sections: "Two headings read alike, a long way to the top, and a row with three custom actions"
         case .nested: "Containers at different depths: sibling cards, a strip, a section holding two lists"
+        case .alike: "Neighbors whose speech starts the same way, which a walk must keep apart"
         }
     }
 
@@ -63,6 +66,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .forecast: ForecastView()
         case .sections: SectionsView()
         case .nested: NestedContainersView()
+        case .alike: AlikeView()
         }
     }
 

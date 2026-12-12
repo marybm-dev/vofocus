@@ -1,0 +1,16 @@
+name: "A walk keeps neighbors whose speech starts the same way"
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "alike"]
+steps:
+  - landing: "Speech Alike Heading"
+  - walk:
+      - "Speech Alike Heading"
+      - "Search"
+      - "Search Text field"
+      - "Store Hours Heading"
+      - "Open every day"
+      - "Store Hours Heading level 2"
+      - "Closed on holidays"
+      - "Done Button"
