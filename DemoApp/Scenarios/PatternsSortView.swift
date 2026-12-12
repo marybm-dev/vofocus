@@ -7,7 +7,7 @@ import SwiftUI
 /// reads the time before the user knows what it's for.
 struct PatternsSortView: View {
     var body: some View {
-        PatternScreen("Reading Order") {
+        PatternScreen("Task Order") {
             HStack {
                 Text("8:00 AM")
                     .monospacedDigit()

@@ -6,7 +6,7 @@ import SwiftUI
 /// extra stop that tells the user nothing.
 struct PatternsDecorativeView: View {
     var body: some View {
-        PatternScreen("Decorative Images") {
+        PatternScreen("Garden Art") {
             Image(decorative: "Vine")
                 .resizable()
                 .scaledToFit()

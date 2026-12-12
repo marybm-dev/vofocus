@@ -4,9 +4,9 @@ app:
   install: "${DEMO_APP}"
   arguments: ["-VOScenario", "patterns-decorative"]
 steps:
-  - landing: "Decorative Images Heading"
+  - landing: "Garden Art Heading"
   - walk:
-      - "Decorative Images Heading"
+      - "Garden Art Heading"
       - "Good Heading"
       # Image(decorative:) is skipped, so the text comes next.
       - "Your garden is thriving"

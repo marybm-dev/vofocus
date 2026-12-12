@@ -4,9 +4,9 @@ app:
   install: "${DEMO_APP}"
   arguments: ["-VOScenario", "patterns-sort"]
 steps:
-  - landing: "Reading Order Heading"
+  - landing: "Task Order Heading"
   - walk:
-      - "Reading Order Heading"
+      - "Task Order Heading"
       - "Good Heading"
       # The task has the higher accessibilitySortPriority, so it comes first.
       - "Water the ferns"           # verify

@@ -41,9 +41,9 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .alike: "Speech Alike"
         case .patternsLabels: "Patterns: Labels"
         case .patternsTraits: "Patterns: Traits"
-        case .patternsDecorative: "Patterns: Decorative Images"
+        case .patternsDecorative: "Patterns: Garden Art"
         case .patternsGrouping: "Patterns: Grouping"
-        case .patternsSort: "Patterns: Reading Order"
+        case .patternsSort: "Patterns: Task Order"
         case .patternsValue: "Patterns: Values"
         case .patternsHint: "Patterns: Hints"
         }
