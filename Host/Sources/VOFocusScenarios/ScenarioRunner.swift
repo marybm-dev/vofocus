@@ -161,9 +161,14 @@ public struct ScenarioRunner: Sendable {
 
         case .activate(let element):
             // The note says when something covered the element, which explains a later
-            // step's failure.
+            // step's failure. The runner's general advice for agents when VoiceOver said
+            // nothing new is left out: the next step checks what VoiceOver says.
             let activation = try await client.activation(element)
-            var result = StepResult(step: step, outcome: .passed, detail: activation.note ?? "", observed: nil)
+            var detail = activation.heard?.joined(separator: " / ") ?? ""
+            if let note = activation.note, !note.hasPrefix("VoiceOver said nothing new while activating") {
+                detail = detail.isEmpty ? note : "\(detail); \(note)"
+            }
+            var result = StepResult(step: step, outcome: .passed, detail: detail, observed: nil)
             result.heard = activation.heard ?? []
             return result
 
