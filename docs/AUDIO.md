@@ -1,33 +1,41 @@
 # Hearing VoiceOver (experimental)
 
-`vofocus run --audio <folder>` records what VoiceOver actually plays, on the Simulator
-or a connected device, while scenarios run, and reports what was heard at each step:
+A recording with sound reports what VoiceOver actually played at each step:
+`vofocus run --video <folder> --video-sound`, or `record_start` and `record_stop` for
+agents (`VOFOCUS_RECORDING=1`). It's the video's own sound track, copied to a WAV
+(`<scenario>.wav`) and analyzed on the Mac:
 
 ```
 PASS  Moving past both ends (edges.yml, 17 s)
     ✓ previous: Traits Heading
     ✓ next: Notifications Switch button off Double tap to toggle setting.
     ✓ next: Share Button Shares this page
-    audio (experimental), in /tmp/audio: edges-speech.wav, edges-sounds.wav
+    audio (experimental), in /tmp/videos: edges.wav
       previous: heard nothing; sounds: boundary (nothing further)
       next: heard "Notification.", cut off (1 of 9 words)
       next: heard nothing; sounds: focus moved
 ```
 
-Agents get the same through the MCP server: `audio_start`, then any tools, then
-`audio_report`, which reports what was heard after each call:
+Agents get the same from `record_stop`, which reports what was heard after each call
+since `record_start`, along with the video's path:
 
 ```
 Heard (experimental; transcription can mishear clipped words):
   vo_move previous: heard nothing; sounds: boundary (nothing further)
   vo_move next: heard "Notification,", cut off (1 of 9 words); sounds: focus moved
-Files in build/audio/20261118-201502: session-speech.wav, session-sounds.wav, report.json
+Video: build/recordings/20261211-120502/screen.mp4 (24 s, 2.1 MB)
 ```
 
-It's opt-in because the report waits for VoiceOver to finish speaking (2.5 s of quiet)
-and transcribes, which adds a few seconds. Listening stops on `audio_report`, on
-`runner_stop`, when the server exits, or after `maxMinutes` (default 10), so nothing
-records unnoticed. A report after an automatic stop still covers what was recorded.
+It's opt-in, with the recording, and transcribing adds a few seconds after it stops. A
+recording stops on `record_stop`, on `runner_stop`, when the server exits, or after
+`maxMinutes` (default 10), so nothing records unnoticed. A report after an automatic
+stop still covers what was recorded. On a device, the recording comes from VOFocus's
+broadcast extension (see the README's Screenshots and videos), over the cable or Wi-Fi.
+
+`vofocus run --audio <folder>`, and the `audio_start` and `audio_report` tools, record
+the audio alone, the ways described below, and report the same. On a device they're the
+only way to hear VoiceOver's sounds (focus moves, the boundary bonk): a device's
+recording comes from ReplayKit, whose sound has VoiceOver's speech but not its sounds.
 
 The text the runner reports is what VoiceOver *meant* to say. The audio shows what
 was actually spoken: speech cut off by the next change, speech never heard at all,
@@ -51,6 +59,11 @@ text doesn't include.
 
 ### Device
 
+- **From a recording:** the broadcast extension's sound track: the sound every app
+  plays, VoiceOver included, whatever the volume, never the microphone, over the cable
+  or Wi-Fi, with no macOS permission. It has VoiceOver's speech but not its sounds.
+  Turn on Do Not Disturb. The rest of this section is about `--audio` and `audio_start`
+  on a device.
 - **The phone's own output, over USB, the way QuickTime records an iPhone.** Not the
   phone's microphone or the Mac's.
 - **But everything the phone plays,** not only VoiceOver: notifications and other apps
@@ -81,13 +94,14 @@ text doesn't include.
 
 ## What it saves
 
-For each scenario, in the folder:
+For each scenario, in the folder (with `--video --video-sound`, beside the video):
 
 | File | |
 |---|---|
-| `<scenario>-speech.wav` | VoiceOver's speech, for listening to (device: `<scenario>.wav`, speech and sounds together) |
+| `<scenario>.wav` | A recording's sound track, speech and sounds together (MCP: `screen.wav`, beside `screen.mp4`) |
+| `<scenario>-speech.wav` | `--audio`: VoiceOver's speech, for listening to (device: `<scenario>.wav`, speech and sounds together) |
 | `<scenario>-sounds.wav` | VoiceOver's sounds (Simulator only) |
-| `<scenario>.json` (MCP: `report.json`, in the build folder's `audio/<time>/`) | Each step with what was reported, heard, cut off and the sounds; every word with its time; every sound with its file name and match score |
+| `<scenario>.json` (MCP: `report.json`, beside the recording, or in the build folder's `audio/<time>/` for `audio_report`) | Each step with what was reported, heard, cut off and the sounds; every word with its time; every sound with its file name and match score |
 
 ## How it works
 

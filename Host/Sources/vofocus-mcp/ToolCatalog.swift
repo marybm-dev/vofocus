@@ -73,7 +73,11 @@ enum ToolCatalog {
             name: "record_stop",
             description: """
                 Stop recording and save the video and captions. Returns their paths, the length and \
-                the size; give the user the video's path. runner_stop also stops a recording.
+                the size; give the user the video's path. It also reports what was actually heard \
+                after each tool call (experimental), as audio_report did: the transcribed speech, \
+                whether it was cut off, "heard nothing" when reported speech was never audible, and \
+                VoiceOver's sounds (a device's recording has its speech but not VoiceOver's sounds; \
+                audio_start hears those). runner_stop also stops a recording.
                 """,
             inputSchema: object([:])),
     ]
@@ -342,7 +346,9 @@ enum ToolCatalog {
         Tool(
             name: "audio_start",
             description: """
-                Experimental: start listening to what VoiceOver actually says and plays, on the \
+                Experimental: start listening to what VoiceOver actually says and plays, without a \
+                video (when recording is on, record_stop reports the same with a video, except \
+                VoiceOver's sounds on a device, which only this hears), on the \
                 Simulator or a connected device (never a microphone; on a device it records everything \
                 the phone plays, so the reply asks you to tell the user to turn on Do Not Disturb). The other tools report the text VoiceOver meant to \
                 say; listening also shows speech that was cut off or never heard, and VoiceOver's \
@@ -422,7 +428,7 @@ enum ToolCatalog {
             var response: String?
             if !result.isError, case .text(let text)? = result.content.first { response = text }
             await audio.log(label(name, arguments), started: started, response: response)
-            await recording.caption(started: started, finished: Date(), response: response)
+            await recording.caption(label(name, arguments), started: started, finished: Date(), response: response)
         }
         return result
     }

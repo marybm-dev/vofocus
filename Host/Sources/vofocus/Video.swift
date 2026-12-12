@@ -10,6 +10,9 @@ struct VideoCapture {
     let folder: URL
     let source: ScreenRecorder.Source
     let sound: Bool
+    /// With sound: matches VoiceOver's sounds in the videos (a SoundDetector, which
+    /// needs macOS 26), for the report of what was heard.
+    var detector: (any Sendable)?
     /// Set when starting with sound was slow, which usually means macOS is waiting on a
     /// permission prompt nobody answers (as on CI): the rest of the run has no sound.
     private let soundOff = Flag()
@@ -26,12 +29,36 @@ struct VideoCapture {
         let folder = URL(fileURLWithPath: path).standardizedFileURL
         if let device {
             note(ScreenRecorder.deviceNotice)
-            return VideoCapture(folder: folder, source: .device(device, runner: runner), sound: sound)
+            var capture = VideoCapture(folder: folder, source: .device(device, runner: runner), sound: sound)
+            if sound, #available(macOS 26, *),
+               let sounds = try? await SimulatorAudioSource.soundsFolder(iOSVersion: await DeviceAudioRecorder.iOSVersion(device)) {
+                capture.detector = try? SoundDetector(soundsFolder: sounds)
+            }
+            return capture
         }
         guard let udid = try await Shell.simulatorUDID(named: simulatorName) else {
             throw RuntimeError("--video: no iOS 27 Simulator named \"\(simulatorName)\".")
         }
-        return VideoCapture(folder: folder, source: .simulator(udid: udid), sound: sound)
+        var capture = VideoCapture(folder: folder, source: .simulator(udid: udid), sound: sound)
+        if sound, #available(macOS 26, *), let sounds = try? await SimulatorAudioSource.soundsFolder(simulator: udid) {
+            capture.detector = try? SoundDetector(soundsFolder: sounds)
+        }
+        return capture
+    }
+
+    /// With sound, what was actually heard at each step: the video's sound track,
+    /// transcribed and lined up with the steps, as `--audio` did. Saved as
+    /// `<scenario>.json` (and the sound as `<scenario>.wav`) beside the video.
+    func heard(_ scenario: Scenario, _ result: ScenarioResult, _ recording: ScreenRecording) async -> (any Sendable)? {
+        guard #available(macOS 26, *), sound else { return nil }
+        let fromDevice = if case .device = source { true } else { false }
+        guard let report = await AudioAnalysis.analyze(
+            recording, events: AudioCapture.events(result), detector: detector as? SoundDetector, title: scenario.name,
+            fromDevice: fromDevice) else { return nil }
+        let name = scenario.file?.deletingPathExtension().lastPathComponent ?? "scenario"
+        let json = folder.appending(path: "\(name).json")
+        do { try report.write(to: json) } catch { note("Couldn't write \(json.path): \(error)") }
+        return report
     }
 
     /// Runs `body` while recording, then saves the video and captions.

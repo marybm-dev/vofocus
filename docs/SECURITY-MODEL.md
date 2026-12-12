@@ -21,8 +21,9 @@ vulnerability, see [SECURITY.md](../SECURITY.md).
   parsing), pinned to one commit.
 - Screenshots are opt-in for the MCP server (`VOFOCUS_SCREENSHOTS=1`). VOFocus doesn't
   save them; they go to the agent, like the rest of a tool's response.
-- Recording audio is experimental and opt-in. Recordings stay on the Mac and are
-  transcribed on the Mac.
+- Reporting what VoiceOver was heard saying is experimental and opt-in: it comes from a
+  screen recording's sound track (`--video-sound`, or `record_stop` with
+  `VOFOCUS_RECORDING=1`), or from recording audio alone (`--audio`, `audio_start`). Recordings stay on the Mac and are transcribed on the Mac.
 - Screen recording is opt-in: `VOFOCUS_RECORDING=1` for the MCP server, `--video` for
   `vofocus run`. Videos stay on the Mac until you delete them (or a CI job uploads
   them); the agent gets their paths. `--video` records no sound unless `--video-sound`.
@@ -178,7 +179,7 @@ security design.
 | `xcodebuild` log (build and test output, including signing errors, which can name the team) | Same build folder | Previous run kept |
 | Runner pid file | Same build folder | While `runner.sh` runs |
 | Scenario results, JUnit | Printed, or the file you name | Until you delete it |
-| Audio recordings (WAV) and timelines (JSON), only with `--audio` or `audio_start` | The folder you name, or `<build>/audio/` for the MCP server | Until you delete them |
+| Audio recordings (WAV) and timelines (JSON) of what was heard: a recording's sound track as `<scenario>.wav` or `screen.wav` beside the video (`--video-sound`, `record_stop`), or `--audio` and `audio_start` | Beside the video; or the folder you name, or `<build>/audio/` for `audio_start` | Until you delete them |
 | Screenshots (JPEG), only with `VOFOCUS_SCREENSHOTS=1` | Not saved: returned to the agent in the tool response | As long as the agent's conversation keeps them |
 | Screen recordings (video with sound, `screen.mp4`) and captions of what VoiceOver said (`screen.vtt`), only with `VOFOCUS_RECORDING=1` | `<build>/recordings/<date-time>/`; the agent gets the paths | Until you delete them |
 | Scenario videos (`<scenario>.mp4`, without sound unless `--video-sound`) and captions (`<scenario>.vtt`), only with `vofocus run --video` | The folder you name (in CI, usually uploaded as artifacts) | Until you delete them |

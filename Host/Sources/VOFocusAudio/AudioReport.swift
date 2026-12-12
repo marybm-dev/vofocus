@@ -1,3 +1,4 @@
+@preconcurrency import AVFoundation
 import Foundation
 
 /// Something that happened while listening (a scenario step, or an MCP tool call),
@@ -116,7 +117,7 @@ public enum AudioAnalysis {
             audible = (try? SoundDetector.audibleStretches(in: file, excluding: sounds)) ?? []
         }
         if recording.speech != nil, words.isEmpty, sounds.isEmpty, audible.isEmpty, events.count > 1 {
-            notes.append(recording.fromDevice ? AudioAnalysis.silentDevice : AudioAnalysis.silentSimulator)
+            notes.append(recording.silentHint ?? (recording.fromDevice ? AudioAnalysis.silentDevice : AudioAnalysis.silentSimulator))
         }
         let windows = events.map {
             StepWindow(label: $0.label, start: $0.started.timeIntervalSince(recording.started),
@@ -128,6 +129,42 @@ public enum AudioAnalysis {
             speechFile: recording.speech?.lastPathComponent, soundsFile: recording.sounds?.lastPathComponent,
             steps: AudioTimeline.steps(windows, words: words, sounds: sounds, audible: audible, end: end),
             words: words, sounds: sounds, notes: notes)
+    }
+}
+
+@available(macOS 26, *)
+extension AudioAnalysis {
+    static let silentBroadcast = """
+        The recording is silent. If VoiceOver spoke, check that the device isn't playing to \
+        Bluetooth headphones or a car, and that its Ring/Silent switch or Silent Mode isn't \
+        muting VoiceOver.
+        """
+
+    /// What was heard in a screen recording with sound, lined up with `events`: the
+    /// video's sound track is copied to `<name>.wav` beside it, then transcribed and
+    /// matched like any audio recording. Nil when the video has no sound track.
+    public static func analyze(
+        _ screen: ScreenRecording, events: [AudioEvent], detector: SoundDetector?, title: String, fromDevice: Bool
+    ) async -> AudioReport? {
+        guard let video = screen.video, let started = screen.started else { return nil }
+        let asset = AVURLAsset(url: video)
+        guard let duration = try? await asset.load(.duration),
+              let tracks = try? await asset.loadTracks(withMediaType: .audio), !tracks.isEmpty else { return nil }
+        let wav = video.deletingPathExtension().appendingPathExtension("wav")
+        var notes: [String] = []
+        var speech: URL? = wav
+        do {
+            try await ScreenRecorder.mix([video], from: 0, duration: duration, into: wav)
+        } catch {
+            notes.append("Couldn't copy the video's sound to analyze it (\(error)).")
+            speech = nil
+        }
+        // The sound track mixes VoiceOver's speech and sounds, as a device's audio does.
+        let recording = AudioRecording(
+            started: started, stopped: started.addingTimeInterval(duration.seconds), folder: video.deletingLastPathComponent(),
+            speech: speech, sounds: speech, notes: notes, fromDevice: fromDevice,
+            silentHint: fromDevice ? silentBroadcast : nil)
+        return await analyze(recording, events: events, detector: detector, title: title)
     }
 }
 

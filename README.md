@@ -126,9 +126,9 @@ It notices when that happens and says so in its tool results.
 | `vo_navigation_style` | Read VoiceOver's Navigation Style, or set it to flat or grouped (changes the device's Settings) |
 | `vo_speech` | What VoiceOver said, or wait until it says something (programmatic focus) |
 | `ui_tree`, `ui_tap`, `ui_type` | The UI as a compact outline, off-screen elements included (narrow it to one section, some text or a type, or a few levels; the keyboard and the text inside a labeled row are left out, and very long runs are shortened); plain XCUI actions |
-| `audio_start`, `audio_report` | Experimental: what VoiceOver actually said and played after each call ([below](#hear-what-voiceover-says-experimental)) |
+| `audio_start`, `audio_report` | Experimental: what VoiceOver actually said and played after each call, without a video ([below](#hear-what-voiceover-says-experimental)) |
 | `screenshot` | Opt-in (`VOFOCUS_SCREENSHOTS=1`): a picture of the screen, with VoiceOver's Caption Panel showing what it's saying ([below](#screenshots-and-videos)) |
-| `record_start`, `record_stop` | Opt-in (`VOFOCUS_RECORDING=1`): a video of the screen with sound, and captions of what VoiceOver said ([below](#screenshots-and-videos)) |
+| `record_start`, `record_stop` | Opt-in (`VOFOCUS_RECORDING=1`): a video of the screen with sound, captions of what VoiceOver said, and what was actually heard after each call ([below](#screenshots-and-videos)) |
 
 A typical check: `runner_start` → `app_launch` (with launch arguments that open the
 screen) → `vo_focus` on the trigger → `vo_activate` → `vo_speech` with `contains` →
@@ -239,8 +239,8 @@ GitHub-hosted runners, the rest of the run continues without sound.
   same MP4; macOS asks once for permission to record system audio, as for audio.
 - **Device:** over the cable or Wi-Fi, through VOFocus's broadcast extension (ReplayKit),
   which is in the runner app only while recording is on. It holds everything the device
-  shows and the sound every app plays, VoiceOver included, whatever the volume; never the
-  microphone. Turn on Do Not Disturb first. To start, the runner opens iOS's screen
+  shows and the sound every app plays, whatever the volume: VoiceOver's speech, though not
+  its sounds; never the microphone. Turn on Do Not Disturb first. To start, the runner opens iOS's screen
   sharing sheet and presses Start Sharing, coming to the front for a moment, and iOS
   shows its recording indicator until the recording stops. The Mac then copies the video
   with `devicectl`, deletes it on the device, and trims off the start and the end. No
@@ -252,20 +252,26 @@ with `VOFOCUS_RECORDING=1` screen recordings.
 
 ## Hear what VoiceOver says (experimental)
 
-The runner reports what VoiceOver *meant* to say. With audio on, VOFocus also
-reports what was actually heard at each step: speech that was cut off or never audible,
-and VoiceOver's sounds (the boundary "bonk", focus moves, screen changes).
+The runner reports what VoiceOver *meant* to say. A recording with sound also reports
+what was actually heard at each step: speech that was cut off or never audible, and
+VoiceOver's sounds (the boundary "bonk", focus moves, screen changes).
 
 ```sh
-vofocus run scenarios/ --audio audio/        # per-step report, WAV files, JSON timeline
+vofocus run scenarios/ --video videos/ --video-sound   # video, captions, and what was heard
 ```
 
-Agents use `audio_start`, then any tools, then `audio_report`. No microphone is
-recorded, and speech is transcribed on the Mac. On the Simulator it records only
-VoiceOver's processes and needs the macOS system audio permission. On a device (USB) it
-records everything the phone plays, so turn on Do Not Disturb; it needs the macOS camera
-permission, though no camera is used. See [docs/AUDIO.md](docs/AUDIO.md) for example
-output, details and limits.
+`vofocus run` prints what was heard under each scenario and saves `<scenario>.wav` and a
+JSON timeline beside the video. For agents, with `VOFOCUS_RECORDING=1`, `record_stop`
+reports what was heard after each tool call. No microphone is recorded, and speech is
+transcribed on the Mac. On the Simulator, macOS asks once for permission to record
+system audio; on a device, the broadcast records the sound apps play
+([Screenshots and videos](#screenshots-and-videos)). See [docs/AUDIO.md](docs/AUDIO.md)
+for example output, details and limits.
+
+`--audio <folder>`, and the `audio_start` and `audio_report` tools, report the same
+without a video. On a device they need a cable and the macOS camera permission, and
+they're the only way to hear VoiceOver's sounds there: a device's recording (ReplayKit)
+has VoiceOver's speech but not its sounds.
 
 ## The runner
 

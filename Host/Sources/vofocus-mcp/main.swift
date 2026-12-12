@@ -93,10 +93,12 @@ let instructions = """
     to…" after a label) isn't in ui_tree or anywhere else XCUI can read: on a device only \
     audio hears it whole.
 
-    To hear what VoiceOver actually says and plays, on the Simulator or a device connected \
-    by USB (experimental, a few seconds slower), wrap the calls you care about in \
-    audio_start and audio_report. On a device it records everything the phone plays, so \
-    audio_start asks you to have the user turn on Do Not Disturb.
+    To hear what VoiceOver actually says and plays (experimental, a few seconds slower), wrap \
+    the calls you care about in record_start and record_stop when recording is on: \
+    record_stop reports what was heard after each call, with a video. Otherwise, or for \
+    VoiceOver's sounds on a device (which a device's recording doesn't have), use \
+    audio_start and audio_report (on a device they need a cable). Both record everything \
+    the device plays, so the reply asks you to have the user turn on Do Not Disturb.
     """
 
 /// Writes one message per line; an actor so concurrent replies don't interleave.

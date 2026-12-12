@@ -224,6 +224,8 @@ def main():
             check("record_stop saves a video", not is_error and video and os.path.getsize(video.group(1)) > 10_000, text)
             check("and captions of what VoiceOver said",
                   captions and "-->" in pathlib.Path(captions.group(1).strip()).read_text(), text)
+            check("and what was heard after each call",
+                  "Heard" in text and re.search(r"heard \".*(static|order|one|two|three)", text, re.I) is not None, text)
             if video:
                 shutil.rmtree(pathlib.Path(video.group(1)).parent, ignore_errors=True)
 

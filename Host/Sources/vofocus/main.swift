@@ -35,15 +35,18 @@ let usage = """
       --retries <number>       run: rerun a failed scenario up to this many times
                                (a scenario's own `retries` wins if higher)
       --junit <file>           run: write a JUnit XML report, for CI
-      --audio <folder>         run, experimental: record VoiceOver's speech and sounds
-                               on the Simulator or a device (never a microphone) and report
-                               what was heard at each step. Saves WAV files and a
-                               JSON timeline per scenario in the folder
+      --audio <folder>         run, experimental: record VoiceOver's speech and sounds,
+                               without a video, and report what was heard at each step.
+                               --video-sound reports the same with a video, except
+                               VoiceOver's sounds on a device, which only --audio (by
+                               cable) hears
       --video <folder>         run: record a video of each scenario, with captions
                                (WebVTT) of what VoiceOver said at each step, into the
                                folder. VoiceOver's Caption Panel is on for the run. No
                                sound, so it needs no macOS permission (as in CI)
-      --video-sound            run: give the videos VoiceOver's speech and sounds. On
+      --video-sound            run: give the videos VoiceOver's speech and sounds, and
+                               report what was actually heard at each step (experimental:
+                               <scenario>.wav and a JSON timeline beside the video). On
                                the Simulator, macOS asks once for permission to record
                                system audio. On a device, videos come from VOFocus's
                                broadcast extension, over the cable or Wi-Fi, and iOS
@@ -432,6 +435,7 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
         result = ScenarioResult(scenario: result.scenario, steps: result.steps, seconds: result.seconds,
                                 skipped: nil, attempts: attempts, started: result.started)
         if interrupted.isSet { break }
+        if heard == nil, let video, let recorded { heard = await video.heard(scenario, result, recorded) }
         Report.print(result)
         if let report = heard as? AudioReport { report.print(for: result) }
         recorded?.print()

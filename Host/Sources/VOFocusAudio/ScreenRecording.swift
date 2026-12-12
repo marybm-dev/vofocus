@@ -5,6 +5,8 @@ import VOFocusKit
 /// A finished screen recording: the video (with sound) and its captions.
 public struct ScreenRecording: Sendable {
     public let video: URL?
+    /// The moment the video's time zero shows; captions count from here.
+    public let started: Date?
     /// WebVTT subtitles of what VoiceOver said, from the tools' responses. Nil when
     /// nothing was said.
     public let captions: URL?
@@ -99,7 +101,8 @@ public actor ScreenRecorder {
             let file = folder.appending(path: "\(name).vtt")
             if (try? vtt.write(to: file, atomically: true, encoding: .utf8)) != nil { captionsFile = file }
         }
-        return ScreenRecording(video: video, captions: captionsFile, seconds: seconds, bytes: bytes, notes: notes)
+        return ScreenRecording(video: video, started: videoStarted, captions: captionsFile, seconds: seconds, bytes: bytes,
+                               notes: notes)
     }
 
     // MARK: - Simulator

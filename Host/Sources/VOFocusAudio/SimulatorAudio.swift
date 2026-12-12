@@ -90,9 +90,13 @@ public struct AudioRecording: Sendable {
     public let notes: [String]
     /// Recorded from a connected device rather than the Simulator.
     public let fromDevice: Bool
+    /// What to say if the recording is silent, when it isn't the usual reason for its
+    /// source (a screen recording's sound track).
+    public let silentHint: String?
 
     public init(
-        started: Date, stopped: Date, folder: URL, speech: URL?, sounds: URL?, notes: [String], fromDevice: Bool = false
+        started: Date, stopped: Date, folder: URL, speech: URL?, sounds: URL?, notes: [String], fromDevice: Bool = false,
+        silentHint: String? = nil
     ) {
         self.started = started
         self.stopped = stopped
@@ -101,11 +105,12 @@ public struct AudioRecording: Sendable {
         self.sounds = sounds
         self.notes = notes
         self.fromDevice = fromDevice
+        self.silentHint = silentHint
     }
 
     public func adding(note: String) -> AudioRecording {
         AudioRecording(started: started, stopped: stopped, folder: folder, speech: speech, sounds: sounds, notes: notes + [note],
-                       fromDevice: fromDevice)
+                       fromDevice: fromDevice, silentHint: silentHint)
     }
 }
 
