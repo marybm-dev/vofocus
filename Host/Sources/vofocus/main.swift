@@ -392,6 +392,7 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
                                                device: manager.configuration.device, runner: try await manager.client())
     }
 
+    var warmedUp = false
     for scenario in scenarios {
         if interrupted.isSet { break }
         if scenario.deviceOnly && !onDevice {
@@ -411,6 +412,10 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
             Report.print(missing)
             results.append(missing)
             continue
+        }
+        if !warmedUp {
+            warmedUp = true
+            if await manager.launchedRunner { await warmUp(scenario, runner: try await manager.client()) }
         }
         var attempts = 0
         var result: ScenarioResult
@@ -442,6 +447,29 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
         results.append(result)
     }
     return results
+}
+
+/// On a runner this run just started, VoiceOver can take minutes to work on a slow CI
+/// Simulator: launches take most of a minute and its first moves say nothing (seen on
+/// GitHub-hosted runners for about 5 minutes). Before the first scenario, this launches
+/// its app and moves VoiceOver until it speaks, for up to 6 minutes, so the scenario's
+/// retries aren't spent waiting. Elsewhere the first try works and costs a few seconds.
+func warmUp(_ scenario: Scenario, runner: RunnerClient) async {
+    let clock = ContinuousClock()
+    let start = clock.now
+    var tries = 0
+    while clock.now - start < .seconds(360), !interrupted.isSet {
+        tries += 1
+        if (try? await runner.launch(bundleId: scenario.bundleId, arguments: scenario.arguments,
+                                     environment: scenario.environment)) != nil,
+           let moved = try? await runner.move("next"), !moved.utterance.isEmpty {
+            if tries > 1 { note("VoiceOver is ready (\(Int((clock.now - start).components.seconds)) s, \(tries) tries).") }
+            return
+        }
+        if tries == 1 { note("Waiting for VoiceOver to start speaking…") }
+        try? await Task.sleep(for: .seconds(5))
+    }
+    note("VoiceOver still wasn't speaking after 6 minutes; running the scenarios anyway.")
 }
 
 func recordCommand(_ options: Options) async throws -> Int32 {

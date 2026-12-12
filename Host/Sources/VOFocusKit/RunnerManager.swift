@@ -109,6 +109,8 @@ public actor RunnerManager {
     /// The device's volume before this manager lowered it, put back at stop.
     private var originalVolume: Double?
     public private(set) var volumeChecked = false
+    /// Whether this manager started the runner (rather than attaching to one already up).
+    public var launchedRunner: Bool { process != nil }
     /// Whether this runner has turned the Caption Panel on (or found it on).
     public private(set) var captionPanelChecked = false
     /// Whether the runner found VoiceOver already on when it started (read once).
