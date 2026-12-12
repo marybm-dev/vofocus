@@ -1,0 +1,15 @@
+name: "A combined card is one stop; fragments take one stop each"
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "patterns-grouping"]
+steps:
+  - landing: "Grouping Heading"
+  - walk:
+      - "Grouping Heading"
+      - "Good Heading"
+      - "Bike 12, Dock 4, Battery full"   # verify
+      - "Bad Heading"
+      - "Bike 31"
+      - "Dock 9"
+      - "Battery low"

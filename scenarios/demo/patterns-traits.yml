@@ -1,0 +1,16 @@
+name: "A heading and a button keep their traits; look-alike text has none"
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "patterns-traits"]
+steps:
+  - landing: "Traits Heading"
+  - walk:
+      - "Traits Heading"
+      - "Good Heading"
+      - "Fern Care Heading"
+      - "Mist Fern Button"
+      - "Bad Heading"
+      # Bold text and a tap gesture: the words alone, no Heading or Button.
+      - "/^Cactus Care$/"           # verify
+      - "/^Repot Cactus$/"          # verify

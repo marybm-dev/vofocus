@@ -296,6 +296,13 @@ order deterministic. Every focus change is logged to `os.log` (subsystem
 | `sections` | Two headings read alike, a long way to the top, and a row with three custom actions |
 | `nested` | Containers at different depths: sibling cards, a strip, and a section holding two lists; `-VOHeadings YES` puts a heading in each, for checking the Headings rotor |
 | `alike` | Neighbors whose speech starts the same way (a "Search" label above a "Search" field, two "Store Hours" headings), which a walk must keep apart |
+| `patterns-labels` | Good and bad: an icon-only button with an accessibility label ("Log Watering Button") and without one ("Button") |
+| `patterns-traits` | Good and bad: a heading and a button with their traits, and the same look as plain text with no traits |
+| `patterns-decorative` | Good and bad: a decorative image hidden with `Image(decorative:)`, and exposed, an extra stop read by its asset name |
+| `patterns-grouping` | Good and bad: a card combined into one element ("Bike 12, Dock 4, Battery full"), and left as three fragments |
+| `patterns-sort` | Good and bad: a row read in logical order with `accessibilitySortPriority` (task, then time), and in visual order (time first) |
+| `patterns-value` | Good and bad: a custom checkbox that says it's on with `accessibilityValue`, and one that only shows it |
+| `patterns-hint` | Good and bad: a button whose result isn't obvious ("End Ride"), with a hint that says what it does and without one |
 
 ## Checking a new iOS version
 

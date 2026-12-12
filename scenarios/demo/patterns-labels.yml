@@ -1,0 +1,14 @@
+name: "An icon-only button is read by its label; without one, only as Button"
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "patterns-labels"]
+steps:
+  - landing: "Labels Heading"
+  - walk:
+      - "Labels Heading"
+      - "Good Heading"
+      - "Log Watering Button"
+      - "Bad Heading"
+      # No label: nothing but the trait.
+      - "/^Button$/"                # verify

@@ -1,0 +1,17 @@
+name: "Sort priority reads a row's task before its time; without it, the layout wins"
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "patterns-sort"]
+steps:
+  - landing: "Reading Order Heading"
+  - walk:
+      - "Reading Order Heading"
+      - "Good Heading"
+      # The task has the higher accessibilitySortPriority, so it comes first.
+      - "Water the ferns"           # verify
+      - "8:00 AM"                   # verify
+      - "Bad Heading"
+      # No priorities: the order on screen, time first.
+      - "6:00 PM"                   # verify
+      - "Feed the orchid"

@@ -1,0 +1,14 @@
+name: "A button with a hint says what it does; one without says only its label"
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "patterns-hint"]
+steps:
+  - landing: "Hints Heading"
+  - walk:
+      - "Hints Heading"
+      - "Good Heading"
+      # VoiceOver speaks the hint after a pause; speech capture includes it.
+      - "End Ride Button Locks the bike at this dock"   # verify
+      - "Bad Heading"
+      - '/^Swap Button\.?$/'                            # verify
