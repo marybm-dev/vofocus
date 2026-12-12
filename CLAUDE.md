@@ -37,6 +37,9 @@ off. An undocumented change can block someone's review. This is step 2 of
 - Follow docs/RELEASING.md. Test the installed copy from outside the checkout (inside
   it, the CLI prefers the checkout).
 - Push and release only when the maintainer has said to.
+- Reference issues in commits ("(#12)"). When a release ships, close the issues it fixes
+  and comment on the ones it partly addresses (step 7 of docs/RELEASING.md), so the
+  milestone always shows what's done.
 
 ## Before calling something a VOFocus bug
 

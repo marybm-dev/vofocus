@@ -54,6 +54,11 @@ In the steps below, `X.Y.Z` is the new version and `vX.Y.Z` its tag.
       brew test vofocus && brew audit --strict vofocus
       ```
 
+7. Update the issues: close each issue the release fixes with a comment linking the
+   release ("Fixed in vX.Y.Z: <release URL>"), and comment on issues it only partly
+   addresses with what's done and what's left. Check the milestone's open issues match
+   what's still to do.
+
 ## Not done yet: bottles
 
 - Build bottles (prebuilt binaries) in a GitHub Actions workflow on each tag, so
