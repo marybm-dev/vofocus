@@ -107,7 +107,10 @@ security design.
     25% (`VOFOCUS_VOLUME`; `keep` turns this off) at `runner_start` if it's louder,
     and back up when the runner stops or the MCP session ends; `vofocus run --device`
     does the same for the run. The levels go in the runner log and, as percentages, to
-    the agent or the terminal. It does nothing on the Simulator.
+    the agent or the terminal. It presses them only while VoiceOver is on (a lowering
+    asked for earlier waits until then), and on an iPad only when the iPad is upright in
+    portrait, since iPadOS swaps the buttons in other orientations. It does nothing on
+    the Simulator.
   - Change VoiceOver's **Navigation Style** (flat or grouped) by driving the Settings
     app. The setting persists, so the CLI and MCP server remember the original and
     put it back when the runner stops, when the MCP session ends, and on Ctrl-C.

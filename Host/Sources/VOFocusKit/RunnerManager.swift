@@ -700,8 +700,17 @@ public actor RunnerManager {
     public func lowerVolume(to level: Double) async throws -> String? {
         volumeChecked = true
         let result = try await client().volume(set: level, onlyLower: true)
+        if let reason = result.skipped {
+            return "Left the device's volume as it is: \(reason)."
+        }
         guard let previous = result.previous, let now = result.level, now < previous - 0.001 else { return nil }
         if originalVolume == nil { originalVolume = previous }
+        if result.waitsForVoiceOver == true {
+            return """
+                Lowering the device's volume from \(Self.percent(previous)) to \(Self.percent(now)) once VoiceOver is on \
+                (VOFOCUS_VOLUME); it's put back when VOFocus is done.
+                """
+        }
         return """
             Lowered the device's volume from \(Self.percent(previous)) to \(Self.percent(now)) while testing \
             (VOFOCUS_VOLUME); it's put back when VOFocus is done.
@@ -715,6 +724,9 @@ public actor RunnerManager {
         originalVolume = nil
         do {
             let result = try await client().volume(set: original)
+            if let reason = result.skipped {
+                return "Couldn't put the device's volume back up to \(Self.percent(original)): \(reason). Turn it up by hand."
+            }
             return "Put the device's volume back to \(Self.percent(result.level ?? original))."
         } catch {
             return "Couldn't put the device's volume back to \(Self.percent(original)) (\(error))."

@@ -30,7 +30,7 @@ public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
 
     /// What to tell someone before recording a device.
     public static let notice = """
-        Recording everything the iPhone plays over USB (not its microphone): turn on Do Not \
+        Recording everything the device plays over USB (not its microphone): turn on Do Not \
         Disturb on the phone so notifications and other apps aren't recorded. The phone's \
         speaker is silent while recording.
         """
@@ -41,7 +41,7 @@ public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
         if AVCaptureDevice.authorizationStatus(for: .video) == .authorized { return }
         guard await AVCaptureDevice.requestAccess(for: .video) else {
             throw SimulatorAudioError("""
-                macOS didn't allow camera access, which it requires to record an iPhone's audio \
+                macOS didn't allow camera access, which it requires to record a device's audio \
                 over USB (the Mac's camera isn't used). Allow it in System Settings > Privacy & \
                 Security > Camera for the app running VOFocus (such as Terminal), then run again.
                 """)
@@ -68,7 +68,7 @@ public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
         // so whatever happens next is recorded.
         let deadline = Date().addingTimeInterval(5)
         while !writer.receiving && Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
-        if !writer.receiving { notes.append("The iPhone's audio took over 5 s to start; the beginning may be missing.") }
+        if !writer.receiving { notes.append("The device's audio took over 5 s to start; the beginning may be missing.") }
     }
 
     public func waitUntilQuiet(quiet: Double, limit: Double) async {
@@ -77,7 +77,7 @@ public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
             if writer?.secondsSinceHeard.map({ $0 >= quiet }) ?? true { return }
             try? await Task.sleep(for: .milliseconds(200))
         }
-        notes.append("The iPhone was still playing audio \(Int(limit)) s after the last step; the recording stops there.")
+        notes.append("The device was still playing audio \(Int(limit)) s after the last step; the recording stops there.")
     }
 
     public func stop() -> AudioRecording {

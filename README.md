@@ -198,7 +198,11 @@ buttons, and turn it back up at `runner_stop` or the end of the run. Set
 `VOFOCUS_VOLUME` to another percent, or to `keep` to leave the volume alone. iOS
 doesn't tell the runner the volume after it starts, so VOFocus reads it once and counts
 the presses each way; if someone changes the volume during a run, it ends up that much
-off. On the Simulator, which plays through the Mac, it does nothing.
+off. The buttons change the volume VoiceOver speaks at only while VoiceOver is on (with
+it off they can change the ringer), so VOFocus lowers it once VoiceOver is on, and
+VoiceOver's first words come at the old volume. An iPad swaps its volume buttons to
+match how it's held, so VOFocus only presses them on an iPad standing upright in
+portrait; held any other way, or lying flat, its volume is left as it is. On the Simulator, which plays through the Mac, it does nothing.
 
 ## Screenshots and videos
 

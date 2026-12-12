@@ -188,6 +188,12 @@ extension RunnerClient {
         /// Nil where the runner can't read or press the volume (the Simulator).
         public let previous: Double?
         public let level: Double?
+        /// Why the volume was left as it is: on an iPad held other than upright in
+        /// portrait, the volume buttons may be swapped.
+        public let skipped: String?
+        /// VoiceOver is off, so `level` is set once it's on: with it off, the volume
+        /// buttons can change the ringer instead.
+        public let waitsForVoiceOver: Bool?
     }
 
     /// Presses the device's volume buttons until it's about `level` (0 to 1);

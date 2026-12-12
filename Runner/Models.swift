@@ -64,6 +64,11 @@ struct VolumeResult: Encodable {
     /// Nil where the runner can't read or press the volume (the Simulator).
     let previous: Double?
     let level: Double?
+    /// Why the volume was left as it is, when the buttons might not do what they say.
+    var skipped: String? = nil
+    /// VoiceOver is off, so `level` is set once it's on: with it off, the buttons would
+    /// change the ringer instead.
+    var waitsForVoiceOver: Bool? = nil
 }
 
 struct CaptionPanelResult: Encodable {
