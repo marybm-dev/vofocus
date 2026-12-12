@@ -70,7 +70,7 @@ public actor ScreenRecorder {
     public func start() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // A retry records again under the same name.
-        for ext in ["mp4", "mov", "vtt"] { try? FileManager.default.removeItem(at: folder.appending(path: "\(name).\(ext)")) }
+        for ext in ["mp4", "vtt"] { try? FileManager.default.removeItem(at: folder.appending(path: "\(name).\(ext)")) }
         switch source {
         case .simulator(let udid): try await startSimulator(udid)
         case .device(_, let runner): try await startDevice(runner)

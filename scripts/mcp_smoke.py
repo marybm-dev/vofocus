@@ -134,7 +134,8 @@ def main():
             time.sleep(5)
             text, is_error = client.tool("runner_status")
         check(f"runner ready ({int(time.time() - started)} s)", text.startswith("ready"), text)
-        lowered = "Lowered the device's volume" in text
+        # "Lowered ..." or, when VoiceOver is still off, "Lowering ... once VoiceOver is on".
+        lowered = "Lowered the device's volume" in text or "Lowering the device's volume" in text
         check("the volume step didn't fail", "Couldn't lower" not in text, text)
         if not os.environ.get("VOFOCUS_DEVICE"):
             check("the Simulator's volume is left alone", not lowered, text)

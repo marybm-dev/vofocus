@@ -83,7 +83,7 @@ public struct AudioRecording: Sendable {
     public let folder: URL
     /// Nil when VoiceOver said nothing.
     public let speech: URL?
-    /// Nil when nothing played. On a device, the same file as `speech`: the phone's
+    /// Nil when nothing played. On a device, the same file as `speech`: the device's
     /// output arrives mixed.
     public let sounds: URL?
     /// Problems while recording, and why it stopped if not on request.

@@ -73,7 +73,7 @@ public enum DeviceCheck {
         if !found.developerMode {
             problems.append("""
                 Developer Mode is off on \(found.name): turn it on in Settings > Privacy & Security > \
-                Developer Mode (the phone restarts).
+                Developer Mode (the device restarts).
                 """)
         }
         guard problems.isEmpty else { return problems }

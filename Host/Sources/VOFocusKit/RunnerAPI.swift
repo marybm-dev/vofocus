@@ -176,8 +176,7 @@ extension RunnerClient {
     public struct Status: Decodable, Sendable {
         public let voiceOver: Bool
         /// VoiceOver was on before the runner started, so stopping leaves it on.
-        /// Nil from a runner older than 0.4.1.
-        public let voiceOverAtStart: Bool?
+        public let voiceOverAtStart: Bool
     }
 
     public func status() async throws -> Status {
@@ -189,7 +188,9 @@ extension RunnerClient {
         public let previous: Double?
         public let level: Double?
         /// Why the volume was left as it is: on an iPad held other than upright in
-        /// portrait, the volume buttons may be swapped.
+        /// portrait, the volume buttons may be swapped; and with VoiceOver off, a raise
+        /// (putting the volume back) is skipped because the buttons can change the
+        /// ringer instead.
         public let skipped: String?
         /// VoiceOver is off, so `level` is set once it's on: with it off, the volume
         /// buttons can change the ringer instead.

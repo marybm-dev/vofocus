@@ -74,7 +74,7 @@ enum ToolCatalog {
             description: """
                 Stop recording and save the video and captions. Returns their paths, the length and \
                 the size; give the user the video's path. It also reports what was actually heard \
-                after each tool call (experimental), as audio_report did: the transcribed speech, \
+                after each tool call (experimental), the same report audio_report gives: the transcribed speech, \
                 whether it was cut off, "heard nothing" when reported speech was never audible, and \
                 VoiceOver's sounds (a device's recording has its speech but not VoiceOver's sounds; \
                 audio_start hears those). runner_stop also stops a recording.
@@ -146,9 +146,10 @@ enum ToolCatalog {
             name: "app_launch",
             description: """
                 Launch or relaunch an app with VoiceOver on. Use launch arguments or environment to \
-                open the screen under test directly. Returns `utterance`, where VoiceOver landed, \
-                only for the first launch of a runner; after that it's null because VoiceOver doesn't \
-                speak on a relaunch, though focus still starts on the first element. `wasRunning` \
+                open the screen under test directly. Returns `utterance`, where VoiceOver landed. \
+                On iOS 27.0 that's only for the first launch of a runner; after that it's null \
+                because VoiceOver doesn't speak on a relaunch, though focus still starts on the \
+                first element. `wasRunning` \
                 says whether the app was already open; if it wasn't, app_terminate it when you're \
                 done to leave the device as you found it. Launching restarts the app; with \
                 relaunch: false a running app comes to the front as it is instead, on the screen \
@@ -350,13 +351,13 @@ enum ToolCatalog {
                 video (when recording is on, record_stop reports the same with a video, except \
                 VoiceOver's sounds on a device, which only this hears), on the \
                 Simulator or a connected device (never a microphone; on a device it records everything \
-                the phone plays, so the reply asks you to tell the user to turn on Do Not Disturb). The other tools report the text VoiceOver meant to \
+                the device plays, so the reply asks you to tell the user to turn on Do Not Disturb). The other tools report the text VoiceOver meant to \
                 say; listening also shows speech that was cut off or never heard, and VoiceOver's \
                 sounds (the boundary bonk, focus moves, screen changes). Opt-in because audio_report \
                 waits for VoiceOver to finish and transcribes, which takes a few seconds. Start it \
                 after runner_start, use the other tools, then call audio_report. macOS asks once for \
                 permission to record system audio (Simulator), or for camera access, which it \
-                requires to record an iPhone over USB (the Mac's camera isn't used).
+                requires to record a device over USB (the Mac's camera isn't used).
                 """,
             inputSchema: object([
                 "maxMinutes": prop("number", "Stop listening after this many minutes if audio_report isn't called (default 10)"),
@@ -658,8 +659,9 @@ enum ToolCatalog {
         return text(response.text)
     }
 
-    /// With screenshots or recording on, turns the Caption Panel on the first time the runner is
-    /// ready, before any app is open, so the Settings trip doesn't interrupt a check.
+    /// The first time the runner is ready, before any app is open: notes if VoiceOver was
+    /// already on, lowers a device's volume (VOFOCUS_VOLUME), and with screenshots or
+    /// recording on turns the Caption Panel on, so the Settings trip doesn't interrupt a check.
     private static func withCaptionPanel(
         _ result: CallTool.Result, state: RunnerManager.State, manager: RunnerManager
     ) async -> CallTool.Result {

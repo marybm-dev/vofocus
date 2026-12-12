@@ -96,9 +96,9 @@ public enum AudioAnalysis {
     static let silentDevice = """
         The recording is silent. If VoiceOver spoke, check that the app running VOFocus has \
         Camera access (System Settings > Privacy & Security > Camera; recording a device \
-        over USB counts as a camera) and that the phone isn't playing to Bluetooth \
+        over USB counts as a camera) and that the device isn't playing to Bluetooth \
         headphones or a car. If the runner also stopped right after audio_start, restart \
-        the phone and plug it back in; see docs/AUDIO.md.
+        the device and plug it back in; see docs/AUDIO.md.
         """
 
     /// Finds the sounds, transcribes the speech and lines both up with `events`.

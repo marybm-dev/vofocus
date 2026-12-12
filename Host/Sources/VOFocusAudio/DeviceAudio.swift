@@ -3,16 +3,16 @@ import CoreMediaIO
 import Foundation
 import VOFocusKit
 
-/// Records a connected iPhone's audio output over USB, the way QuickTime's iPhone
-/// recording does (CoreMediaIO screen-capture devices). It's the phone's own output,
-/// not a microphone, but it is everything the phone plays: notifications and other
-/// apps too, which is why VOFocus suggests Do Not Disturb. The phone's speaker is
-/// silent while recording.
+/// Records a connected iPhone's or iPad's audio output over USB, the way QuickTime's
+/// device recording does (CoreMediaIO screen-capture devices). It's the device's own
+/// output, not a microphone, but it is everything the device plays: notifications and
+/// other apps too, which is why VOFocus suggests Do Not Disturb. The device's speaker
+/// is silent while recording.
 ///
-/// macOS files an iPhone's capture stream under camera permission, as it does for
+/// macOS files a device's capture stream under camera permission, as it does for
 /// QuickTime, and asks once for the app running VOFocus; the Mac's camera isn't used.
 /// Microphone permission isn't needed (tested: with camera allowed and microphone
-/// denied, the phone's audio comes through; with only microphone access it doesn't).
+/// denied, the device's audio comes through; with only microphone access it doesn't).
 public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
     private let device: String
     private let url: URL
@@ -31,7 +31,7 @@ public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
     /// What to tell someone before recording a device.
     public static let notice = """
         Recording everything the device plays over USB (not its microphone): turn on Do Not \
-        Disturb on the phone so notifications and other apps aren't recorded. The phone's \
+        Disturb on the device so notifications and other apps aren't recorded. The device's \
         speaker is silent while recording.
         """
 
@@ -90,7 +90,7 @@ public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
                               speech: file, sounds: file, notes: notes, fromDevice: true)
     }
 
-    /// Finds the iPhone among the capture devices, by name; a UDID is looked up first.
+    /// Finds the device among the capture devices, by name; a UDID is looked up first.
     static func captureDevice(matching device: String) async throws -> AVCaptureDevice {
         var address = CMIOObjectPropertyAddress(
             mSelector: CMIOObjectPropertySelector(kCMIOHardwarePropertyAllowScreenCaptureDevices),
@@ -100,7 +100,7 @@ public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
         CMIOObjectSetPropertyData(CMIOObjectID(kCMIOObjectSystemObject), &address, 0, nil,
                                   UInt32(MemoryLayout<UInt32>.size), &allow)
         let name = try await deviceName(device) ?? device
-        // iPhones appear a moment after that, while the main run loop runs.
+        // Devices appear a moment after that, while the main run loop runs.
         for _ in 0..<40 {
             let devices = await MainActor.run {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.05))
