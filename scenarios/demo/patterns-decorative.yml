@@ -1,0 +1,15 @@
+name: "A decorative image is skipped; an exposed one is an extra stop"
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "patterns-decorative"]
+steps:
+  - landing: "Garden Art Heading"
+  - walk:
+      - "Garden Art Heading"
+      - "Good Heading"
+      # Image(decorative:) is skipped, so the text comes next.
+      - "Your garden is thriving"
+      - "Bad Heading"
+      - "Vine Image"                # verify
+      - "Three plants need water"

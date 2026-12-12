@@ -15,6 +15,13 @@ enum Scenario: String, CaseIterable, Identifiable {
     case sections
     case nested
     case alike
+    case patternsLabels = "patterns-labels"
+    case patternsTraits = "patterns-traits"
+    case patternsDecorative = "patterns-decorative"
+    case patternsGrouping = "patterns-grouping"
+    case patternsSort = "patterns-sort"
+    case patternsValue = "patterns-value"
+    case patternsHint = "patterns-hint"
 
     var id: String { rawValue }
 
@@ -32,6 +39,13 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .sections: "Sections"
         case .nested: "Nested"
         case .alike: "Speech Alike"
+        case .patternsLabels: "Patterns: Labels"
+        case .patternsTraits: "Patterns: Traits"
+        case .patternsDecorative: "Patterns: Garden Art"
+        case .patternsGrouping: "Patterns: Grouping"
+        case .patternsSort: "Patterns: Task Order"
+        case .patternsValue: "Patterns: Values"
+        case .patternsHint: "Patterns: Hints"
         }
     }
 
@@ -49,6 +63,13 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .sections: "Two headings read alike, a long way to the top, and a row with three custom actions"
         case .nested: "Containers at different depths: sibling cards, a strip, a section holding two lists"
         case .alike: "Neighbors whose speech starts the same way, which a walk must keep apart"
+        case .patternsLabels: "An icon-only button with and without an accessibility label"
+        case .patternsTraits: "A heading and a button with and without their traits"
+        case .patternsDecorative: "A decorative image hidden from VoiceOver and exposed"
+        case .patternsGrouping: "A card combined into one element and left as fragments"
+        case .patternsSort: "A row read in logical order with sort priority, and in visual order"
+        case .patternsValue: "A custom checkbox with and without an accessibility value"
+        case .patternsHint: "A button whose result isn't obvious, with and without a hint"
         }
     }
 
@@ -67,6 +88,13 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .sections: SectionsView()
         case .nested: NestedContainersView()
         case .alike: AlikeView()
+        case .patternsLabels: PatternsLabelsView()
+        case .patternsTraits: PatternsTraitsView()
+        case .patternsDecorative: PatternsDecorativeView()
+        case .patternsGrouping: PatternsGroupingView()
+        case .patternsSort: PatternsSortView()
+        case .patternsValue: PatternsValueView()
+        case .patternsHint: PatternsHintView()
         }
     }
 

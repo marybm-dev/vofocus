@@ -1,0 +1,14 @@
+name: "A custom checkbox says its state with a value; without one, it doesn't"
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "patterns-value"]
+steps:
+  - landing: "Values Heading"
+  - walk:
+      - "Values Heading"
+      - "Good Heading"
+      - '/^Frost Guard\W+On\W+Button/'   # verify
+      - "Bad Heading"
+      # Checked too, but nothing between the label and the trait says so.
+      - '/^Rain Skip\W+Button/'          # verify
