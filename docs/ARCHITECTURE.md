@@ -32,7 +32,7 @@ Both parts listen for requests, but they serve different callers.
 |---|---|---|
 | Runs on | your Mac | the device or Simulator |
 | Listens to | the agent, over stdin/stdout (JSON-RPC) | HTTP on port 8740, with a per-session token |
-| Started by | the MCP client, from its config | `xcodebuild test` (about 20 s the first time) |
+| Started by | the MCP client, from its config | `scripts/runner.sh`, with `xcodebuild` (the first build takes a few minutes; later starts rebuild only what changed) |
 | Job | turns tool calls into HTTP requests, and replies into text | runs each command with XCUITest and real VoiceOver |
 | Touches VoiceOver | never | on every command |
 
@@ -104,14 +104,17 @@ the scenarios you give it, so it checks neither.
   <img src="recording-light.svg" width="960" alt="Four things ask for a recording on the Mac: the MCP tools record_start and record_stop (with VOFOCUS_RECORDING=1), vofocus run --video (sound with --video-sound), the screenshot tool (with VOFOCUS_SCREENSHOTS=1, a JPEG of the screen from the runner), and the separate audio tools audio_start and audio_report (or run --audio), which record sound only. On a Simulator, the Mac records: simctl io recordVideo takes the picture and VOFocus&#x27;s VoiceOver recorder, a process tap, takes VoiceOver&#x27;s speech and sounds, never the microphone; they&#x27;re put together into one MP4 when the recording stops. On a device, the runner records: POST /broadcast/start presses Start Sharing on iOS&#x27;s sheet, and the VOFocusBroadcast extension inside the runner app writes the screen and the sound apps play to an MP4 in its own storage, never the microphone. POST /broadcast/stop posts a Darwin notification that ends it. The Mac copies the video with devicectl over the cable or Wi-Fi, deletes it on the device, and trims it to the steps. Both paths give one MP4 with WebVTT captions of what VoiceOver said at each step; the Caption Panel shows the same text in the picture. With sound, the Mac transcribes the sound track with SpeechAnalyzer and matches it against VoiceOver&#x27;s sound files, lined up with each step, in report.json (MCP) or &lt;scenario&gt;.json (run). Nothing is sent anywhere. A device broadcast carries VoiceOver&#x27;s speech but not its sound effects; the audio tools record those, from a device&#x27;s USB audio or the Simulator&#x27;s process tap.">
 </picture>
 
+This section is the reference for how a recording travels; other docs link here.
 There are two ways to capture the screen:
 
 - **On a Simulator, the Mac records.** `simctl io recordVideo` takes the picture and a
   process tap takes VoiceOver's speech and sounds, never the microphone. VOFocus puts
   them together into one MP4 when the recording stops.
-- **On a device, the runner records.** `POST /broadcast/start` presses Start Sharing on
-  iOS's screen sharing sheet, and the `VOFocusBroadcast` extension inside the runner app
-  writes the screen and the sound apps play to an MP4 in its own storage.
+- **On a device, the runner records.** `scripts/embed-broadcast.sh` puts the
+  `VOFocusBroadcast` extension in the runner app only while recording is on.
+  `POST /broadcast/start` presses Start Sharing on iOS's screen sharing sheet, and iOS
+  shows its recording indicator until the recording stops. The extension writes the
+  screen and the sound apps play (never the microphone) to an MP4 in its own storage.
   `POST /broadcast/stop` posts a Darwin notification that ends it. The Mac copies the
   video with `devicectl`, over the cable or Wi-Fi, deletes it on the device and trims
   it to the steps.
@@ -120,9 +123,9 @@ Both end in one MP4 with WebVTT captions of what VoiceOver said at each step; th
 Caption Panel shows the same text in the picture. With sound, the Mac transcribes the
 sound track and matches VoiceOver's sound files, lined up with each step, in
 `report.json` (MCP) or `<scenario>.json` (CLI). Nothing is sent anywhere. A device's
-recording has VoiceOver's speech but not its sound effects, so the audio tools
-(`audio_start`, `audio_report`, `run --audio`) still record those, from the device's
-USB audio or the Simulator.
+screen recording has VoiceOver's speech but not its sound effects, so an audio
+recording (`audio_start` and `audio_report`, or `run --audio`) still records those,
+from the device's audio over USB or from the Simulator.
 
 Recording is off unless you turn it on, since a picture holds whatever is on the
 screen. See [Screenshots and videos](../README.md#screenshots-and-videos) in the README,
@@ -157,6 +160,23 @@ screen. See [Screenshots and videos](../README.md#screenshots-and-videos) in the
   hears everything VoiceOver said. VoiceOver's sounds, such as the boundary "bonk", are
   in Simulator recordings and the audio tools, but not in a device's screen recording.
 - **macOS only.** The runner needs Xcode, so CI needs macOS runners.
+
+## Terms
+
+- **Runner:** `VOFocusRunner`, a single long-running UI test on the Simulator or device
+  that serves HTTP and performs each command with real VoiceOver.
+- **CoreDevice tunnel:** the encrypted network link Xcode keeps between the Mac and a
+  paired device, over the cable or Wi-Fi; the runner listens only on its address.
+- **Caption Panel:** a VoiceOver setting (Settings > Accessibility > VoiceOver) that
+  shows what VoiceOver says along the bottom of the screen.
+- **Rotor:** VoiceOver's dial for choosing what a swipe up or down moves by, such as
+  headings or containers.
+- **Broadcast extension:** `VOFocusBroadcast`, a ReplayKit extension inside the runner
+  app that records a device's screen and sound while recording is on.
+- **Process tap:** a Core Audio feature that receives only the audio specific Mac
+  processes play; VOFocus uses it for VoiceOver's audio on the Simulator.
+- **Scenario:** a YAML file that names an app and lists steps (VoiceOver moves and
+  gestures, each with the speech it expects) for `vofocus run` to run and check.
 
 For the details of how VoiceOver behaves under automation, see
 [The runner](../README.md#the-runner) in the README.
