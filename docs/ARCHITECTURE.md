@@ -128,7 +128,7 @@ recording (`audio_start` and `audio_report`, or `run --audio`) still records tho
 from the device's audio over USB or from the Simulator.
 
 Recording is off unless you turn it on, since a picture holds whatever is on the
-screen. See [Screenshots and videos](../README.md#screenshots-and-videos) in the README,
+screen. See [Screenshots and screen recordings](../README.md#screenshots-and-screen-recordings) in the README,
 [AUDIO.md](AUDIO.md) for how the sound is analyzed, and
 [SECURITY-MODEL.md](SECURITY-MODEL.md) for what's stored where.
 
@@ -179,4 +179,4 @@ screen. See [Screenshots and videos](../README.md#screenshots-and-videos) in the
   gestures, each with the speech it expects) for `vofocus run` to run and check.
 
 For the details of how VoiceOver behaves under automation, see
-[The runner](../README.md#the-runner) in the README.
+[VOICEOVER-AUTOMATION.md](VOICEOVER-AUTOMATION.md).

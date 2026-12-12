@@ -77,7 +77,7 @@ choices as flags.
 3. Read the result. Each scenario prints PASS or FAIL, then its steps:
 
    ```
-   PASS  Static screen reads heading, then One, Two, Three (static-order.yml, 28 s)
+   PASS  Static screen reads heading, then One, Two, Three (static-order.yml, 27 s)
        ✓ landing: Static Order Heading
        ✓ walk: Static Order Heading → One Button → Two Button → Three Button
    ```
@@ -95,7 +95,7 @@ choices as flags.
              ✗ 4. expected "Two Button", heard "Three Button"
    ```
 
-   The run ends with a count of passed, failed and skipped scenarios. Some demo
+   The run ends with a count, such as `9 passed, 0 failed, 2 skipped`. Two demo
    scenarios only run on a device or with grouped navigation, so they're skipped here.
 
 ## Run checks unattended (CLI)
