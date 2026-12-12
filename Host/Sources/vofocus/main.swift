@@ -452,20 +452,27 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
 /// On a runner this run just started, VoiceOver can take minutes to work on a slow CI
 /// Simulator: launches take most of a minute and its first moves say nothing (seen on
 /// GitHub-hosted runners for about 5 minutes). Before the first scenario, this launches
-/// its app and moves VoiceOver until it speaks, for up to 6 minutes, so the scenario's
-/// retries aren't spent waiting. Elsewhere the first try works and costs a few seconds.
+/// its app and moves VoiceOver until it speaks after two launches in a row (one isn't
+/// enough there: the next launches still failed), for up to 6 minutes, so the
+/// scenario's retries aren't spent waiting. Elsewhere that costs a few seconds.
 func warmUp(_ scenario: Scenario, runner: RunnerClient) async {
     let clock = ContinuousClock()
     let start = clock.now
     var tries = 0
+    var inARow = 0
     while clock.now - start < .seconds(360), !interrupted.isSet {
         tries += 1
         if (try? await runner.launch(bundleId: scenario.bundleId, arguments: scenario.arguments,
                                      environment: scenario.environment)) != nil,
            let moved = try? await runner.move("next"), !moved.utterance.isEmpty {
-            if tries > 1 { note("VoiceOver is ready (\(Int((clock.now - start).components.seconds)) s, \(tries) tries).") }
-            return
+            inARow += 1
+            if inARow == 2 {
+                if tries > 2 { note("VoiceOver is ready (\(Int((clock.now - start).components.seconds)) s, \(tries) tries).") }
+                return
+            }
+            continue
         }
+        inARow = 0
         if tries == 1 { note("Waiting for VoiceOver to start speaking…") }
         try? await Task.sleep(for: .seconds(5))
     }
