@@ -33,12 +33,12 @@ install -m 755 "$BIN_DIR/vofocus" "$BIN_DIR/vofocus-mcp" "$PREFIX/bin/"
 # Everything the VOFocusRunner scheme needs, plus the demo app and spike targets the
 # project also references. Never Config/Local.xcconfig: it holds the developer's own
 # signing settings (installed users have `vofocus setup` instead).
-for item in project.yml VOFocus.xcodeproj Runner DemoApp SpikeUITests Icons LICENSE NOTICE; do
+for item in project.yml VOFocus.xcodeproj Runner Broadcast DemoApp SpikeUITests Icons LICENSE NOTICE; do
   rm -rf "${SHARE:?}/$item"
   cp -R "$item" "$SHARE/"
 done
 install -m 644 Config/Project.xcconfig "$SHARE/Config/"
-install -m 755 scripts/runner.sh scripts/brand-runner.sh "$SHARE/scripts/"
+install -m 755 scripts/runner.sh scripts/brand-runner.sh scripts/embed-broadcast.sh "$SHARE/scripts/"
 install -m 644 scripts/lib.sh "$SHARE/scripts/"
 # User state Xcode may have left in the generated project.
 rm -rf "$SHARE/VOFocus.xcodeproj/xcuserdata" "$SHARE/VOFocus.xcodeproj/project.xcworkspace/xcuserdata"
