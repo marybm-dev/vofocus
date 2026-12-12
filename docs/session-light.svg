@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="590" viewBox="0 0 960 590" role="img" aria-labelledby="svg-title svg-desc">
+<title id="svg-title">A VOFocus session, start to stop</title>
+<desc id="svg-desc">Five stages, left to right, each split between the Mac (top) and the iPhone, iPad or Simulator (bottom). 1, Start: runner_start or vofocus run checks the device against VOFOCUS_DEVICES (MCP server), and scripts/runner.sh builds the runner, brands it, adds the broadcast extension only when recording is on, and writes a new token; xcodebuild test starts the runner, which listens on port 8740 at 127.0.0.1 on a Simulator or at the CoreDevice tunnel address on a device. 2, Settings: the Mac remembers each setting it changes; on a device the volume goes down to 25% once VoiceOver is on (on an iPad only when it's upright in portrait), the Caption Panel goes on with screenshots or recording, and the Navigation Style changes only when asked. 3, Warm-up, vofocus run only: on a runner it started, it launches the first scenario's app and moves VoiceOver until two tries in a row get speech, for up to 6 minutes. 4, Commands: each tool call or scenario step is one HTTP request with the token; launching an app turns VoiceOver on, and the runner replies with what VoiceOver said. 5, Stop: runner_stop, the end of a run or the end of the MCP session puts the settings back and sends POST /shutdown; the runner turns the rotor back, turns VoiceOver off unless it was on before, and exits.</desc>
+<style>
+.bg{fill:#f6f7f9} .zone-mac{fill:#e8eef8} .zone-dev{fill:#eaf4ef}
+.box{fill:#ffffff;stroke:#c9d0da;stroke-width:1.25}
+.box-kit{fill:none;stroke:#2856c9;stroke-width:1.25;stroke-dasharray:4 4}
+.box-run{fill:#ffffff;stroke:#1f7a52;stroke-width:2}
+.box-mcp{fill:#ffffff;stroke:#2856c9;stroke-width:2}
+.box-aud{fill:#f6effc;stroke:#8a4fbf;stroke-width:1.5;stroke-dasharray:6 3}
+.ring{fill:none;stroke:#111111;stroke-width:3} .chip{fill:#eceff4}
+.t-zone{font:600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;letter-spacing:.08em;fill:#5b6676}
+.t-title{font:600 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#16202e} .t-sub{font:400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#5b6676}
+.t-mono{font:500 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;fill:#16202e} .t-edge{font:400 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;fill:#5b6676}
+.t-acc{fill:#2856c9} .t-dev{fill:#1f7a52} .t-aud{fill:#8a4fbf}
+.edge{stroke:#5b6676;stroke-width:1.5;fill:none} .edge-acc{stroke:#2856c9;stroke-width:2;fill:none}
+.edge-dev{stroke:#1f7a52;stroke-width:2;fill:none} .edge-aud{stroke:#8a4fbf;stroke-width:2;fill:none;stroke-dasharray:2 4;stroke-linecap:round}
+.dashed{stroke-dasharray:5 4}
+.head{fill:#5b6676} .head-acc{fill:#2856c9} .head-dev{fill:#1f7a52} .head-aud{fill:#8a4fbf}
+</style>
+<rect class="bg" width="960" height="590" rx="14"/>
+<defs>
+<marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="ha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-acc" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="hd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-dev" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="hu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-aud" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs>
+<rect class="zone-mac" x="10" y="70" width="940" height="234" rx="16"/>
+<rect class="zone-dev" x="10" y="314" width="940" height="262" rx="16"/>
+<text class="t-zone" x="24" y="86">YOUR MAC</text>
+<text class="t-zone" x="24" y="568">IPHONE, IPAD OR SIMULATOR</text>
+<rect class="chip" x="24" y="18" width="168" height="36" rx="8"/>
+<text class="t-title t-acc" x="38" y="41">1</text>
+<text class="t-title" x="56" y="41">Start</text>
+<path class="edge" d="M194,36 L208,36" marker-end="url(#h)"/>
+<rect class="chip" x="210" y="18" width="168" height="36" rx="8"/>
+<text class="t-title t-acc" x="224" y="41">2</text>
+<text class="t-title" x="242" y="41">Settings</text>
+<path class="edge" d="M380,36 L394,36" marker-end="url(#h)"/>
+<rect class="chip" x="396" y="18" width="168" height="36" rx="8"/>
+<text class="t-title t-acc" x="410" y="41">3</text>
+<text class="t-title" x="428" y="41">Warm-up</text>
+<path class="edge" d="M566,36 L580,36" marker-end="url(#h)"/>
+<rect class="chip" x="582" y="18" width="168" height="36" rx="8"/>
+<text class="t-title t-acc" x="596" y="41">4</text>
+<text class="t-title" x="614" y="41">Commands</text>
+<path class="edge" d="M752,36 L766,36" marker-end="url(#h)"/>
+<rect class="chip" x="768" y="18" width="168" height="36" rx="8"/>
+<text class="t-title t-acc" x="782" y="41">5</text>
+<text class="t-title" x="800" y="41">Stop</text>
+<rect class="box-mcp" x="24" y="102" width="168" height="200" rx="10"/>
+<rect class="box-run" x="24" y="332" width="168" height="210" rx="10"/>
+<text class="t-mono" x="36" y="124.0">runner_start or</text>
+<text class="t-mono" x="36" y="140.5">vofocus run</text>
+<text class="t-sub" x="36" y="173.5">checks the device is</text>
+<text class="t-sub" x="36" y="190.0">allowed:</text>
+<text class="t-mono" x="36" y="206.5">VOFOCUS_DEVICES</text>
+<text class="t-sub" x="36" y="223.0">(MCP server)</text>
+<text class="t-sub" x="36" y="256.0">runner.sh builds the</text>
+<text class="t-sub" x="36" y="272.5">runner and writes a</text>
+<text class="t-sub" x="36" y="289.0">new token</text>
+<text class="t-sub" x="36" y="354.0">xcodebuild test starts</text>
+<text class="t-sub" x="36" y="370.5">the runner on port 8740:</text>
+<text class="t-mono" x="36" y="387.0">127.0.0.1 (Simulator)</text>
+<text class="t-mono" x="36" y="403.5">or tunnel (device)</text>
+<text class="t-sub t-aud" x="36" y="436.5">broadcast extension</text>
+<text class="t-sub t-aud" x="36" y="453.0">added only when</text>
+<text class="t-sub t-aud" x="36" y="469.5">recording is on</text>
+<path class="edge-acc" d="M108.0,304 L108.0,330" marker-end="url(#ha)"/>
+<rect class="box" x="210" y="102" width="168" height="200" rx="10"/>
+<rect class="box" x="210" y="332" width="168" height="210" rx="10"/>
+<text class="t-sub" x="222" y="124.0">remembers each setting</text>
+<text class="t-sub" x="222" y="140.5">it changes, to put it</text>
+<text class="t-sub" x="222" y="157.0">back at the end</text>
+<text class="t-sub" x="222" y="190.0">Navigation Style:</text>
+<text class="t-sub" x="222" y="206.5">only when asked</text>
+<text class="t-mono" x="222" y="223.0">(--navigation-style,</text>
+<text class="t-mono" x="222" y="239.5">vo_navigation_style)</text>
+<text class="t-sub" x="222" y="354.0">volume to 25% (device),</text>
+<text class="t-sub" x="222" y="370.5">once VoiceOver is on;</text>
+<text class="t-sub" x="222" y="387.0">an iPad only upright</text>
+<text class="t-sub" x="222" y="403.5">in portrait</text>
+<text class="t-sub t-aud" x="222" y="436.5">Caption Panel on, with</text>
+<text class="t-sub t-aud" x="222" y="453.0">screenshots or</text>
+<text class="t-sub t-aud" x="222" y="469.5">recording</text>
+<path class="edge-acc" d="M294.0,304 L294.0,330" marker-end="url(#ha)"/>
+<rect class="box-kit" x="396" y="102" width="168" height="200" rx="10"/>
+<rect class="box" x="396" y="332" width="168" height="210" rx="10"/>
+<text class="t-sub" x="408" y="124.0">vofocus run only,</text>
+<text class="t-sub" x="408" y="140.5">on a runner it started</text>
+<text class="t-sub" x="408" y="173.5">waits until VoiceOver</text>
+<text class="t-sub" x="408" y="190.0">speaks after two tries</text>
+<text class="t-sub" x="408" y="206.5">in a row (up to 6 min),</text>
+<text class="t-sub" x="408" y="223.0">so the first scenario</text>
+<text class="t-sub" x="408" y="239.5">doesn't fail on a cold</text>
+<text class="t-sub" x="408" y="256.0">start</text>
+<text class="t-sub" x="408" y="354.0">launches the first</text>
+<text class="t-sub" x="408" y="370.5">scenario's app, then</text>
+<text class="t-sub" x="408" y="387.0">moves VoiceOver once</text>
+<text class="t-sub" x="408" y="403.5">per try</text>
+<path class="edge-acc" d="M480.0,304 L480.0,330" marker-end="url(#ha)"/>
+<rect class="box" x="582" y="102" width="168" height="200" rx="10"/>
+<rect class="box" x="582" y="332" width="168" height="210" rx="10"/>
+<text class="t-sub" x="594" y="124.0">each tool call or</text>
+<text class="t-sub" x="594" y="140.5">scenario step is one</text>
+<text class="t-sub" x="594" y="157.0">HTTP request with the</text>
+<text class="t-sub" x="594" y="173.5">token</text>
+<text class="t-mono t-acc" x="594" y="206.5">POST /vo/next</text>
+<text class="t-sub" x="594" y="256.0">repeats until stop</text>
+<text class="t-sub" x="594" y="354.0">launching an app turns</text>
+<text class="t-sub" x="594" y="370.5">VoiceOver on; each</text>
+<text class="t-sub" x="594" y="387.0">command runs with</text>
+<text class="t-sub" x="594" y="403.5">XCUITest and replies</text>
+<text class="t-sub" x="594" y="420.0">with what VoiceOver</text>
+<text class="t-sub" x="594" y="436.5">said</text>
+<text class="t-mono t-dev" x="594" y="469.5">"Save Button"</text>
+<path class="edge-acc" d="M666.0,304 L666.0,330" marker-end="url(#ha)"/>
+<rect class="box-mcp" x="768" y="102" width="168" height="200" rx="10"/>
+<rect class="box-run" x="768" y="332" width="168" height="210" rx="10"/>
+<text class="t-sub" x="780" y="124.0">runner_stop, the end of</text>
+<text class="t-sub" x="780" y="140.5">a run, or the MCP</text>
+<text class="t-sub" x="780" y="157.0">session ending</text>
+<text class="t-sub" x="780" y="190.0">puts back Navigation</text>
+<text class="t-sub" x="780" y="206.5">Style, Caption Panel</text>
+<text class="t-sub" x="780" y="223.0">and volume, then sends</text>
+<text class="t-mono t-acc" x="780" y="256.0">POST /shutdown</text>
+<text class="t-sub" x="780" y="354.0">turns the rotor back,</text>
+<text class="t-sub" x="780" y="370.5">turns VoiceOver off</text>
+<text class="t-sub" x="780" y="387.0">unless it was on</text>
+<text class="t-sub" x="780" y="403.5">before, and exits</text>
+<text class="t-sub" x="780" y="436.5">no answer in time:</text>
+<text class="t-sub" x="780" y="453.0">runner.sh is stopped</text>
+<text class="t-sub" x="780" y="469.5">with TERM</text>
+<path class="edge-acc" d="M852.0,304 L852.0,330" marker-end="url(#ha)"/>
+</svg>

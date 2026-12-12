@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="790" viewBox="0 0 960 790" role="img" aria-labelledby="svg-title svg-desc">
+<title id="svg-title">How VOFocus records the screen and what VoiceOver said</title>
+<desc id="svg-desc">Four things ask for a recording on the Mac: the MCP tools record_start and record_stop (with VOFOCUS_RECORDING=1), vofocus run --video (sound with --video-sound), the screenshot tool (with VOFOCUS_SCREENSHOTS=1, a JPEG of the screen from the runner), and the separate audio tools audio_start and audio_report (or run --audio), which record sound only. On a Simulator, the Mac records: simctl io recordVideo takes the picture and VOFocus's VoiceOver recorder, a process tap, takes VoiceOver's speech and sounds, never the microphone; they're put together into one MP4 when the recording stops. On a device, the runner records: POST /broadcast/start presses Start Sharing on iOS's sheet, and the VOFocusBroadcast extension inside the runner app writes the screen and the sound apps play to an MP4 in its own storage, never the microphone. POST /broadcast/stop posts a Darwin notification that ends it. The Mac copies the video with devicectl over the cable or Wi-Fi, deletes it on the device, and trims it to the steps. Both paths give one MP4 with WebVTT captions of what VoiceOver said at each step; the Caption Panel shows the same text in the picture. With sound, the Mac transcribes the sound track with SpeechAnalyzer and matches it against VoiceOver's sound files, lined up with each step, in report.json (MCP) or &lt;scenario&gt;.json (run). Nothing is sent anywhere. A device broadcast carries VoiceOver's speech but not its sound effects; the audio tools record those, from a device's USB audio or the Simulator's process tap.</desc>
+<style>
+.bg{fill:#f6f7f9} .zone-mac{fill:#e8eef8} .zone-dev{fill:#eaf4ef}
+.box{fill:#ffffff;stroke:#c9d0da;stroke-width:1.25}
+.box-kit{fill:none;stroke:#2856c9;stroke-width:1.25;stroke-dasharray:4 4}
+.box-run{fill:#ffffff;stroke:#1f7a52;stroke-width:2}
+.box-mcp{fill:#ffffff;stroke:#2856c9;stroke-width:2}
+.box-aud{fill:#f6effc;stroke:#8a4fbf;stroke-width:1.5;stroke-dasharray:6 3}
+.ring{fill:none;stroke:#111111;stroke-width:3} .chip{fill:#eceff4}
+.t-zone{font:600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;letter-spacing:.08em;fill:#5b6676}
+.t-title{font:600 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#16202e} .t-sub{font:400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#5b6676}
+.t-mono{font:500 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;fill:#16202e} .t-edge{font:400 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;fill:#5b6676}
+.t-acc{fill:#2856c9} .t-dev{fill:#1f7a52} .t-aud{fill:#8a4fbf}
+.edge{stroke:#5b6676;stroke-width:1.5;fill:none} .edge-acc{stroke:#2856c9;stroke-width:2;fill:none}
+.edge-dev{stroke:#1f7a52;stroke-width:2;fill:none} .edge-aud{stroke:#8a4fbf;stroke-width:2;fill:none;stroke-dasharray:2 4;stroke-linecap:round}
+.dashed{stroke-dasharray:5 4}
+.head{fill:#5b6676} .head-acc{fill:#2856c9} .head-dev{fill:#1f7a52} .head-aud{fill:#8a4fbf}
+</style>
+<rect class="bg" width="960" height="790" rx="14"/>
+<defs>
+<marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="ha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-acc" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="hd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-dev" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="hu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-aud" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs>
+<rect class="zone-mac" x="10" y="10" width="940" height="132" rx="16"/>
+<text class="t-zone" x="30" y="38">ASKING FOR IT, ON YOUR MAC</text>
+<rect class="box-mcp" x="30" y="54" width="216" height="72" rx="10"/>
+<text class="t-mono t-acc" x="44" y="77">record_start/_stop</text>
+<text class="t-sub" x="44" y="96">MCP, with</text>
+<text class="t-sub" x="44" y="113">VOFOCUS_RECORDING=1</text>
+<rect class="box" x="258" y="54" width="216" height="72" rx="10"/>
+<text class="t-mono" x="272" y="77">vofocus run --video</text>
+<text class="t-sub" x="272" y="96">a video per scenario;</text>
+<text class="t-sub" x="272" y="113">sound with --video-sound</text>
+<rect class="box" x="486" y="54" width="216" height="72" rx="10"/>
+<text class="t-mono" x="500" y="77">screenshot</text>
+<text class="t-sub" x="500" y="96">MCP: a JPEG from the runner,</text>
+<text class="t-sub" x="500" y="113">with VOFOCUS_SCREENSHOTS=1</text>
+<rect class="box-aud" x="714" y="54" width="216" height="72" rx="10"/>
+<text class="t-mono t-aud" x="728" y="77">audio_start/_report</text>
+<text class="t-sub" x="728" y="96">and run --audio: sound only,</text>
+<text class="t-sub" x="728" y="113">with VoiceOver's sounds</text>
+<rect class="zone-mac" x="10" y="158" width="460" height="236" rx="16"/>
+<text class="t-zone" x="30" y="186">SIMULATOR: THE MAC RECORDS</text>
+<rect class="box" x="30" y="202" width="420" height="60" rx="10"/>
+<text class="t-mono" x="46" y="226">simctl io recordVideo</text>
+<text class="t-sub" x="46" y="246">the picture</text>
+<rect class="box-aud" x="30" y="276" width="420" height="76" rx="10"/>
+<text class="t-title t-aud" x="46" y="300">VoiceOver recorder</text>
+<text class="t-sub" x="46" y="320">a process tap on the Simulator's VoiceOver:</text>
+<text class="t-sub" x="46" y="337">its speech and sounds, never the microphone</text>
+<text class="t-edge" x="46" y="376">put together into one MP4 when it stops</text>
+<rect class="zone-dev" x="490" y="158" width="460" height="236" rx="16"/>
+<text class="t-zone" x="510" y="186">DEVICE: THE RUNNER RECORDS</text>
+<rect class="box-run" x="510" y="202" width="420" height="76" rx="10"/>
+<text class="t-title t-dev" x="526" y="226">VOFocusRunner</text>
+<text class="t-sub" x="526" y="246">POST /broadcast/start presses Start Sharing</text>
+<text class="t-sub" x="526" y="263">/broadcast/stop posts a Darwin notification</text>
+<path class="edge-dev" d="M720,278 L720,300" marker-end="url(#hd)"/>
+<rect class="box-aud" x="510" y="302" width="420" height="78" rx="10"/>
+<text class="t-title t-aud" x="526" y="326">VOFocusBroadcast, inside the runner app</text>
+<text class="t-sub" x="526" y="346">writes the screen and app sound to an MP4 in</text>
+<text class="t-sub" x="526" y="363">its own storage; never the microphone</text>
+<rect class="zone-mac" x="10" y="410" width="940" height="370" rx="16"/>
+<path class="edge-aud" d="M240,394 L240,500" marker-end="url(#hu)"/>
+<path class="edge-aud" d="M720,380 L720,500" marker-end="url(#hu)"/>
+<text class="t-zone" x="30" y="438">ON YOUR MAC</text>
+<text class="t-edge t-aud" x="708" y="456" text-anchor="end">devicectl copies it (cable or Wi-Fi),</text>
+<text class="t-edge t-aud" x="708" y="471" text-anchor="end">deletes it on the device, and trims</text>
+<text class="t-edge t-aud" x="708" y="486" text-anchor="end">it to the steps</text>
+<rect class="box" x="30" y="503" width="900" height="74" rx="10"/>
+<text class="t-title" x="46" y="528">One MP4 with captions</text>
+<text class="t-sub" x="46" y="548">WebVTT captions of what VoiceOver said at each step; VoiceOver's Caption Panel</text>
+<text class="t-sub" x="46" y="565">shows the same text in the picture</text>
+<path class="edge-aud" d="M480,577 L480,611" marker-end="url(#hu)"/>
+<text class="t-edge t-aud" x="490" y="598">with sound</text>
+<rect class="box-aud" x="30" y="614" width="900" height="96" rx="10"/>
+<text class="t-title t-aud" x="46" y="638">What was heard</text>
+<text class="t-sub" x="46" y="658">the sound track, transcribed on the Mac (SpeechAnalyzer) and matched against</text>
+<text class="t-sub" x="46" y="675">VoiceOver's sound files, lined up with each step: report.json (MCP) or</text>
+<text class="t-sub" x="46" y="692">&lt;scenario&gt;.json (run). Nothing is sent anywhere.</text>
+<text class="t-sub" x="30" y="738">A device broadcast carries VoiceOver's speech but not its sound effects: the audio tools</text>
+<text class="t-sub" x="30" y="755">record those, from a device's USB audio or the Simulator's process tap.</text>
+</svg>

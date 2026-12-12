@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" role="img" aria-labelledby="svg-title svg-desc">
 <title id="svg-title">VOFocus architecture</title>
-<desc id="svg-desc">On the Mac: an AI agent talks to the vofocus-mcp server, and you or CI use the vofocus CLI. Both use VOFocusKit, whose RunnerManager starts the runner once through xcodebuild and whose RunnerClient sends HTTP commands such as POST /vo/next, with a token, over loopback to a Simulator or over the CoreDevice tunnel to an iPhone (USB or Wi-Fi). On the iPhone or Simulator, the VOFocusRunner UI test runs each command with XCUIVoiceOverService and synthesized swipes, driving the real VoiceOver, which reads your unchanged app and speaks; the runner replies with what it said, such as Save Button. Optionally, VOFocusAudio (experimental) records VoiceOver's speech and sounds, never a microphone, and transcribes them on the Mac.</desc>
+<desc id="svg-desc">On the Mac: an AI agent talks to the vofocus-mcp server, and you or CI use the vofocus CLI. Both use VOFocusKit, whose RunnerManager starts the runner once through xcodebuild and whose RunnerClient sends HTTP commands such as POST /vo/next, with a token, over loopback to a Simulator or over the CoreDevice tunnel to a device (USB or Wi-Fi). On the device or Simulator, the VOFocusRunner UI test runs each command with XCUIVoiceOverService and synthesized swipes, driving the real VoiceOver, which reads your unchanged app and speaks; the runner replies with what it said, such as Save Button. Optionally, VOFocusAudio records video with sound (on a device through the VOFocusBroadcast extension inside the runner app), never a microphone, and transcribes what VoiceOver said on the Mac, lined up with each step.</desc>
 <style>
 .bg{fill:#0d1117} .zone-mac{fill:#1a2638} .zone-dev{fill:#172a23}
 .box{fill:#18202b;stroke:#354152;stroke-width:1.25}
@@ -28,7 +28,7 @@
 <rect class="zone-mac" x="10" y="10" width="440" height="620" rx="16"/>
 <rect class="zone-dev" x="590" y="10" width="360" height="620" rx="16"/>
 <text class="t-zone" x="30" y="40">YOUR MAC</text>
-<text class="t-zone" x="610" y="40">IPHONE OR SIMULATOR</text>
+<text class="t-zone" x="610" y="40">DEVICE OR SIMULATOR</text>
 <rect class="box" x="30" y="60" width="195" height="58" rx="10"/>
 <text class="t-title" x="46" y="85">AI agent</text>
 <text class="t-sub" x="46" y="104">Claude Code, any MCP client</text>
@@ -42,7 +42,7 @@
 <rect class="box-mcp" x="30" y="165" width="195" height="78" rx="10"/>
 <text class="t-title t-acc" x="46" y="190">vofocus-mcp</text>
 <text class="t-sub" x="46" y="209">MCP server with tools like</text>
-<text class="t-sub" x="46" y="225">vo_walk and audio_report</text>
+<text class="t-sub" x="46" y="225">vo_walk and record_start</text>
 <rect class="box" x="240" y="165" width="195" height="78" rx="10"/>
 <text class="t-title" x="256" y="190">vofocus CLI</text>
 <text class="t-sub" x="256" y="209">runs and records YAML</text>
@@ -53,8 +53,8 @@
 <text class="t-mono t-acc" x="46" y="308">VOFocusKit (shared Swift library)</text>
 <rect class="box" x="46" y="322" width="180" height="82" rx="10"/>
 <text class="t-title" x="62" y="348">RunnerManager</text>
-<text class="t-sub" x="62" y="368">starts and stops</text>
-<text class="t-sub" x="62" y="385">the runner</text>
+<text class="t-sub" x="62" y="368">starts and stops the</text>
+<text class="t-sub" x="62" y="385">runner, sets the volume</text>
 <rect class="box" x="240" y="322" width="180" height="82" rx="10"/>
 <text class="t-title" x="256" y="348">RunnerClient</text>
 <text class="t-sub" x="256" y="368">sends commands with</text>
@@ -63,19 +63,19 @@
 <rect class="box" x="46" y="455" width="180" height="44" rx="10"/>
 <text class="t-mono" x="62" y="482">xcodebuild test</text>
 <rect class="box-aud" x="30" y="520" width="405" height="96" rx="12"/>
-<text class="t-mono t-aud" x="46" y="545">VOFocusAudio · experimental, opt-in</text>
-<text class="t-sub" x="46" y="568">records VoiceOver's speech and sounds, never a mic;</text>
-<text class="t-sub" x="46" y="585">transcribes on the Mac and lines words and sounds</text>
-<text class="t-sub" x="46" y="602">up with each step (run --audio, audio_start)</text>
+<text class="t-mono t-aud" x="46" y="545">VOFocusAudio · opt-in</text>
+<text class="t-sub" x="46" y="568">records video with sound, never a mic, and</text>
+<text class="t-sub" x="46" y="585">transcribes what VoiceOver said, lined up with</text>
+<text class="t-sub" x="46" y="602">each step (record_start, run --video, audio_start)</text>
 <rect class="box" x="615" y="60" width="310" height="112" rx="10"/>
 <text class="t-title" x="633" y="86">Your app</text>
 <text class="t-sub" x="633" y="105">unchanged: nothing added to it</text>
 <rect class="chip" x="633" y="120" width="82" height="34" rx="7"/>
-<text class="t-mono" x="674" y="142" text-anchor="middle">Profile</text>
+<text class="t-mono" x="674.0" y="141.0" text-anchor="middle">Profile</text>
 <rect class="chip" x="721" y="120" width="82" height="34" rx="7"/>
-<text class="t-mono" x="762" y="142" text-anchor="middle">Save</text>
+<text class="t-mono" x="762.0" y="141.0" text-anchor="middle">Save</text>
 <rect class="chip" x="809" y="120" width="82" height="34" rx="7"/>
-<text class="t-mono" x="850" y="142" text-anchor="middle">Cancel</text>
+<text class="t-mono" x="850.0" y="141.0" text-anchor="middle">Cancel</text>
 <rect class="ring" x="717" y="116" width="90" height="42" rx="9"/>
 <path class="edge" d="M700,214 L700,175" marker-end="url(#h)"/>
 <text class="t-edge" x="708" y="192">reads the accessibility tree</text>
@@ -90,11 +90,12 @@
 <text class="t-edge" x="868" y="320">speech</text>
 <rect class="box-run" x="615" y="343" width="310" height="122" rx="10"/>
 <text class="t-title t-dev" x="633" y="369">VOFocusRunner</text>
-<text class="t-sub" x="633" y="389">a UI test that never finishes: it waits</text>
-<text class="t-sub" x="633" y="406">for commands on port 8740 and runs</text>
-<text class="t-sub" x="633" y="423">each one with XCUITest</text>
-<rect class="chip" x="633" y="433" width="200" height="22" rx="5"/>
-<text class="t-mono" x="642" y="449">XCUIVoiceOverService</text>
+<text class="t-sub" x="633" y="389">a UI test that waits for commands on</text>
+<text class="t-sub" x="633" y="406">port 8740 and runs each with XCUITest</text>
+<rect class="chip" x="633" y="413" width="200" height="22" rx="5"/>
+<text class="t-mono" x="642" y="429">XCUIVoiceOverService</text>
+<rect class="chip" x="633" y="439" width="274" height="22" rx="5"/>
+<text class="t-mono t-aud" x="642" y="455">VOFocusBroadcast (when recording)</text>
 <text class="t-edge" x="462" y="282">HTTP + token over</text>
 <text class="t-edge" x="462" y="298">CoreDevice tunnel</text>
 <text class="t-edge" x="462" y="314">(USB or Wi-Fi),</text>
@@ -106,7 +107,7 @@
 <path class="edge dashed" d="M226,477 L770,477 L770,468" marker-end="url(#h)"/>
 <text class="t-edge" x="462" y="470">starts it, once</text>
 <path class="edge-aud" d="M925,253 L940,253 L940,590 L438,590" marker-end="url(#hu)"/>
-<text class="t-edge t-aud" x="615" y="530">VoiceOver's audio: a process</text>
-<text class="t-edge t-aud" x="615" y="546">tap on the Simulator, or the</text>
-<text class="t-edge t-aud" x="615" y="562">iPhone's audio over USB</text>
+<text class="t-edge t-aud" x="615" y="520">video and sound: simctl and an</text>
+<text class="t-edge t-aud" x="615" y="536">audio tap on the Simulator; the</text>
+<text class="t-edge t-aud" x="615" y="552">broadcast extension on a device</text>
 </svg>
