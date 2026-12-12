@@ -74,7 +74,7 @@ Inspector only walks the accessibility tree, so it can't show either.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="session-dark.svg">
-  <img src="session-light.svg" width="960" alt="Five stages, left to right, each split between the Mac (top) and the iPhone, iPad or Simulator (bottom). 1, Start: runner_start or vofocus run checks the device against VOFOCUS_DEVICES (MCP server), and scripts/runner.sh builds the runner, brands it, adds the broadcast extension only when recording is on, and writes a new token; xcodebuild test starts the runner, which listens on port 8740 at 127.0.0.1 on a Simulator or at the CoreDevice tunnel address on a device. 2, Settings: the Mac remembers each setting it changes; on a device the volume goes down to 25% once VoiceOver is on (on an iPad only when it&#x27;s upright in portrait), the Caption Panel goes on with screenshots or recording, and the Navigation Style changes only when asked. 3, Warm-up, vofocus run only: on a runner it started, it launches the first scenario&#x27;s app and moves VoiceOver until two tries in a row get speech, for up to 6 minutes. 4, Commands: each tool call or scenario step is one HTTP request with the token; launching an app turns VoiceOver on, and the runner replies with what VoiceOver said. 5, Stop: runner_stop, the end of a run or the end of the MCP session puts the settings back and sends POST /shutdown; the runner turns the rotor back, turns VoiceOver off unless it was on before, and exits.">
+  <img src="session-light.svg" width="960" alt="Five stages, left to right, each split between the Mac (top) and the iPhone, iPad or Simulator (bottom). 1, Start: runner_start or vofocus run checks the device against VOFOCUS_DEVICES (MCP server), and scripts/runner.sh builds the runner, brands it, adds the broadcast extension only when recording is on, and writes a new token; xcodebuild test starts the runner, which listens on port 8740 at 127.0.0.1 on a Simulator or at the CoreDevice tunnel address on a device. 2, Settings: the Mac remembers each setting it changes; on a device the volume goes down to 25% once VoiceOver is on, checked after every press, the Caption Panel goes on with screenshots or recording, and the Navigation Style changes only when asked. 3, Warm-up, vofocus run only: on a runner it started, it launches the first scenario&#x27;s app and moves VoiceOver until two tries in a row get speech, for up to 6 minutes. 4, Commands: each tool call or scenario step is one HTTP request with the token; launching an app turns VoiceOver on, and the runner replies with what VoiceOver said. 5, Stop: runner_stop, the end of a run or the end of the MCP session puts the settings back and sends POST /shutdown; the runner turns the rotor back, turns VoiceOver off unless it was on before, and exits.">
 </picture>
 
 A session goes through five stages:
@@ -84,8 +84,8 @@ A session goes through five stages:
    `scripts/runner.sh` builds the runner, adds the broadcast extension only when
    recording is on, writes a new token and starts the runner with `xcodebuild test`.
 2. **Settings:** the Mac changes a few settings and remembers each one, to put it back
-   at the end. On a device it turns the volume down once VoiceOver is on (on an iPad,
-   only when it's upright in portrait). The Caption Panel goes on with screenshots or
+   at the end. On a device it turns the volume down once VoiceOver is on, checking the
+   level after every press. The Caption Panel goes on with screenshots or
    recording, and the Navigation Style changes only when asked.
 3. **Warm-up:** before the first scenario, `vofocus run` waits until VoiceOver speaks
    on a runner it started, so a cold start doesn't fail the first scenario.

@@ -5,6 +5,7 @@ import UIKit
 import AVFoundation
 // Only on devices, for screen recording through the broadcast extension.
 import ReplayKit
+import MediaPlayer
 #endif
 
 /// Turns HTTP requests into XCUI and VoiceOver calls. Runs on the main thread only.
@@ -1186,41 +1187,36 @@ final class Runner {
 
     // MARK: - Volume
 
-    /// The volume as the runner left it: read once, then moved by 1/16 for each button
-    /// press. iOS gives this process the volume when its audio session first starts but
-    /// doesn't update it afterwards (reading again or observing it still shows the
-    /// first level), so later levels are counted from the presses.
-    private var volumeEstimate: Double?
+    /// Holds an MPVolumeView, off screen, whose slider follows the system volume as it
+    /// changes. The audio session's outputVolume doesn't: in this process it keeps the
+    /// level it had when the session started.
+    private var volumeWindow: UIWindow?
 
-    /// The device's output volume, 0 to 1, when the runner first reads it; nil on the
-    /// Simulator (which plays through the Mac, and has no volume buttons to press).
-    private func startVolume() -> Double? {
+    /// The device's output volume now, 0 to 1; nil on the Simulator (which plays
+    /// through the Mac, and has no volume buttons to press) or if it can't be read.
+    private func currentVolume() -> Double? {
         #if targetEnvironment(simulator)
         return nil
         #else
-        // Starting an audio session blocks, and XCTest flags that on the main thread, so
-        // read it on another and wait. Mixing and silent, so it interrupts nothing.
-        final class Box: @unchecked Sendable { var level: Float? }
-        let box = Box()
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInitiated).async {
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.ambient, options: .mixWithOthers)
-            try? session.setActive(true)
-            box.level = session.outputVolume
-            done.signal()
+        let first = volumeWindow == nil
+        if first {
+            let window = UIWindow(frame: CGRect(x: -1000, y: -1000, width: 200, height: 40))
+            window.addSubview(MPVolumeView(frame: window.bounds))
+            window.isHidden = false
+            volumeWindow = window
         }
-        guard done.wait(timeout: .now() + 3) == .success, let level = box.level else { return nil }
-        return Double(level)
+        // The slider takes the level from the system on the run loop.
+        RunLoop.current.run(until: Date().addingTimeInterval(first ? 0.4 : 0.15))
+        let slider = volumeWindow?.subviews.first?.subviews.compactMap { $0 as? UISlider }.first
+        return slider.map { Double($0.value) }
         #endif
     }
 
     /// A level the runner was asked for while VoiceOver was off, set once it's on.
     private var pendingVolume: Double?
 
-    /// Presses the volume buttons to bring the volume to about `level`. iOS moves it in
-    /// steps of 1/16, so it lands on the nearest step. Going back to a level it started
-    /// from takes the same number of presses the other way, so it ends where it began.
+    /// Presses the volume buttons to bring the volume to about `level` (iOS moves it in
+    /// steps of 1/16), reading it back after every press.
     ///
     /// The buttons change the volume VoiceOver speaks at only while VoiceOver is on: with
     /// it off (and nothing playing) they change the ringer instead, where "Change with
@@ -1230,20 +1226,14 @@ final class Runner {
         #if targetEnvironment(simulator)
         return VolumeResult(previous: nil, level: nil)
         #else
-        if volumeEstimate == nil { volumeEstimate = startVolume() }
-        guard let previous = volumeEstimate else {
+        guard let previous = currentVolume() else {
             print("VOFOCUS volume: couldn't read it")
-            return VolumeResult(previous: nil, level: nil)
+            return VolumeResult(previous: nil, level: nil, skipped: "the runner couldn't read the volume")
         }
         pendingVolume = nil
         let target = min(max(request.level, 0), 1)
-        let steps = Int(((target - previous) * 16).rounded())
-        if steps == 0 || (request.onlyLower == true && steps > 0) {
+        if abs(target - previous) < Self.volumeStep / 2 || (request.onlyLower == true && target > previous) {
             return VolumeResult(previous: previous, level: previous)
-        }
-        if let reason = buttonsMayBeSwapped() {
-            print("VOFOCUS volume: left as it is (\(reason))")
-            return VolumeResult(previous: previous, level: previous, skipped: reason)
         }
         guard vo.isEnabled else {
             // Only lowering waits: a level to go back to that arrives with VoiceOver off
@@ -1257,53 +1247,90 @@ final class Runner {
             print("VOFOCUS volume: \(previous) -> \(target) once VoiceOver is on")
             return VolumeResult(previous: previous, level: target, waitsForVoiceOver: true)
         }
-        return VolumeResult(previous: previous, level: pressVolume(from: previous, steps: steps))
+        let (level, problem) = moveVolume(to: target, from: previous)
+        return VolumeResult(previous: previous, level: level, skipped: problem)
         #endif
     }
 
     /// Sets the level that waited for VoiceOver, now that it's on.
     private func applyPendingVolume() {
         #if !targetEnvironment(simulator)
-        guard let target = pendingVolume, let previous = volumeEstimate, vo.isEnabled else { return }
+        guard let target = pendingVolume, vo.isEnabled, let level = currentVolume() else { return }
         pendingVolume = nil
-        if let reason = buttonsMayBeSwapped() {
-            print("VOFOCUS volume: left as it is (\(reason))")
-            return
-        }
-        _ = pressVolume(from: previous, steps: Int(((target - previous) * 16).rounded()))
+        _ = moveVolume(to: target, from: level)
         #endif
     }
 
+    static let volumeStep = 1.0 / 16
+
+
     #if !targetEnvironment(simulator)
-    private func pressVolume(from previous: Double, steps: Int) -> Double {
-        for _ in 0..<abs(steps) {
-            XCUIDevice.shared.press(steps < 0 ? .volumeDown : .volumeUp)
-            settle(0.15)
+    /// iOS's ringer indicator, shown when a volume button changed the ringer.
+    private func ringerIndicator() -> XCUIElement {
+        springboard.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Ringer")).firstMatch
+    }
+
+    /// Presses one button at a time and reads the volume back, until it's within half a
+    /// step of `target`. A press iOS swallows (the first one often is) is pressed again;
+    /// a press that moves the wrong way means the buttons are swapped (an iPad held in
+    /// landscape), so the other button is used from then on. A press that changed the
+    /// ringer (iOS does that while nothing plays) is undone with the other button, then
+    /// VoiceOver is made to speak, by moving focus forward and back, and the press is
+    /// tried again. If that doesn't help, or presses keep changing nothing, it stops and
+    /// says why.
+    /// Returns the level it ended at.
+    private func moveVolume(to target: Double, from start: Double) -> (Double, String?) {
+        var level = start
+        var nudges = 0
+        var swapped = false
+        var misses = 0
+        var presses = 0
+        var problem: String?
+        while abs(target - level) >= Self.volumeStep / 2 {
+            guard presses < 32 else { problem = "the volume didn't reach the level in 32 presses"; break }
+            let up = target > level
+            XCUIDevice.shared.press(up != swapped ? .volumeUp : .volumeDown)
+            presses += 1
+            settle(0.25)
+            guard let now = currentVolume() else { problem = "the runner couldn't read the volume"; break }
+            if abs(now - level) < 0.001 {
+                // With nothing playing, iOS can send the buttons to the ringer, even with
+                // VoiceOver on. Undo that step (the other button reaches the ringer too)
+                // and leave the volume alone.
+                if ringerIndicator().exists {
+                    // Undo the step on the ringer with the other button. If that reached
+                    // the volume instead and made it louder, take that step back too.
+                    XCUIDevice.shared.press(up != swapped ? .volumeDown : .volumeUp)
+                    settle(0.25)
+                    if let after = currentVolume(), after > level + 0.001 {
+                        XCUIDevice.shared.press(swapped ? .volumeUp : .volumeDown)
+                        settle(0.25)
+                    }
+                    // iOS sends the buttons to the volume while VoiceOver speaks, and moving
+                    // focus makes it speak: forward and back, so focus ends where it was.
+                    if vo.isEnabled, nudges < 3 {
+                        nudges += 1
+                        _ = try? vo.moveForward()
+                        _ = try? vo.moveBackward()
+                        level = currentVolume() ?? level
+                        misses = 0
+                        continue
+                    }
+                    problem = "the volume buttons changed the ringer instead (iOS sends them to the volume only while sound plays), so the runner put the ringer back"
+                    break
+                }
+                misses += 1
+                if misses >= 3 { problem = "pressing the volume buttons didn't change the volume"; break }
+                continue
+            }
+            misses = 0
+            if (now > level) != up { swapped.toggle() }
+            level = now
         }
-        let level = min(max(previous + Double(steps) / 16, 0), 1)
-        volumeEstimate = level
-        print("VOFOCUS volume: \(previous) -> \(level) (\(steps) presses)")
-        return level
+        print("VOFOCUS volume: \(start) -> \(level) (\(presses) presses\(swapped ? ", buttons swapped" : ""))\(problem.map { ": \($0)" } ?? "")")
+        return (level, problem)
     }
     #endif
-
-    /// Why the volume buttons can't be trusted to do what they say, or nil. An iPad swaps
-    /// its volume buttons to match how it's held: in one of the landscape orientations,
-    /// pressing volume down turns it up. Only upright portrait is known to keep them as
-    /// labeled, so in any other orientation (including lying flat, where iPadOS goes by
-    /// the last way it was held) the runner doesn't press them at all.
-    private func buttonsMayBeSwapped() -> String? {
-        guard UIDevice.current.userInterfaceIdiom == .pad else { return nil }
-        let orientation = XCUIDevice.shared.orientation
-        guard orientation != .portrait else { return nil }
-        let held = switch orientation {
-        case .landscapeLeft, .landscapeRight: "in landscape"
-        case .portraitUpsideDown: "upside down"
-        case .faceUp, .faceDown: "lying flat"
-        default: "in an unknown orientation"
-        }
-        return "the iPad is \(held), where iPadOS may swap the volume buttons; it's only changed in portrait"
-    }
 
     /// The screen as a JPEG, scaled to `width` points wide so it stays small enough for
     /// an agent to look at.

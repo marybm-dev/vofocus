@@ -80,14 +80,13 @@ louder, by pressing the volume buttons, and back up at `runner_stop` or the end 
 run. `VOFOCUS_VOLUME` sets another percent, or `keep` leaves the volume alone. On the
 Simulator, which plays through the Mac, it does nothing.
 
-- iOS doesn't tell the runner the volume after it starts, so VOFocus reads it once and
-  counts the presses each way. If someone changes the volume during a run, it ends up
-  that much off.
-- The buttons change the volume VoiceOver speaks at only while VoiceOver is on (with it
-  off they can change the ringer). So VOFocus lowers it once VoiceOver is on, and
-  VoiceOver's first words come at the old volume.
-- An iPad swaps its volume buttons to match how it's held, so VOFocus only presses them
-  on an iPad standing upright in portrait. Held any other way, or lying flat, its volume
-  is left as it is.
+- VOFocus reads the volume after every press, so a press iOS ignores is pressed again
+  and the level ends where it should.
+- While nothing plays, iOS can send the buttons to the ringer instead. So VOFocus
+  lowers the volume once VoiceOver is on, and VoiceOver's first words come at the old
+  volume. A press that changes the ringer is undone, and VOFocus makes VoiceOver speak
+  (moving focus forward and back) before trying again.
+- An iPad swaps its volume buttons in one landscape orientation. A press that moves
+  the volume the wrong way tells VOFocus to use the other button.
 
 See [SECURITY-MODEL.md](SECURITY-MODEL.md) for what the runner reads and logs.

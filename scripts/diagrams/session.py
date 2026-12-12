@@ -9,8 +9,8 @@ DESC = (
     "the broadcast extension only when recording is on, and writes a new token; xcodebuild test "
     "starts the runner, which listens on port 8740 at 127.0.0.1 on a Simulator or at the "
     "CoreDevice tunnel address on a device. 2, Settings: the Mac remembers each setting it "
-    "changes; on a device the volume goes down to 25% once VoiceOver is on (on an iPad only "
-    "when it's upright in portrait), the Caption Panel goes on with screenshots or recording, "
+    "changes; on a device the volume goes down to 25% once VoiceOver is on, checked after "
+    "every press, the Caption Panel goes on with screenshots or recording, "
     "and the Navigation Style changes only when asked. 3, Warm-up, vofocus run only: on a "
     "runner it started, it launches the first scenario's app and moves VoiceOver until two "
     "tries in a row get speech, for up to 6 minutes. 4, Commands: each tool call or scenario "
@@ -61,7 +61,7 @@ DEV = [
      ("or tunnel (device)", "t-mono"), "",
      ("broadcast extension", "t-sub t-aud"), ("added only when", "t-sub t-aud"),
      ("recording is on", "t-sub t-aud")],
-    ["volume to 25% (device),", "once VoiceOver is on;", "an iPad only upright", "in portrait", "",
+    ["volume to 25% (device),", "once VoiceOver is on,", "checked after every", "press", "",
      ("Caption Panel on, with", "t-sub t-aud"), ("screenshots or", "t-sub t-aud"),
      ("recording", "t-sub t-aud")],
     ["launches the first", "scenario's app, then", "moves VoiceOver once", "per try"],

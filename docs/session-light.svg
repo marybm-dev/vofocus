@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="590" viewBox="0 0 960 590" role="img" aria-labelledby="svg-title svg-desc">
 <title id="svg-title">A VOFocus session, start to stop</title>
-<desc id="svg-desc">Five stages, left to right, each split between the Mac (top) and the iPhone, iPad or Simulator (bottom). 1, Start: runner_start or vofocus run checks the device against VOFOCUS_DEVICES (MCP server), and scripts/runner.sh builds the runner, brands it, adds the broadcast extension only when recording is on, and writes a new token; xcodebuild test starts the runner, which listens on port 8740 at 127.0.0.1 on a Simulator or at the CoreDevice tunnel address on a device. 2, Settings: the Mac remembers each setting it changes; on a device the volume goes down to 25% once VoiceOver is on (on an iPad only when it's upright in portrait), the Caption Panel goes on with screenshots or recording, and the Navigation Style changes only when asked. 3, Warm-up, vofocus run only: on a runner it started, it launches the first scenario's app and moves VoiceOver until two tries in a row get speech, for up to 6 minutes. 4, Commands: each tool call or scenario step is one HTTP request with the token; launching an app turns VoiceOver on, and the runner replies with what VoiceOver said. 5, Stop: runner_stop, the end of a run or the end of the MCP session puts the settings back and sends POST /shutdown; the runner turns the rotor back, turns VoiceOver off unless it was on before, and exits.</desc>
+<desc id="svg-desc">Five stages, left to right, each split between the Mac (top) and the iPhone, iPad or Simulator (bottom). 1, Start: runner_start or vofocus run checks the device against VOFOCUS_DEVICES (MCP server), and scripts/runner.sh builds the runner, brands it, adds the broadcast extension only when recording is on, and writes a new token; xcodebuild test starts the runner, which listens on port 8740 at 127.0.0.1 on a Simulator or at the CoreDevice tunnel address on a device. 2, Settings: the Mac remembers each setting it changes; on a device the volume goes down to 25% once VoiceOver is on, checked after every press, the Caption Panel goes on with screenshots or recording, and the Navigation Style changes only when asked. 3, Warm-up, vofocus run only: on a runner it started, it launches the first scenario's app and moves VoiceOver until two tries in a row get speech, for up to 6 minutes. 4, Commands: each tool call or scenario step is one HTTP request with the token; launching an app turns VoiceOver on, and the runner replies with what VoiceOver said. 5, Stop: runner_stop, the end of a run or the end of the MCP session puts the settings back and sends POST /shutdown; the runner turns the rotor back, turns VoiceOver off unless it was on before, and exits.</desc>
 <style>
 .bg{fill:#f6f7f9} .zone-mac{fill:#e8eef8} .zone-dev{fill:#eaf4ef}
 .box{fill:#ffffff;stroke:#c9d0da;stroke-width:1.25}
@@ -77,9 +77,9 @@
 <text class="t-mono" x="222" y="223.0">(--navigation-style,</text>
 <text class="t-mono" x="222" y="239.5">vo_navigation_style)</text>
 <text class="t-sub" x="222" y="354.0">volume to 25% (device),</text>
-<text class="t-sub" x="222" y="370.5">once VoiceOver is on;</text>
-<text class="t-sub" x="222" y="387.0">an iPad only upright</text>
-<text class="t-sub" x="222" y="403.5">in portrait</text>
+<text class="t-sub" x="222" y="370.5">once VoiceOver is on,</text>
+<text class="t-sub" x="222" y="387.0">checked after every</text>
+<text class="t-sub" x="222" y="403.5">press</text>
 <text class="t-sub t-aud" x="222" y="436.5">Caption Panel on, with</text>
 <text class="t-sub t-aud" x="222" y="453.0">screenshots or</text>
 <text class="t-sub t-aud" x="222" y="469.5">recording</text>

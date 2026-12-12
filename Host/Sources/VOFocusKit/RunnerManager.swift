@@ -701,7 +701,14 @@ public actor RunnerManager {
         volumeChecked = true
         let result = try await client().volume(set: level, onlyLower: true)
         if let reason = result.skipped {
-            return "Left the device's volume as it is: \(reason)."
+            guard let previous = result.previous, let now = result.level, now < previous - 0.001 else {
+                return "Left the device's volume as it is: \(reason)."
+            }
+            if originalVolume == nil { originalVolume = previous }
+            return """
+                Lowered the device's volume from \(Self.percent(previous)) to \(Self.percent(now)), then stopped: \
+                \(reason). It's put back when VOFocus is done.
+                """
         }
         guard let previous = result.previous, let now = result.level, now < previous - 0.001 else { return nil }
         if originalVolume == nil { originalVolume = previous }
@@ -725,7 +732,8 @@ public actor RunnerManager {
         do {
             let result = try await client().volume(set: original)
             if let reason = result.skipped {
-                return "Couldn't put the device's volume back up to \(Self.percent(original)): \(reason). Turn it up by hand."
+                let reached = result.level.map { " (it's at \(Self.percent($0)))" } ?? ""
+                return "Couldn't put the device's volume back up to \(Self.percent(original))\(reached): \(reason). Turn it up by hand."
             }
             return "Put the device's volume back to \(Self.percent(result.level ?? original))."
         } catch {

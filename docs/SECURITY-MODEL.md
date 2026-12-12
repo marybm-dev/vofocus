@@ -113,23 +113,26 @@ security design.
   - Read what VoiceOver says, and turn its rotor.
   - Read a device's **output volume** and press its volume buttons
     (`POST /settings/volume`). This is the full description of that behavior:
-    - **Reading:** the runner starts a silent audio session that mixes with other
-      audio, to read the level once. It records nothing.
-    - **Counting:** iOS doesn't tell the runner the volume after that first read, so
-      the runner counts its own presses (each moves the volume 1/16). If someone
-      changes the volume during a run, the level VOFocus puts back is off by that
-      much.
+    - **Reading:** the runner reads the level from the system volume slider
+      (`MPVolumeView`, off screen in its own process), before and after every press.
+      It records nothing.
+    - **Pressing:** one button at a time, until the level is within half a step (1/16)
+      of the target. A press iOS ignores is pressed again; a press that moves the
+      wrong way (an iPad swaps its buttons in one landscape orientation) switches to
+      the other button.
     - **When:** the MCP server turns a device down to 25% at `runner_start` if it's
       louder, and back up when the runner stops or the MCP session ends.
       `vofocus run --device` does the same for the run. `VOFOCUS_VOLUME` sets another
       percentage, and `VOFOCUS_VOLUME=keep` turns this off.
-    - **Only with VoiceOver on:** with VoiceOver off, the buttons can change the
-      ringer instead. So a lowering asked for while VoiceOver is off waits until a
-      request turns it on, and VoiceOver's first words come at the old volume. A
-      request to put the volume back while VoiceOver is off is skipped, and VOFocus
-      says to turn it up by hand.
-    - **iPad:** only when the iPad is upright in portrait. iPadOS can swap the buttons
-      in other orientations, including lying flat, so then the volume is left as it is.
+    - **The ringer:** while nothing plays, iOS can send the buttons to the ringer. So a
+      lowering asked for while VoiceOver is off waits until a request turns it on, and
+      VoiceOver's first words come at the old volume; putting the volume back while
+      VoiceOver is off is skipped, with a note to turn it up by hand. When a press
+      reaches the ringer anyway (iOS shows its "Ringer" indicator), the runner undoes
+      it with the other button, makes VoiceOver speak by moving focus forward and back
+      (so focus ends where it was), and tries again; if that doesn't help, it stops
+      and says why. If an undo reaches the volume and makes it louder, it takes that
+      step back.
     - **Logged:** the levels go in the runner log and, as percentages, to the agent or
       the terminal.
     - **Simulator:** it does nothing.
