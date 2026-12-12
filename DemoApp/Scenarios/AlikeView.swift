@@ -1,28 +1,28 @@
 import SwiftUI
 
-/// Neighbors whose speech starts the same way: a "Search" label above a "Search"
-/// field, and two headings read "Store Hours" and "Store Hours, Heading level 2".
-/// A walk has to keep each one, and mustn't take the repeated words for a loop.
+/// Neighbors whose speech starts the same way: a "Departure city" label above a
+/// "Departure city" field, and two headings read "Timetable" and "Timetable, Heading
+/// level 2". A walk has to keep each one, and mustn't take the repeated words for a loop.
 struct AlikeView: View {
-    @State private var query = ""
+    @State private var city = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Speech Alike")
                 .font(.title)
                 .accessibilityAddTraits(.isHeader)
-            Text("Search")
-            TextField("Search", text: $query)
+            Text("Departure city")
+            TextField("Departure city", text: $city)
                 .textFieldStyle(.roundedBorder)
-            Text("Store Hours")
+            Text("Timetable")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            Text("Open every day")
-            Text("Store Hours")
+            Text("Ferries leave on the hour")
+            Text("Timetable")
                 .font(.subheadline)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHeading(.h2)
-            Text("Closed on holidays")
+            Text("No sailings in a storm")
             Button("Done") {}
         }
         .frame(maxWidth: .infinity, alignment: .leading)

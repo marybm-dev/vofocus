@@ -620,8 +620,9 @@ final class Runner {
         /// Moves once and returns the new stops. A repeat normally means the edge of the
         /// screen, but VoiceOver occasionally swallows a move (it did right after a
         /// session started on the iOS 27.2 Simulator), so a repeat gets one retry after a
-        /// pause. Speech that only starts like the previous stop ("Search", then "Search
-        /// Text field") is a different element when the retry moves on, so both are kept.
+        /// pause. Speech that only starts like the previous stop ("Departure city", then
+        /// "Departure city Text field") is a different element when the retry moves on,
+        /// so both are kept.
         func step(_ move: () throws -> String, from previous: String) throws -> ([String], atEdge: Bool) {
             let utterance = try move()
             guard Self.isSameElement(previous, utterance) else { return ([utterance], false) }
@@ -740,8 +741,9 @@ final class Runner {
 
     /// Two stops say the same thing: equal apart from spacing, or one is the other cut
     /// off at 64 characters, where a device stops reporting speech. Stricter than
-    /// isSameElement, which also takes "Search" and "Search Text field" as a repeat (at
-    /// the edge, VoiceOver can say the element again with more or less after it).
+    /// isSameElement, which also takes "Departure city" and "Departure city Text field"
+    /// as a repeat (at the edge, VoiceOver can say the element again with more or less
+    /// after it).
     static func isSameStop(_ a: String, _ b: String) -> Bool {
         let a = normalized(a), b = normalized(b)
         if a == b { return true }
