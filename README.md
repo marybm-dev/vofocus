@@ -221,16 +221,19 @@ captions file (WebVTT) of what VoiceOver said after each tool call, to
 `<build>/recordings/<date-time>/`, and they stay until you delete them. The agent gets
 the paths, not the video. The Caption Panel is on while recording is enabled. A
 recording stops at `record_stop`, at `runner_stop`, when the server exits, or after
-`maxMinutes` (10 by default).
+`maxMinutes` (10 by default). `record_stop` also reports what was actually heard after
+each call ([below](#hear-what-voiceover-says-experimental)).
 
 ### Videos of scenario runs (CLI)
 
 `vofocus run --video <folder>` records each scenario as `<scenario>.mp4`, with captions
 of what VoiceOver said at each step in `<scenario>.vtt`. The Caption Panel is on for the
 run and put back afterwards. There's no sound track, so it needs no macOS permission and
-works on a CI machine as is; add `--video-sound` for VoiceOver's speech and sounds where
-macOS allows recording system audio. If starting with sound stalls, as it does on
-GitHub-hosted runners, the rest of the run continues without sound.
+works on a CI machine as is. Add `--video-sound` for VoiceOver's speech and sounds, and a
+report of what was heard at each step ([below](#hear-what-voiceover-says-experimental)).
+On the Simulator that needs the macOS permission to record system audio; if starting
+with sound stalls there, as it does on GitHub-hosted runners, the rest of the run
+continues without sound. On a device it needs no permission.
 
 ### Simulator and device
 
@@ -240,11 +243,11 @@ GitHub-hosted runners, the rest of the run continues without sound.
 - **Device:** over the cable or Wi-Fi, through VOFocus's broadcast extension (ReplayKit),
   which is in the runner app only while recording is on. It holds everything the device
   shows and the sound every app plays, whatever the volume: VoiceOver's speech, though not
-  its sounds; never the microphone. Turn on Do Not Disturb first. To start, the runner opens iOS's screen
-  sharing sheet and presses Start Sharing, coming to the front for a moment, and iOS
-  shows its recording indicator until the recording stops. The Mac then copies the video
-  with `devicectl`, deletes it on the device, and trims off the start and the end. No
-  macOS permission is needed. Screenshots also work over Wi-Fi.
+  its sounds; never the microphone. Turn on Do Not Disturb first. To start, the runner
+  opens iOS's screen sharing sheet and presses Start Sharing, coming to the front for a
+  moment, and iOS shows its recording indicator until the recording stops. The Mac then
+  copies the video with `devicectl`, deletes it on the device, and trims off the start
+  and the end. No macOS permission is needed. Screenshots also work over Wi-Fi.
 
 `scripts/mcp_smoke.py` checks the whole flow end to end, on the Simulator or (with
 `VOFOCUS_DEVICE`) a device; with `VOFOCUS_SCREENSHOTS=1` it checks screenshots too, and
@@ -286,9 +289,11 @@ scripts/runner.sh --device <UDID>    # on a connected device; prints the address
 ```
 
 `POST /shutdown` ends the test, turning VoiceOver off unless it was on before the runner
-started. After each build,
-`scripts/brand-runner.sh` names the runner app "VOFocus Runner", gives it an icon and
-re-signs it; set `VOFOCUS_BRAND=0` to skip this.
+started. After each build, `scripts/brand-runner.sh` names the runner app "VOFocus
+Runner", gives it an icon and re-signs it; set `VOFOCUS_BRAND=0` to skip this. On a
+device, `scripts/embed-broadcast.sh` puts the broadcast extension for screen recording
+in the runner app when recording is on (`VOFOCUS_BROADCAST=1`), and takes it out
+otherwise.
 
 The runner listens only on `127.0.0.1` (Simulator) or the CoreDevice tunnel (device),
 and only answers requests that carry its token. `runner.sh` makes a new token on every
@@ -355,6 +360,11 @@ Give at least an identifier or a label. Errors come back as `{"error": {"code", 
   VOFocus turns with VoiceOver's keyboard command: a synthesized rotate gesture turns
   it on the Simulator but not on a device. See
   [scenarios/README.md](scenarios/README.md#containers).
+- **The Containers rotor stays at focus's level; the Headings rotor doesn't.** From
+  outside a container, Containers skips the containers nested in it, and from inside
+  one it goes to its siblings, then out past its parent. Headings goes through every
+  heading in screen order, at any depth. At either end VoiceOver says "Heading not
+  found" (Containers says nothing).
 - **VoiceOver occasionally swallows a move,** especially right after it lands in an app.
   `/vo/walk` retries a repeated element once before treating it as the end of the screen.
 - **Captured speech is complete on the iOS 27.2 Simulator:** label, trait, value and
@@ -402,7 +412,7 @@ focus order deterministic.
 | `containers` | A SwiftUI card and a UIKit card that VoiceOver treats as containers: walked flat, skipped with the rotor, and entered with grouped navigation |
 | `forecast` | Day rows VoiceOver reads by another label than XCUI's; `-VOTip YES` covers one with a tip |
 | `sections` | Two headings read alike, a long way to the top, and a row with three custom actions |
-| `nested` | Containers at different depths: sibling cards, a strip, and a section holding two lists |
+| `nested` | Containers at different depths: sibling cards, a strip, and a section holding two lists; `-VOHeadings YES` puts a heading in each, for checking the Headings rotor |
 
 Every focus change is logged to `os.log` (subsystem `dev.vofocus.DemoApp`, category `focus`).
 
