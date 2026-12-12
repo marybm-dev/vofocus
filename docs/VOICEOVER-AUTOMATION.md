@@ -1,0 +1,93 @@
+# How VoiceOver behaves under automation
+
+VOFocus drives real VoiceOver through Apple's `XCUIVoiceOverService`. VoiceOver under
+automation doesn't always behave as it does under a person's finger. This page lists
+what differs, and what VOFocus does about it. The [README](../README.md) covers setup
+and use.
+
+## Speech
+
+- **`currentSpeech()` is the last thing VoiceOver said,** not a description of the
+  focused element. Right after `enable()` it can be "VoiceOver on".
+- **Captured speech is complete on the iOS 27.2 Simulator:** label, trait, value and
+  hint, with no length limit. A value change captures just the new value ("on").
+- **On a device, VoiceOver's speech can stop at 64 characters** (seen on iOS 27.2.1
+  and 27.3), so "Character mode" can come back as "Character m". It's always so for
+  `vo_speech`, `app_launch` and the speech heard while activating or typing, and also
+  for some moves: `vo_move` and `vo_walk` usually get an element's speech whole, but
+  not always. The MCP server marks speech of exactly 64 characters as probably cut off
+  (`speechCutOff`); `ui_tree` has the full label and value.
+
+## Gestures
+
+- **XCUI can't send a real VoiceOver double tap.** A single `tap()` goes through
+  VoiceOver and only moves focus. `doubleTap()` activates the element under the tap and
+  ignores VoiceOver focus. So `/vo/activate` moves VoiceOver focus to the element, then
+  activates it directly. That matches VoiceOver except for elements that override
+  `accessibilityActivate()` or `accessibilityActivationPoint`. Without an element, it
+  activates the element VoiceOver is on, found by matching speech to labels.
+- **Adjustable controls work through synthesized swipes.** VoiceOver reads an XCUI swipe
+  up or down as its own gesture. `/swipe` focuses the element, then swipes across the
+  screen, since a swipe within a small element is too short to register.
+- **Custom actions can be listed but not run.** There's no API to trigger the Actions
+  rotor or an element's own VoiceOver activation. VOFocus can check that VoiceOver says
+  "Actions available" and read each action's name with a swipe down. See
+  [scenarios/README.md](../scenarios/README.md#custom-actions).
+- **VoiceOver occasionally swallows a move,** especially right after it lands in an app.
+  `/vo/walk` retries a repeated element once before treating it as the end of the screen.
+
+## Containers and the rotor
+
+The rotor is VoiceOver's dial for what swiping up or down moves by, such as headings or
+containers.
+
+- **Moving into a container (`/vo/in`, `/vo/out`) needs Navigation Style Grouped.** In
+  the default, Flat, they fail with `navigationStyle`, and swiping goes through every
+  element of a container anyway. Skipping one in Flat takes the Containers rotor, which
+  VOFocus turns with VoiceOver's keyboard command: a synthesized rotate gesture turns
+  it on the Simulator but not on a device. See
+  [scenarios/README.md](../scenarios/README.md#containers).
+- **The Containers rotor stays at focus's level; the Headings rotor doesn't.** From
+  outside a container, Containers skips the containers nested in it, and from inside
+  one it goes to its siblings, then out past its parent. Headings goes through every
+  heading in screen order, at any depth. At either end VoiceOver says "Heading not
+  found" (Containers says nothing).
+
+## iOS 27.0 bugs
+
+iOS 27.0 has bugs, fixed in 27.2. Speech is capped at 64 characters on the Simulator
+too, and turning VoiceOver off and on within one test process breaks it until the
+Simulator restarts. So `runner.sh` restarts the Simulator first (`FRESH_SIM=0` skips
+this).
+
+## Simulator vs device
+
+On a device, every focus API moved focus reliably. On the Simulator, programmatic focus
+(`.layoutChanged`, `.screenChanged`, `@AccessibilityFocusState`) was intermittent, and
+`AccessibilityNotification`'s focus notifications didn't move focus at all. The Simulator
+also missed a real bug: an announcement posted while VoiceOver activates a button is cut
+off on a device by VoiceOver's own speech for the button. **Use the Simulator for order
+and speech checks; confirm focus and announcement checks on a device.**
+
+On iPad, the runner turns VoiceOver on at the Home Screen, because inside an app
+VoiceOver announces the port side and hides where it landed. Turn on Do Not Disturb on
+test devices: a notification banner gets read instead of the app.
+
+## Device volume
+
+On a device, `runner_start` and `vofocus run` turn the volume down to 25% if it's
+louder, by pressing the volume buttons, and back up at `runner_stop` or the end of the
+run. `VOFOCUS_VOLUME` sets another percent, or `keep` leaves the volume alone. On the
+Simulator, which plays through the Mac, it does nothing.
+
+- iOS doesn't tell the runner the volume after it starts, so VOFocus reads it once and
+  counts the presses each way. If someone changes the volume during a run, it ends up
+  that much off.
+- The buttons change the volume VoiceOver speaks at only while VoiceOver is on (with it
+  off they can change the ringer). So VOFocus lowers it once VoiceOver is on, and
+  VoiceOver's first words come at the old volume.
+- An iPad swaps its volume buttons to match how it's held, so VOFocus only presses them
+  on an iPad standing upright in portrait. Held any other way, or lying flat, its volume
+  is left as it is.
+
+See [SECURITY-MODEL.md](SECURITY-MODEL.md) for what the runner reads and logs.

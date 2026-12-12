@@ -1,0 +1,86 @@
+# The runner's HTTP API
+
+The CLI and the MCP server drive the runner for you. This page is for calling it
+directly, with `scripts/runner.sh` and `curl`. The [README](../README.md) covers normal
+use, and [ARCHITECTURE.md](ARCHITECTURE.md) shows how the parts fit.
+
+## Start the runner
+
+The runner is a single long-running UI test. It serves HTTP on port 8740 and drives any
+installed app by bundle ID, so apps need no test code.
+
+```sh
+scripts/runner.sh                    # restarts the Simulator, builds, serves until POST /shutdown
+scripts/runner.sh --device <UDID>    # on a connected device; prints the address to use
+```
+
+On a Simulator it's at `localhost:8740`. On a device, it's at the CoreDevice tunnel
+address (the encrypted link to a paired device, over the cable or Wi-Fi):
+`http://[<tunnelIPAddress>]:8740`, from `xcrun devicectl device info details --device <UDID>`.
+
+`POST /shutdown` ends the test, turning VoiceOver off unless it was on before the runner
+started.
+
+After each build, `scripts/brand-runner.sh` names the runner app "VOFocus Runner", gives
+it an icon and re-signs it; set `VOFOCUS_BRAND=0` to skip this. On a device,
+`scripts/embed-broadcast.sh` puts the broadcast extension (a ReplayKit extension that
+records the screen) in the runner app when recording is on (`VOFOCUS_BROADCAST=1`), and
+takes it out otherwise.
+
+## Tokens
+
+The runner listens only on `127.0.0.1` (Simulator) or the CoreDevice tunnel (device),
+and only answers requests that carry its token. `runner.sh` makes a new token on every
+start and saves it as `runner-<port>.token` (`runner-<port>-<device>.token` for a device)
+in the build folder, readable only by you. If another runner already answers on the
+port, the CLI and the MCP server say so instead of starting a second one. See
+[SECURITY-MODEL.md](SECURITY-MODEL.md).
+
+The CLI and the MCP server read the token for you. With `curl`:
+
+```sh
+AUTH="Authorization: Bearer $(cat build/runner-8740.token)"
+curl -H "$AUTH" -X POST localhost:8740/session -d '{"bundleId":"com.example.App","arguments":["-VOScenario","uikit-banner"]}'
+curl -H "$AUTH" -X POST localhost:8740/vo/focus -d '{"element":{"identifier":"save"}}'
+curl -H "$AUTH" -X POST localhost:8740/vo/activate
+curl -H "$AUTH" 'localhost:8740/vo/current?contains=Saved%20successfully&timeout=3'
+```
+
+## Endpoints
+
+| Endpoint | What it does |
+|---|---|
+| `GET /status` | Runner health, current app, whether VoiceOver is on |
+| `POST /session` | Launch or relaunch an app: `bundleId`, `arguments`, `environment`, `voiceOver` (default true). If VoiceOver doesn't announce the app, the session still starts and `note` says the landing is unknown |
+| `POST /app/terminate` | Close an app: `{"bundleId":…}`. `wasRunning` says whether it was open |
+| `POST /vo/next`, `/vo/previous`, `/vo/in`, `/vo/out` | Move VoiceOver, like a swipe; returns the speech |
+| `POST /vo/walk` | The whole focus order: `{"from":"start"\|"current","direction":"next"\|"previous","max":50}` |
+| `GET /vo/current` | VoiceOver's last speech; `?contains=…&timeout=…` waits for it, e.g. after programmatic focus |
+| `POST /vo/focus` | Move VoiceOver to an element (a single tap with VoiceOver on) |
+| `POST /vo/activate` | Activate the focused element (VoiceOver double tap), or `{"element":…}` |
+| `POST /vo/rotor` | `{"item":"Containers"}`: turns the rotor until VoiceOver says that setting |
+| `GET`, `POST /settings/navigationStyle` | Reads VoiceOver's Navigation Style, or sets it: `{"style":"flat"\|"grouped"}`. Drives the Settings app with VoiceOver off, so it ends the session |
+| `GET`, `POST /settings/captionPanel` | Reads whether VoiceOver's Caption Panel is on, or sets it: `{"on":true}`. Drives the Settings app with VoiceOver off, so it ends the session |
+| `POST /broadcast/start`, `/broadcast/stop` | On a device whose runner has the broadcast extension: start recording the screen (presses Start Sharing on iOS's sheet; returns when the app under test was back in front, and the extension's bundle ID), or stop it |
+| `POST /settings/volume` | On a device, sets the volume with the volume buttons: `{"level":0.25,"onlyLower":true}` (0 to 1; `onlyLower` leaves a quieter device alone) |
+| `GET /screenshot` | The screen as a base64 JPEG; `?width=` in points (600) |
+| `POST /swipe` | `{"direction":"up"\|"down","element":…}`: VoiceOver's swipe up or down, made across the screen. Returns what VoiceOver said and the element's value |
+| `POST /tap`, `/doubleTap`, `/type` | Plain XCUI actions. With VoiceOver on, a tap only moves focus, and the response's `note` says so; use `/vo/activate` to activate |
+| `GET /tree` | The app's UI tree as JSON: type, identifier, label, value, frame |
+| `POST /vo/enable`, `/vo/disable` | Toggle VoiceOver |
+| `POST /shutdown` | Stop the runner |
+
+## Elements
+
+Elements are found with
+`{"identifier": …, "label": …, "labelContains": …, "type": "button", "index": 0, "timeout": 3}`.
+An identifier, a label, `labelContains` or a type is enough; give more to narrow the
+match. `label` is the exact label, and `labelContains` is part of it, ignoring case. If
+`labelContains` matches several elements and there's no `index`, the request fails and
+lists them. `index` picks among several matches (default 0), and `timeout` is how many
+seconds to wait for the element to exist (default 3).
+
+Errors come back as `{"error": {"code", "message"}}`.
+
+For how VoiceOver behaves when driven this way, see
+[VOICEOVER-AUTOMATION.md](VOICEOVER-AUTOMATION.md).
