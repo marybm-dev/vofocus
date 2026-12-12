@@ -53,12 +53,14 @@ add a demo-app screen or scenario that shows it, so it stays fixed.
   you're done with them; they can show personal information.
 - Don't use a device that isn't yours to test with.
 
-## Privacy and other projects
+## Privacy
 
 - Run `scripts/check-private-ids.sh` before committing: no real device UDIDs or names,
   in code, tests, docs or commit messages. Use made-up UDIDs starting with `00000000`.
 - No personal information, real people's or companies' app names, locations or
   accounts in the repository, issues or release notes.
-- Don't name, compare VOFocus with, or depend on other third-party accessibility or
-  automation tools, in code, docs, issues or release notes. VOFocus uses Apple's
-  frameworks and its one Swift package dependency (see README, Dependencies).
+
+## Dependencies
+
+VOFocus is built on Apple's frameworks and one Swift package (see README,
+Dependencies). Discuss a new dependency in an issue before adding one.
