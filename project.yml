@@ -52,7 +52,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(VOFOCUS_BUNDLE_PREFIX).Runner
   # Screen recording on a device: a ReplayKit broadcast upload extension. Xcode can't
   # embed an extension in the generated runner app, so scripts/embed-broadcast.sh
-  # (called from scripts/runner.sh) copies it in after build-for-testing. Its bundle ID sits under the runner app's.
+  # (called from scripts/runner.sh) copies it in after build-for-testing. Its bundle
+  # ID sits under the runner app's.
   VOFocusBroadcast:
     type: app-extension
     platform: iOS
