@@ -12,8 +12,9 @@ import SwiftUI
 ///   as a weather app does when it was left mid-search. VoiceOver then starts on the
 ///   field without saying the app's name.
 ///
-/// The rows start below the fold, after a 24-item hourly container: the rotor's
-/// Containers (or Headings) setting gets past it in one swipe.
+/// The rows start below the fold, after a 24-item hourly container at least as tall
+/// as the screen (an iPad's included): the rotor's Containers (or Headings) setting
+/// gets past it in one swipe.
 struct ForecastView: View {
     struct Day: Identifiable {
         let name: String
@@ -38,6 +39,7 @@ struct ForecastView: View {
     @FocusState private var searching: Bool
     private let startsInSearch = UserDefaults.standard.bool(forKey: "VOSearch")
     private let rowHeight: CGFloat = 52
+    @State private var visibleHeight: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -56,6 +58,7 @@ struct ForecastView: View {
                         Text("\(hour):00, \(50 + hour % 8)°")
                     }
                 }
+                .frame(minHeight: visibleHeight, alignment: .top)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Hourly Forecast")
                 Text("10-Day Forecast")
@@ -75,6 +78,7 @@ struct ForecastView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
         .onAppear { if startsInSearch { searching = true } }
         .sheet(item: $opened) { day in
             VStack(spacing: 16) {
