@@ -48,7 +48,7 @@ sim_destination() {
   udid=$(sim_udid)
   if [[ -z "$udid" ]]; then
     echo "No available iOS 27 Simulator named \"$SIM_NAME\". Set SIM_NAME to one of:" >&2
-    xcrun simctl list devices available | grep -E "iPhone" | sed 's/^/  /' >&2
+    xcrun simctl list devices available | grep -E "iPhone|iPad" | sed 's/^/  /' >&2
     exit 1
   fi
   echo "platform=iOS Simulator,id=$udid"
@@ -64,7 +64,7 @@ device_destination() {
 }
 
 # Prints the CoreDevice tunnel address of a connected device (name or UDID). The Mac
-# reaches the runner on the device at http://[address]:PORT over the cable.
+# reaches the runner on the device at http://[address]:PORT over the cable or Wi-Fi.
 device_tunnel_ip() {
   local json
   json=$(mktemp -t vofocus-device)
@@ -91,7 +91,7 @@ device_base_url() {
     ip=$(device_tunnel_ip "$1") || return 1
   done
   [[ -n "$ip" ]] || {
-    echo "Device \"$1\" has no tunnel address yet: unlock it, check the cable, and try again." >&2
+    echo "Device \"$1\" has no tunnel address yet: unlock it, check the cable or Wi-Fi, and try again." >&2
     return 1
   }
   echo "http://[$ip]:${PORT:-8740}"

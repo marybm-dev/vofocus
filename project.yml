@@ -11,7 +11,6 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     CODE_SIGN_STYLE: Automatic
-    TARGETED_DEVICE_FAMILY: "1"
     GENERATE_INFOPLIST_FILE: YES
 targets:
   DemoApp:
@@ -26,6 +25,11 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: VOFocus Demo
+        # iPhone and iPad. Every screen is one column, so the focus order is the same on both.
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: >-
+          UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
+          UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   SpikeUITests:
     type: bundle.ui-testing
@@ -47,8 +51,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(VOFOCUS_BUNDLE_PREFIX).Runner
   # Screen recording on a device: a ReplayKit broadcast upload extension. Xcode can't
-  # embed an extension in the generated runner app, so scripts/brand-runner.sh copies
-  # it in after build-for-testing. Its bundle ID sits under the runner app's.
+  # embed an extension in the generated runner app, so scripts/embed-broadcast.sh
+  # (called from scripts/runner.sh) copies it in after build-for-testing. Its bundle
+  # ID sits under the runner app's.
   VOFocusBroadcast:
     type: app-extension
     platform: iOS

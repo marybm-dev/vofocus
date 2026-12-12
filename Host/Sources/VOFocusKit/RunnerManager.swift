@@ -8,7 +8,7 @@ public actor RunnerManager {
         public var port: Int
         public var simulator: String
         /// A connected device's name or UDID. When set, the runner runs there instead of
-        /// on the Simulator and is reached over the cable's CoreDevice tunnel.
+        /// on the Simulator and is reached over the CoreDevice tunnel (USB or Wi-Fi).
         public var device: String?
         /// On a device, put VOFocus's broadcast extension in the runner app, for screen
         /// recordings (scripts/embed-broadcast.sh). Without it, the runner has none.
@@ -79,7 +79,7 @@ public actor RunnerManager {
         public var description: String {
             switch self {
             case .deviceUnreachable(let device):
-                "Can't reach device \(device). Is it connected by cable, unlocked and trusted?"
+                "Can't reach device \(device). Is it connected (by cable or Wi-Fi), unlocked and trusted?"
             case .deviceNotReady(let problems):
                 "The device isn't ready for VOFocus yet:\n" + problems.map { "- \($0)" }.joined(separator: "\n")
                     + "\nThen start again. (`vofocus setup` checks all of this.)"
@@ -119,8 +119,8 @@ public actor RunnerManager {
     /// Once per runner: says so if VoiceOver was already on before the runner started,
     /// which runner_stop then leaves on.
     public func voiceOverAtStartNote() async -> String? {
-        guard voiceOverAtStart == nil, let status = try? await client().status(),
-              let atStart = status.voiceOverAtStart else { return nil }
+        guard voiceOverAtStart == nil, let status = try? await client().status() else { return nil }
+        let atStart = status.voiceOverAtStart
         voiceOverAtStart = atStart
         return atStart
             ? "VoiceOver was already on before the runner started, so stopping leaves it on."
@@ -630,7 +630,7 @@ public actor RunnerManager {
             return """
             \(path) is a Simulator build, so it can't be installed on a device. Build it for \
             the device (a Debug-iphoneos folder) and point `install` at that, or leave \
-            `install` out to use the copy already on the phone.
+            `install` out to use the copy already on the device.
             """
         }
         if !forDevice && platforms.contains("iPhoneOS") && !builtForSimulator {
@@ -753,8 +753,8 @@ public actor RunnerManager {
         }
     }
 
-    /// Call when the host process exits: puts back the Navigation Style if this
-    /// manager changed it, stops the runner if this manager started it, and waits for
+    /// Call when the host process exits: puts back the Navigation Style, Caption Panel
+    /// and volume if this manager changed them, stops the runner if this manager started it, and waits for
     /// a stopped runner's xcodebuild to finish with the device (up to 5 minutes), so
     /// it isn't left running. `progress` hears what it's waiting for.
     public func shutdownIfOwned(progress: (@Sendable (String) -> Void)? = nil) async {

@@ -47,7 +47,7 @@ struct VideoCapture {
     }
 
     /// With sound, what was actually heard at each step: the video's sound track,
-    /// transcribed and lined up with the steps, as `--audio` did. Saved as
+    /// transcribed and lined up with the steps: the same report `--audio` gives. Saved as
     /// `<scenario>.json` (and the sound as `<scenario>.wav`) beside the video.
     func heard(_ scenario: Scenario, _ result: ScenarioResult, _ recording: ScreenRecording) async -> (any Sendable)? {
         guard #available(macOS 26, *), sound else { return nil }
