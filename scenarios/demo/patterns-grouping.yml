@@ -8,7 +8,7 @@ steps:
   - walk:
       - "Grouping Heading"
       - "Good Heading"
-      - "Bike 12, Dock 4, Battery full"   # verify
+      - "Bike 12, Dock 4, Battery full"
       - "Bad Heading"
       - "Bike 31"
       - "Dock 9"

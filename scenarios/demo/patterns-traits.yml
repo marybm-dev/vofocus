@@ -12,5 +12,5 @@ steps:
       - "Mist Fern Button"
       - "Bad Heading"
       # Bold text and a tap gesture: the words alone, no Heading or Button.
-      - "/^Cactus Care$/"           # verify
-      - "/^Repot Cactus$/"          # verify
+      - "/^Cactus Care$/"
+      - "/^Repot Cactus$/"

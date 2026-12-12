@@ -8,7 +8,7 @@ steps:
   - walk:
       - "Values Heading"
       - "Good Heading"
-      - '/^Frost Guard\W+On\W+Button/'   # verify
+      - '/^Frost Guard\W+On\W+Button/'
       - "Bad Heading"
       # Checked too, but nothing between the label and the trait says so.
-      - '/^Rain Skip\W+Button/'          # verify
+      - '/^Rain Skip\W+Button/'

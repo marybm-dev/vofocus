@@ -11,4 +11,4 @@ steps:
       - "Log Watering Button"
       - "Bad Heading"
       # No label: nothing but the trait.
-      - "/^Button$/"                # verify
+      - "/^Button$/"

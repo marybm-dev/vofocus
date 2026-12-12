@@ -9,9 +9,9 @@ steps:
       - "Task Order Heading"
       - "Good Heading"
       # The task has the higher accessibilitySortPriority, so it comes first.
-      - "Water the ferns"           # verify
-      - "8:00 AM"                   # verify
+      - "Water the ferns"
+      - "8:00 AM"
       - "Bad Heading"
       # No priorities: the order on screen, time first.
-      - "6:00 PM"                   # verify
+      - "6:00 PM"
       - "Feed the orchid"

@@ -11,5 +11,5 @@ steps:
       # Image(decorative:) is skipped, so the text comes next.
       - "Your garden is thriving"
       - "Bad Heading"
-      - "Vine Image"                # verify
+      - "Vine Image"
       - "Three plants need water"
