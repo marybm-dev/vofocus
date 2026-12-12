@@ -327,8 +327,9 @@ in a minor release first and happens in the next major release. The wording of m
 and notes, log output, the build folder's layout and the demo app aren't interfaces and
 can change in any release.
 
-Each release is tested on the Simulator, an iPhone and an iPad, with the iOS and Xcode
-versions in [Requirements](#requirements). Support for a new major iOS or Xcode version
+Each release is tested on the Simulator and at least one device, with the iOS and Xcode
+versions in [Requirements](#requirements). VOFocus hasn't been tested on iPhone Duo yet,
+so whether it works there is unknown. Support for a new major iOS or Xcode version
 comes in a minor release; dropping an old one is announced in the release notes of the
 release before.
 
