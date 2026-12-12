@@ -27,6 +27,12 @@ it an icon and re-signs it; set `VOFOCUS_BRAND=0` to skip this. On a device,
 records the screen) in the runner app when recording is on (`VOFOCUS_BROADCAST=1`), and
 takes it out otherwise.
 
+The runner's bundle IDs start with `VOFOCUS_BUNDLE_PREFIX` (`dev.vofocus` in
+`Config/Project.xcconfig`). Bundle IDs are unique across Apple's developer teams, so
+for a device `vofocus setup` saves `dev.vofocus.<team ID>` with the team it picks
+(`--bundle-prefix` chooses another). In a checkout, `Config/Local.xcconfig` (ignored by
+git; see `Config/Local.xcconfig.example`) can set it too.
+
 ## Tokens
 
 The runner listens only on `127.0.0.1` (Simulator) or the CoreDevice tunnel (device),
