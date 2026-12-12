@@ -12,6 +12,9 @@ import ReplayKit
 /// `dev.vofocus.broadcast.stop`. Any app can post it, so all it does is stop.
 final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
     static let stopNotification = "dev.vofocus.broadcast.stop"
+    /// Posted once the broadcast has started, so the runner knows without looking for
+    /// iOS's recording indicator, which isn't the same on every device.
+    static let startedNotification = "dev.vofocus.broadcast.started"
 
     private let queue = DispatchQueue(label: "dev.vofocus.broadcast.writer")
     private var writer: AVAssetWriter?
@@ -58,6 +61,9 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
             problem = "couldn't create the video file: \(error)"
         }
         writeStatus()
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(Self.startedNotification as CFString),
+            nil, nil, true)
     }
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
