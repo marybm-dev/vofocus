@@ -5,6 +5,7 @@ steps, and compare what VoiceOver says with what you expect. `vofocus run` runs 
 unattended and exits 1 if any fail, so they work as CI checks.
 
 ```yaml
+version: 1                              # optional; the format version (see below)
 name: Saving moves VoiceOver focus to the confirmation banner
 app:
   bundleId: com.example.App            # ${NAME} is replaced with environment variable NAME
@@ -21,6 +22,10 @@ steps:
   - activate:                           # activate the focused element (VoiceOver double tap)
   - speech: Saved successfully          # wait (3 s) until VoiceOver says this
 ```
+
+`version` is the scenario format. Leave it out or set it to 1; a later VOFocus that
+changes what a file means will read a new number, and older files keep working.
+`vofocus run` refuses a version it doesn't know rather than guess.
 
 ## Steps
 

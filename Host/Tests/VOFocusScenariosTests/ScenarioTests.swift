@@ -69,6 +69,17 @@ import VOFocusKit
         }
     }
 
+    @Test func readsVersionOne() throws {
+        let scenario = try Scenario.parse("version: 1\nname: n\napp: {bundleId: b}\nsteps: [{next: }]")
+        #expect(scenario.name == "n")
+    }
+
+    @Test func rejectsAnUnknownVersion() {
+        #expect(throws: ScenarioError.self) {
+            try Scenario.parse("version: 2\nname: n\napp: {bundleId: b}\nsteps: [{next: }]")
+        }
+    }
+
     @Test func rejectsUnknownSteps() {
         #expect(throws: ScenarioError.self) {
             try Scenario.parse("name: x\napp: {bundleId: a}\nsteps:\n  - pinch: in\n")

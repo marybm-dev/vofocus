@@ -148,9 +148,21 @@ extension Scenario {
         return result + rest
     }
 
+    /// The scenario formats this version reads. A file without `version:` is version 1.
+    /// A format that changes what an existing file means gets a new number.
+    public static let supportedVersions = [1]
+
     public static func parse(_ yaml: String, environment: [String: String] = [:]) throws -> Scenario {
         guard let root = try Yams.load(yaml: yaml) as? [String: Any] else {
             throw ScenarioError("expected a mapping with name, app and steps")
+        }
+        if let version = root["version"] {
+            guard let number = version as? Int, supportedVersions.contains(number) else {
+                throw ScenarioError("""
+                    version \(version) isn't one this vofocus reads (it reads \
+                    \(supportedVersions.map(String.init).joined(separator: ", "))); update vofocus
+                    """)
+            }
         }
         guard let name = root["name"] as? String else { throw ScenarioError("missing name") }
         guard let app = root["app"] as? [String: Any], let bundleId = app["bundleId"] as? String else {
