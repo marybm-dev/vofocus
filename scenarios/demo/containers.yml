@@ -20,3 +20,7 @@ steps:
   - swipe: {direction: down, expect: Shipping card Ship to}
   - swipe: {direction: down, expect: Payment card Pay with}
   - swipe: {direction: up, expect: Shipping card Ship to}
+  - swipe: {direction: down, expect: Payment card Pay with}
+  # Past the last card there's nothing further: VoiceOver says nothing, and swipe
+  # gives back the last thing it said (on an iPad that silence once read as empty).
+  - swipe: {direction: down, expect: Payment card Pay with}

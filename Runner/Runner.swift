@@ -289,9 +289,12 @@ final class Runner {
             if body.direction == "up" { app.swipeUp() } else { app.swipeDown() }
             // Some rotor settings (Containers among them) answer a swipe with nothing
             // further by saying nothing, so the speech read back is the last thing said.
+            // On an iPad, VoiceOver's speech reads as empty after such a silence instead
+            // (#6): that's nothing said too, so the last thing said is kept.
             var speech: String?
             if vo.isEnabled {
                 speech = (try? waitForNewSpeech(after: before, timeout: 1.5)) ?? before
+                if speech?.isEmpty == true, let before { speech = before }
             }
             let saidNothing = speech != nil && speech == before
             if let speech, !saidNothing, Self.isRotorEnd(speech) { rememberRotorStop(before) }
