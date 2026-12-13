@@ -38,6 +38,12 @@ In the steps below, `X.Y.Z` is the new version and `vX.Y.Z` its tag.
    install: `cd /tmp && /tmp/vofocus-check/bin/vofocus demo` (on the Simulator:
    `18 passed, 0 failed, 2 skipped`), and
    `VOFOCUS_MCP=/tmp/vofocus-check/bin/vofocus-mcp scripts/mcp_smoke.py`.
+
+   Then measure chance failures: `scripts/flake.py 5` runs the smoke test five times
+   (about 45 minutes on the Simulator) and counts each check's failures; on a device,
+   set `VOFOCUS_DEVICE`. Compare with the known ones in
+   [VOICEOVER-AUTOMATION.md](VOICEOVER-AUTOMATION.md#simulator-vs-device): a check
+   that newly fails some of the time is a bug to find before releasing.
 4. Commit, tag and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. Then
    create the GitHub release from the tag and publish it (not as a draft): publishing
    starts the Bottle workflow, which builds the [bottle](#bottles).

@@ -92,6 +92,12 @@ also missed a real bug: an announcement posted while VoiceOver activates a butto
 off on a device by VoiceOver's own speech for the button. **Use the Simulator for order
 and speech checks; confirm focus and announcement checks on a device.**
 
+`scripts/flake.py` runs the smoke test several times and counts each check's failures.
+On the iOS 27.2 Simulator (December 2026, 5 runs), one check failed by chance:
+`swiftui-error`, in 2 of 5 runs, where VoiceOver stayed on the Submit button instead of
+following `@AccessibilityFocusState` to the error. Every other check passed every run.
+Scenarios that check focus the app moves give themselves `retries` for this.
+
 On iPad, the runner turns VoiceOver on at the Home Screen, because inside an app
 VoiceOver announces the port side and hides where it landed. Turn on Do Not Disturb on
 test devices: a notification banner gets read instead of the app.
