@@ -29,3 +29,31 @@ jobs:
           persist-credentials: false
       - name: Docs describe every setting, tool and endpoint
         run: scripts/check-docs.py
+
+  # Every commit in a pull request is signed off (CONTRIBUTING.md, DCO).
+  sign-off:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Each commit has a Signed-off-by line
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            if ! git log -1 --format=%B "$commit" | grep -qE '^Signed-off-by: .+ <.+>$'; then
+              echo "::error::$(git log -1 --format='%h %s' "$commit") has no Signed-off-by line"
+              missing=1
+            fi
+          done
+          if [ "$missing" = 1 ]; then
+            echo "Sign off each commit with git commit -s (see CONTRIBUTING.md)."
+            echo "For commits already made: git rebase --signoff $BASE, then push with --force-with-lease."
+          fi
+          exit "$missing"

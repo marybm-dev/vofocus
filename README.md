@@ -355,6 +355,11 @@ so whether it works there is unknown. Support for a new major iOS or Xcode versi
 comes in a minor release; dropping an old one is announced in the release notes of the
 release before.
 
+## Contributing
+
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how to build and
+test, the rules for changes, and how to sign off commits (DCO).
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

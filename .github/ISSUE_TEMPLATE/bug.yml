@@ -1,0 +1,43 @@
+name: Bug
+description: VOFocus did something wrong, or VoiceOver did something VOFocus didn't expect
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What VOFocus or VoiceOver did, and what you expected instead. Paste what VoiceOver said.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The tool calls or scenario steps. Does it happen in the demo app (`vofocus demo`, or `-VOScenario <name>`)?
+      placeholder: |
+        1. vo_focus {identifier: "save"}
+        2. vo_activate
+        3. vo_speech says "..."
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Where
+      description: Simulator or device (which model), and its iOS version
+      placeholder: iPhone 18 Pro Simulator, iOS 27.2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: VOFocus version
+      description: "`vofocus --version`"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The end of the runner's log, if it helps. Remove device names, identifiers and anything personal first.
+      render: text

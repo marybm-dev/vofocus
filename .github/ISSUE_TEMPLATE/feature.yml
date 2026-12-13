@@ -1,0 +1,16 @@
+name: Feature or change
+description: Something VOFocus should do, or do differently
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you're trying to check
+      description: The accessibility behavior you want to test, and what VOFocus can't do today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: A tool, a scenario step or a setting. Optional.
