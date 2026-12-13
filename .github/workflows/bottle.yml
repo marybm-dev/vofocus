@@ -1,0 +1,163 @@
+# Builds the Homebrew bottle (a prebuilt install) for a release, so `brew install`
+# doesn't need to build VOFocus with Swift and XcodeGen. See docs/RELEASING.md
+# ("Bottles").
+#
+# It runs when a release is published, or by hand for an existing release (Actions →
+# Bottle → Run workflow, with its tag). It:
+#
+# 1. takes packaging/homebrew/vofocus.rb at the tag, sets its url and sha256 to the
+#    tag's source archive and drops the previous release's bottle block;
+# 2. builds and tests it with `brew install --build-bottle` on GitHub's `xcode-27`
+#    image (macOS 27, Apple Silicon), then packs it with `brew bottle`;
+# 3. uploads the bottle to the release, adds its `bottle do` block to the formula
+#    (`brew bottle --merge --write`), and checks that the formula installs it;
+# 4. uploads the finished formula as the `vofocus-formula` artifact. The maintainer
+#    copies it to packaging/ and to the tap: nothing here pushes to any repository.
+name: Bottle
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build a bottle for, such as v1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bottle-${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  bottle:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    # Uploading a file to a release needs write access to the repository's contents;
+    # GitHub has no narrower permission for it. The token is only given to `gh`.
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAP: marybm-dev/tap
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - name: Check the tag
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a release tag: $TAG (expected vX.Y.Z)"; exit 1
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Check the version in the code matches the tag
+        run: |
+          grep -q "static let version = \"$VERSION\"" Host/Sources/VOFocusKit/Installation.swift || {
+            echo "::error::Installation.version isn't $VERSION at $TAG (step 1 of docs/RELEASING.md)"; exit 1; }
+
+      - name: Select Xcode
+        run: |
+          # Newest Xcode 27 by version number (names look like Xcode_27.app, Xcode_27.1.app,
+          # Xcode_27.2_Release_Candidate.app). Homebrew uses the selected Xcode.
+          newest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | awk -F'Xcode_' '
+            { split($2, v, /[^0-9]+/); printf "%05d%05d%05d %s\n", v[1], v[2], v[3], $0 }' | sort | tail -1 | cut -d" " -f2-)
+          XCODE_APP="${XCODE_APP:-$newest}"
+          if [[ -z "$XCODE_APP" || ! -d "$XCODE_APP" ]]; then
+            echo "::error::No Xcode 27 on this runner image. Available:"; ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          echo "Using $XCODE_APP"
+          sudo xcode-select --switch "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Put the release's formula in the tap
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz"
+          sha=$(curl -fsSL "$url" | shasum -a 256 | cut -d" " -f1)
+          echo "Source archive: $url"
+          echo "SHA-256: $sha"
+          brew tap "$TAP"
+          formula="$(brew --repository "$TAP")/Formula/vofocus.rb"
+          echo "FORMULA=$formula" >> "$GITHUB_ENV"
+          ruby -e '
+            src, url, sha, out = ARGV
+            text = File.read(src)
+            text = text.sub(/^  bottle do\n.*?^  end\n\n?/m, "")
+            abort "No url line in #{src}" unless text.match?(/^  url "[^"]*"$/)
+            abort "No sha256 line in #{src}" unless text.match?(/^  sha256 "[^"]*"$/)
+            text = text.sub(/^  url "[^"]*"$/) { %(  url "#{url}") }
+            text = text.sub(/^  sha256 "[^"]*"$/) { %(  sha256 "#{sha}") }
+            File.write(out, text)
+          ' packaging/homebrew/vofocus.rb "$url" "$sha" "$formula"
+          git -C "$(brew --repository "$TAP")" diff
+
+      - name: Build from source for a bottle
+        run: brew install --build-bottle "$TAP/vofocus"
+
+      - name: Test the build
+        run: brew test "$TAP/vofocus"
+
+      - name: Pack the bottle and upload it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/bottle && cd build/bottle
+          brew bottle --json --root-url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" "$TAP/vofocus"
+          # brew bottle names the file vofocus--X.Y.Z.<tag>.bottle.tar.gz; brew downloads
+          # it as vofocus-X.Y.Z.<tag>.bottle.tar.gz (the JSON's "filename").
+          ruby -rjson -e '
+            Dir["*.bottle.json"].each do |json|
+              JSON.parse(File.read(json)).each_value do |formula|
+                formula["bottle"]["tags"].each do |tag, info|
+                  File.rename(info["local_filename"], info["filename"]) unless info["local_filename"] == info["filename"]
+                  puts "#{tag}: #{info["filename"]} #{info["sha256"]}"
+                end
+              end
+            end'
+          gh release upload "$TAG" ./*.bottle.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Add the bottle block to the formula
+        run: |
+          brew bottle --merge --write --no-commit build/bottle/*.bottle.json
+          mkdir -p build/formula
+          cp "$FORMULA" build/formula/vofocus.rb
+          cp build/bottle/*.bottle.json build/formula/
+          cat build/formula/vofocus.rb
+
+      - name: Check that the formula installs the bottle
+        run: |
+          brew uninstall --formula vofocus
+          brew install "$TAP/vofocus"
+          brew info --json=v2 "$TAP/vofocus" | ruby -rjson -e '
+            formula = JSON.parse($stdin.read)["formulae"].find { |f| f["name"] == "vofocus" }
+            abort "vofocus is not installed" unless formula && !formula["installed"].empty?
+            abort "Installed from source, not the bottle" unless formula["installed"].first["poured_from_bottle"]
+            puts "Installed from the bottle"'
+          brew test "$TAP/vofocus"
+
+      - name: Upload the finished formula
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vofocus-formula
+          path: build/formula
+          if-no-files-found: error
+
+      - name: Summary
+        run: |
+          {
+            echo "### Formula for $TAG"
+            echo
+            echo "Copy it to packaging/homebrew/vofocus.rb and to the tap (docs/RELEASING.md, step 6):"
+            echo
+            echo '```ruby'
+            cat build/formula/vofocus.rb
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -46,7 +46,9 @@ alongside VOFocus.
 brew install marybm-dev/tap/vofocus
 ```
 
-It's in its own tap, so `brew search vofocus` doesn't find it. Or from source:
+It's in its own tap, so `brew search vofocus` doesn't find it. On an Apple Silicon Mac
+with macOS 27 or later, Homebrew downloads a prebuilt bottle and installs in seconds;
+elsewhere it builds VOFocus with Swift first, which takes a few minutes. Or from source:
 
 ```sh
 git clone https://github.com/marybm-dev/vofocus.git && cd vofocus
