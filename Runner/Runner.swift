@@ -234,8 +234,18 @@ final class Runner {
                 }
                 try requireHittable(target, query)
             } else {
-                target = try focusedElement(in: app)
+                let focused = try focusedElement(in: app)
+                target = focused.element
                 try requireHittable(target, ElementQuery(label: target.label))
+                if let alike = focused.unresolvedLookAlikes {
+                    var activated = doubleTap(target, in: app)
+                    let warning = """
+                        \(alike) elements read like this one, and VOFocus couldn't tell which VoiceOver \
+                        is on, so it activated the first. Give the element (identifier) to be sure.
+                        """
+                    activated.note = activated.note.map { warning + " " + $0 } ?? warning
+                    return .json(activated)
+                }
             }
             return .json(doubleTap(target, in: app))
 
@@ -634,12 +644,34 @@ final class Runner {
         /// pause. Speech that only starts like the previous stop ("Departure city", then
         /// "Departure city Text field") is a different element when the retry moves on,
         /// so both are kept.
+        ///
+        /// When several elements read like the previous stop (a row of "Star, Button"),
+        /// the same speech can be the next element: then a picture of the screen before
+        /// the move shows whether VoiceOver's cursor moved.
+        let app = self.app
+        let lookAlikes = app.flatMap { try? Self.lookAlikeLabels(in: $0.snapshot()) } ?? []
+        func cursorMoved(from before: ScreenPixels?, reading speech: String) -> Bool {
+            guard let before, let app, let after = ScreenPixels.capture(),
+                  let snapshot = try? app.snapshot(),
+                  let element = Self.spokenElement(speech, in: snapshot, appLabel: app.label)
+            else { return false }
+            return Self.frames(of: element, in: snapshot).contains { after.changed(from: before, around: $0) > Self.cursorMoveShare }
+        }
         func step(_ move: () throws -> String, from previous: String) throws -> ([String], atEdge: Bool) {
+            let before = Self.readsLikeOneOf(lookAlikes, previous) ? ScreenPixels.capture() : nil
             let utterance = try move()
             guard Self.isSameElement(previous, utterance) else { return ([utterance], false) }
+            if before != nil, Self.isSameStop(previous, utterance), cursorMoved(from: before, reading: utterance) {
+                return ([utterance], false)
+            }
             settle(0.5)
             let retry = try move()
-            if Self.isSameElement(previous, retry) || Self.isSameElement(utterance, retry) { return ([retry], true) }
+            if Self.isSameElement(previous, retry) || Self.isSameElement(utterance, retry) {
+                if before != nil, Self.isSameStop(previous, retry), cursorMoved(from: before, reading: retry) {
+                    return ([retry], false)
+                }
+                return ([retry], true)
+            }
             return (Self.isSameStop(previous, utterance) ? [retry] : [utterance, retry], false)
         }
 
@@ -743,6 +775,9 @@ final class Runner {
         let count = stops.count
         guard count > loopWindow else { return nil }
         let tail = stops[(count - loopWindow)...]
+        // A run of look-alike neighbors (a row of "Star, Button") isn't a loop: a loop
+        // that only ever says one thing would have stayed on one element.
+        guard tail.contains(where: { !isSameStop($0, tail.first!) }) else { return nil }
         for start in 0..<(count - loopWindow) {
             let run = stops[start..<(start + loopWindow)]
             if zip(run, tail).allSatisfy({ isSameStop($0, $1) }) { return start }
@@ -760,6 +795,30 @@ final class Runner {
         if a == b { return true }
         let (short, long) = a.count < b.count ? (a, b) : (b, a)
         return short.count >= 63 && long.hasPrefix(short)
+    }
+
+    /// How much of the band around a look-alike element must change between pictures
+    /// for VoiceOver's cursor to have moved there or away.
+    static let cursorMoveShare = 0.1
+
+    /// Labels that more than one element on screen has, normalized.
+    static func lookAlikeLabels(in snapshot: any XCUIElementSnapshot) -> Set<String> {
+        var counts: [String: Int] = [:]
+        func visit(_ node: any XCUIElementSnapshot) {
+            let label = normalized(node.label)
+            if !label.isEmpty, node.elementType != .application { counts[label, default: 0] += 1 }
+            node.children.forEach(visit)
+        }
+        visit(snapshot)
+        return Set(counts.filter { $0.value > 1 }.keys)
+    }
+
+    /// Whether `speech` reads one of `labels`: it is the label, or starts with it and a
+    /// space (the trait).
+    static func readsLikeOneOf(_ labels: Set<String>, _ speech: String) -> Bool {
+        guard !labels.isEmpty else { return false }
+        let spoken = normalized(speech)
+        return labels.contains { spoken == $0 || spoken.hasPrefix($0 + " ") }
     }
 
     static func isSameElement(_ a: String, _ b: String) -> Bool {
@@ -895,9 +954,41 @@ final class Runner {
     /// in the UI tree. XCUI has no "VoiceOver-focused element" query, and only an
     /// element's own doubleTap() activates while VoiceOver is on (app- or
     /// coordinate-level double taps don't).
-    private func focusedElement(in app: XCUIApplication) throws -> XCUIElement {
+    /// The element VoiceOver is on, from what it said. `unresolvedLookAlikes` is how
+    /// many elements read the same way when the screen didn't show which one it is.
+    private func focusedElement(in app: XCUIApplication) throws -> (element: XCUIElement, unresolvedLookAlikes: Int?) {
         let speech = try vo.currentSpeech().utterance
-        let appPrefix = app.label + " "
+        let snapshot = try app.snapshot()
+        guard let best = Self.spokenElement(speech, in: snapshot, appLabel: app.label) else {
+            throw RunnerError.focusUnresolved(speech)
+        }
+        let matches = app.descendants(matching: best.type).matching(NSPredicate(format: "label == %@", best.label))
+        // Several elements read the same way: VoiceOver's cursor on screen says which.
+        let frames = Self.frames(of: best, in: snapshot)
+        guard frames.count > 1 else { return (matches.firstMatch, nil) }
+        if let index = ScreenPixels.capture()?.cursorIndex(among: frames) {
+            return (matches.element(boundBy: index), nil)
+        }
+        return (matches.firstMatch, frames.count)
+    }
+
+    /// Frames of the elements with `element`'s label and type, in the order XCUI
+    /// lists them (the order of `descendants(matching:)`).
+    static func frames(of element: (label: String, type: XCUIElement.ElementType),
+                       in snapshot: any XCUIElementSnapshot) -> [CGRect] {
+        var frames: [CGRect] = []
+        func visit(_ node: any XCUIElementSnapshot) {
+            if node.elementType == element.type, node.label == element.label { frames.append(node.frame) }
+            node.children.forEach(visit)
+        }
+        visit(snapshot)
+        return frames
+    }
+
+    /// The element whose label VoiceOver's `speech` reads, by label and type.
+    static func spokenElement(_ speech: String, in snapshot: any XCUIElementSnapshot,
+                              appLabel: String) -> (label: String, type: XCUIElement.ElementType)? {
+        let appPrefix = appLabel + " "
         let spoken = Self.normalized(speech.hasPrefix(appPrefix) ? String(speech.dropFirst(appPrefix.count)) : speech)
 
         // The longest label that the speech starts with, followed by nothing or a
@@ -921,13 +1012,8 @@ final class Runner {
             }
             node.children.forEach(visit)
         }
-        visit(try app.snapshot())
-
-        guard let best = best ?? bestInside else {
-            throw RunnerError.focusUnresolved(speech)
-        }
-        return app.descendants(matching: best.type)
-            .matching(NSPredicate(format: "label == %@", best.label)).firstMatch
+        visit(snapshot)
+        return best ?? bestInside
     }
 
     // MARK: - Rotor

@@ -25,7 +25,10 @@ and use.
   ignores VoiceOver focus. So `/vo/activate` moves VoiceOver focus to the element, then
   activates it directly. That matches VoiceOver except for elements that override
   `accessibilityActivate()` or `accessibilityActivationPoint`. Without an element, it
-  activates the element VoiceOver is on, found by matching speech to labels.
+  activates the element VoiceOver is on, found by matching speech to labels (see
+  [Which element VoiceOver is on](#which-element-voiceover-is-on)). VoiceOver's
+  keyboard command for activating (VO-Space), sent with XCUI's `typeKey`, doesn't
+  reach VoiceOver either, though the rotor's keyboard commands do.
 - **Adjustable controls work through synthesized swipes.** VoiceOver reads an XCUI swipe
   up or down as its own gesture. `/swipe` focuses the element, then swipes across the
   screen, since a swipe within a small element is too short to register.
@@ -35,6 +38,26 @@ and use.
   [scenarios/README.md](../scenarios/README.md#custom-actions).
 - **VoiceOver occasionally swallows a move,** especially right after it lands in an app.
   `/vo/walk` retries a repeated element once before treating it as the end of the screen.
+
+## Which element VoiceOver is on
+
+- **`XCUIVoiceOverService` reports only speech:** no element, frame or identifier, and
+  XCUI's `hasFocus` stays false for the element VoiceOver is on. VOFocus matches the
+  speech to labels in the accessibility tree.
+- **Elements read the same way** (a row of buttons each read "Star, Button") can't be
+  told apart by speech. VoiceOver draws its cursor, a box around the element it's on,
+  into the screen, so in that case the runner looks at the screen:
+  - **Walks:** when a move repeats the last stop's speech and other elements read the
+    same way, `/vo/walk` compares the screen around them before and after the move. If
+    the cursor moved, it's the next stop, not the end of the screen.
+  - **Activating without an element:** of three or more elements read the same way,
+    the cursor's is the one that looks different from all the others. With two, the
+    screen can't say which, so `/vo/activate` activates the first and its `note` says
+    so; give the element to be sure.
+  - **The screen is read only then,** kept in memory and never sent
+    ([SECURITY-MODEL.md](SECURITY-MODEL.md)).
+- **Not covered:** `vo_focus` on an element that's off screen can land on another
+  element with a similar label.
 
 ## Containers and the rotor
 

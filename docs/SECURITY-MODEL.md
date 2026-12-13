@@ -20,7 +20,9 @@ vulnerability, see [SECURITY.md](../SECURITY.md).
 - Building needs one third-party library, [Yams](https://github.com/jpsim/Yams) (YAML
   parsing), pinned to one commit.
 - Screenshots are opt-in for the MCP server (`VOFOCUS_SCREENSHOTS=1`). VOFocus doesn't
-  save them; they go to the agent, like the rest of a tool's response.
+  save them; they go to the agent, like the rest of a tool's response. Separately, the
+  runner looks at the screen to find VoiceOver's cursor when several elements read the
+  same way; that picture never leaves the runner's memory.
 - Reporting what VoiceOver actually said out loud, transcribed from its audio, is
   experimental and opt-in. The audio comes from a screen recording's sound track
   (`--video-sound`, or `record_stop` with `VOFOCUS_RECORDING=1`) or from an audio
@@ -96,6 +98,10 @@ security design.
     VOFocus says so, and the runner it starts next is told whether VoiceOver was on
     before the first one, so stopping that runner turns it off
     ([RUNNER-API.md](RUNNER-API.md#when-the-runner-stops-unexpectedly)).
+  - Look at the screen to find VoiceOver's cursor, when several elements read the same
+    way: during a walk, and when activating without an element. The picture stays in
+    the runner's memory and is never saved, logged or sent
+    ([VOICEOVER-AUTOMATION.md](VOICEOVER-AUTOMATION.md#which-element-voiceover-is-on)).
   - Take a screenshot of the Simulator or device screen (`GET /screenshot`), as any UI
     test can. The runner answers this for any client with the token; the MCP server
     only offers its `screenshot` tool with `VOFOCUS_SCREENSHOTS=1`.

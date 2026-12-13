@@ -296,6 +296,7 @@ order deterministic. Every focus change is logged to `os.log` (subsystem
 | `forecast` | Day rows VoiceOver reads by another label than XCUI's; `-VOTip YES` covers one with a tip |
 | `sections` | Two headings read alike, a long way to the top, and a row with three custom actions |
 | `nested` | Containers at different depths: sibling cards, a strip, and a section holding two lists; `-VOHeadings YES` puts a heading in each, for checking the Headings rotor |
+| `look-alike` | Five star buttons VoiceOver reads the same way ("Star, Button"), which a walk must keep apart and activate must tell apart |
 | `alike` | Neighbors whose speech starts the same way (a "Departure city" label above a "Departure city" field, two "Timetable" headings), which a walk must keep apart |
 | `patterns-labels` | Good and bad: an icon-only button with an accessibility label ("Log Watering Button") and without one ("Button") |
 | `patterns-traits` | Good and bad: a heading and a button with their traits, and the same look as plain text with no traits |
