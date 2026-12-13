@@ -10,6 +10,7 @@ Rules for anyone changing this repository, people and agents alike. Read
   describes it (`git grep`) and update them in the same commit. Stale docs are bugs.
 - Each topic has one home; other places link to it rather than repeat it:
   - architecture, the recording flow and terms: docs/ARCHITECTURE.md;
+  - the MCP tools' parameters and results: docs/MCP-TOOLS.md;
   - the runner's HTTP API: docs/RUNNER-API.md;
   - VoiceOver's behavior under automation: docs/VOICEOVER-AUTOMATION.md;
   - audio: docs/AUDIO.md;

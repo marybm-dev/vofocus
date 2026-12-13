@@ -36,6 +36,8 @@ Both parts listen for requests, but they serve different callers.
 | Job | turns tool calls into HTTP requests, and replies into text | runs each command with XCUITest and real VoiceOver |
 | Touches VoiceOver | never | on every command |
 
+What each MCP tool takes and returns is in [MCP-TOOLS.md](MCP-TOOLS.md).
+
 The CLI takes the MCP server's place when there's no agent. It reads YAML scenarios,
 sends the same commands through the same `VOFocusKit`, and compares what VoiceOver said
 with what each scenario expects. Nobody needs to watch it, so it runs unattended in CI.
