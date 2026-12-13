@@ -15,6 +15,7 @@ enum Scenario: String, CaseIterable, Identifiable {
     case sections
     case nested
     case alike
+    case lookAlike = "look-alike"
     case patternsLabels = "patterns-labels"
     case patternsTraits = "patterns-traits"
     case patternsDecorative = "patterns-decorative"
@@ -39,6 +40,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .sections: "Sections"
         case .nested: "Nested"
         case .alike: "Speech Alike"
+        case .lookAlike: "Look Alike"
         case .patternsLabels: "Patterns: Labels"
         case .patternsTraits: "Patterns: Traits"
         case .patternsDecorative: "Patterns: Garden Art"
@@ -63,6 +65,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .sections: "Two headings read alike, a long way to the top, and a row with three custom actions"
         case .nested: "Containers at different depths: sibling cards, a strip, a section holding two lists"
         case .alike: "Neighbors whose speech starts the same way, which a walk must keep apart"
+        case .lookAlike: "Five buttons VoiceOver reads the same way, which a walk and activate must tell apart"
         case .patternsLabels: "An icon-only button with and without an accessibility label"
         case .patternsTraits: "A heading and a button with and without their traits"
         case .patternsDecorative: "A decorative image hidden from VoiceOver and exposed"
@@ -88,6 +91,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .sections: SectionsView()
         case .nested: NestedContainersView()
         case .alike: AlikeView()
+        case .lookAlike: LookAlikeView()
         case .patternsLabels: PatternsLabelsView()
         case .patternsTraits: PatternsTraitsView()
         case .patternsDecorative: PatternsDecorativeView()

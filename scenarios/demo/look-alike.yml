@@ -1,0 +1,38 @@
+name: "A walk keeps five buttons read the same way, and activate presses the one VoiceOver is on"
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "look-alike"]
+steps:
+  - landing: "Look Alike Heading"
+  - walk:
+      - "Look Alike Heading"
+      - "Rate the trail"
+      - "Star Button"
+      - "Star Button"
+      - "Star Button"
+      - "Star Button"
+      - "Star Button"
+      - "Rating: 0 of 5"
+      - "Done Button"
+  # Three stars along, then activate where VoiceOver is: the third star, not the first.
+  - focus: {label: "Rate the trail"}
+  - next: "Star Button"
+  - next: "Star Button"
+  - next: "Star Button"
+  - activate:
+  - walk:
+      - "Look Alike Heading"
+      - "Rate the trail"
+      - "Star Button"
+      - "Star Button"
+      - "Star Button"
+      - "Star Button"
+      - "Star Button"
+      - "Rating: 3 of 5"
+      - "Done Button"
+  # Now the first three stars are filled: the look-alikes no longer look the same.
+  - focus: {label: "Rating: 3 of 5"}
+  - previous: "Star Button"
+  - activate:
+  - focus: {identifier: rating, expect: "Rating: 5 of 5"}
