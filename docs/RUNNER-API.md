@@ -19,7 +19,22 @@ address (the encrypted link to a paired device, over the cable or Wi-Fi):
 `http://[<tunnelIPAddress>]:8740`, from `xcrun devicectl device info details --device <UDID>`.
 
 `POST /shutdown` ends the test, turning VoiceOver off unless it was on before the runner
-started.
+started. `VOFOCUS_VOICEOVER_AT_START=0` or `1` tells the runner whether VoiceOver was on
+before, instead of checking: VOFocus sets it when it starts a runner again after one
+stopped unexpectedly, since VoiceOver may still be on from the runner that stopped.
+
+### When the runner stops unexpectedly
+
+Something other than `/shutdown` can end the test. On the Simulator, the system
+sometimes stops its test daemon (`testmanagerd`), which ends the runner (seen twice, an
+hour apart, on one Mac). Requests then fail to connect, and VoiceOver
+may still be on. VOFocus notices a runner it started that exits without saying it
+stopped:
+
+- the MCP tools and `runner_status` say "stopped unexpectedly", with the last error in
+  xcodebuild's log; `runner_start` starts it again, and the app needs launching again;
+- `vofocus run` starts it again once per run and runs the interrupted scenario again
+  from the start.
 
 After each build, `scripts/brand-runner.sh` names the runner app "VOFocus Runner", gives
 it an icon and re-signs it; set `VOFOCUS_BRAND=0` to skip this. On a device,

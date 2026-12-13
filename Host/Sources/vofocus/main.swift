@@ -175,6 +175,9 @@ func readyRunner(_ manager: RunnerManager) async throws -> RunnerClient {
             return try await manager.client()
         case .failed(let logTail):
             throw RuntimeError("The runner failed to start. End of its log:\n\(logTail)")
+        case .stoppedUnexpectedly:
+            // start() starts it again; this only shows while that's under way.
+            continue
         case .finishing:
             note("  the last runner is still finishing with the device; waiting for it…")
         case .starting, .stopped:
@@ -379,6 +382,8 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
 
 func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: RunnerManager, _ runner: ScenarioRunner,
                   onDevice: Bool) async throws -> [ScenarioResult] {
+    var runner = runner
+    var restarted = false
     var results: [ScenarioResult] = []
     var audio: Any?  // AudioCapture, which needs macOS 26.
     if let folder = options.audio {
@@ -435,6 +440,19 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
                 (result, recorded) = await video.record(scenario, run)
             } else {
                 result = await run()
+            }
+            // The runner stopped mid-scenario, not because of the app: start it again
+            // (once per run) and run the scenario again from the start.
+            if !result.passed, !restarted, !interrupted.isSet,
+               case .stoppedUnexpectedly(let reason) = await manager.state() {
+                restarted = true
+                note(reason + " Starting it again and running this scenario again (once per run).")
+                runner = ScenarioRunner(client: try await readyRunner(manager))
+                await lowerVolume(manager)
+                try await applyNavigationStyle(options, manager)
+                if options.video != nil { await turnOnCaptionPanel(manager) }
+                attempts -= 1
+                continue
             }
         } while !result.passed && attempts <= max(options.retries, scenario.retries) && !interrupted.isSet
         result = ScenarioResult(scenario: result.scenario, steps: result.steps, seconds: result.seconds,

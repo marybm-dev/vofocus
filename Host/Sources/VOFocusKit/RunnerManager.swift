@@ -66,6 +66,10 @@ public actor RunnerManager {
         /// The runner stopped (VoiceOver is off), but xcodebuild is still wrapping up
         /// with the device. Starting another now would cut it off.
         case finishing
+        /// The runner was ready, then exited without being asked to stop: XCTest or the
+        /// system ended it (on the Simulator, when its test daemon is stopped). VoiceOver
+        /// may still be on. The reason comes from xcodebuild's log.
+        case stoppedUnexpectedly(reason: String)
     }
 
     public enum Failure: Error, CustomStringConvertible {
@@ -115,6 +119,15 @@ public actor RunnerManager {
     public private(set) var captionPanelChecked = false
     /// Whether the runner found VoiceOver already on when it started (read once).
     private var voiceOverAtStart: Bool?
+    /// Whether VoiceOver was on before the first runner of this session started, kept
+    /// until a normal stop. A runner started again after one stopped unexpectedly gets
+    /// it (VOFOCUS_VOICEOVER_AT_START): it would find VoiceOver on, left on by the
+    /// runner that stopped, and otherwise leave it on.
+    private var sessionVoiceOverAtStart: Bool?
+    /// This manager's runner has answered since it was launched.
+    private var wasReady = false
+    /// Why this manager's runner stopped without being asked, until the next start.
+    private var unexpectedStop: String?
 
     /// Once per runner: says so if VoiceOver was already on before the runner started,
     /// which runner_stop then leaves on.
@@ -160,7 +173,37 @@ public actor RunnerManager {
 
     public func state() async -> State {
         if await isUp() {
-            return .ready(owned: process?.isRunning == true)
+            let owned = process?.isRunning == true
+            if owned, !wasReady {
+                wasReady = true
+                if sessionVoiceOverAtStart == nil {
+                    sessionVoiceOverAtStart = try? await client().status().voiceOverAtStart
+                }
+            }
+            return .ready(owned: owned)
+        }
+        if let unexpectedStop, process == nil {
+            return .stoppedUnexpectedly(reason: unexpectedStop)
+        }
+        if wasReady, let process, process.isRunning, !runnerReportedStop(),
+           await (try? await client())?.reachability() == .down {
+            // It was ready and nothing listens now (busy would still accept the
+            // connection). When XCTest's test process ends unexpectedly, xcodebuild
+            // can restart it, run no tests and keep going, so runner.sh doesn't exit
+            // by itself: stop it.
+            // xcodebuild logs why a few seconds after the runner stops answering.
+            var cause = lastLogError() ?? Self.restartedTestProcess(inLog: fullLogText())
+            for _ in 0..<10 where cause == nil {
+                try? await Task.sleep(for: .seconds(1))
+                cause = lastLogError() ?? Self.restartedTestProcess(inLog: fullLogText())
+            }
+            let reason = Self.unexpectedStopReason(logError: cause, exitStatus: nil)
+            unexpectedStop = reason
+            wasReady = false
+            self.process = nil
+            process.terminate()
+            await waitForExit(process, seconds: 45)
+            return .stoppedUnexpectedly(reason: reason)
         }
         if let pid = await runnerProcessID() {
             if runnerReportedStop() {
@@ -320,7 +363,8 @@ public actor RunnerManager {
             let now = await state()
             switch now {
             case .ready, .failed: return now
-            case .starting, .stopped, .waitingForUser, .finishing: try await Task.sleep(for: .seconds(1))
+            case .starting, .stopped, .waitingForUser, .finishing, .stoppedUnexpectedly:
+                try await Task.sleep(for: .seconds(1))
             }
         }
         return await state()
@@ -349,7 +393,17 @@ public actor RunnerManager {
             voiceOverAtStart = status.voiceOverAtStart
         }
         let keepsVoiceOver = voiceOverAtStart == true
+        let leftVoiceOverOn = !wasUp && unexpectedStop != nil && sessionVoiceOverAtStart != true
         voiceOverAtStart = nil
+        sessionVoiceOverAtStart = nil
+        unexpectedStop = nil
+        if leftVoiceOverOn {
+            return """
+                The runner had already stopped unexpectedly, so nothing turned VoiceOver off: it may \
+                still be on. Start the runner again and stop it to turn it off, or turn it off in \
+                Settings > Accessibility > VoiceOver.
+                """
+        }
         if wasUp || busy {
             restored += await restoreNavigationStyle().map { $0 + " " } ?? ""
             restored += await restoreCaptionPanel().map { $0 + " " } ?? ""
@@ -471,6 +525,8 @@ public actor RunnerManager {
             "SIM_NAME": configuration.simulator,
             "FRESH_SIM": freshSimulator ? "1" : "0",
             "VOFOCUS_BROADCAST": configuration.broadcast ? "1" : "0",
+            // After an unexpected stop: whether VoiceOver was on before the first runner.
+            "VOFOCUS_VOICEOVER_AT_START": sessionVoiceOverAtStart.map { $0 ? "1" : "0" } ?? "",
             // The host handles Ctrl-C itself: it puts settings back before stopping.
             "VOFOCUS_HOST_HANDLES_INT": "1",
         ])
@@ -483,10 +539,29 @@ public actor RunnerManager {
             Task { await self?.markExited() }
         }
         exitedEarly = false
+        unexpectedStop = nil
+        wasReady = false
         launchedAt = Date()
         try process.run()
         self.process = process
         try? String(process.processIdentifier).write(to: configuration.pidURL, atomically: true, encoding: .utf8)
+    }
+
+    /// xcodebuild's line for a test process that ended unexpectedly, if the log has it.
+    static func restartedTestProcess(inLog text: String?) -> String? {
+        guard let text, text.contains("Restarting after unexpected exit, crash, or test timeout") else { return nil }
+        return "the test process exited unexpectedly, and xcodebuild restarted it without the runner."
+    }
+
+    static func unexpectedStopReason(logError: String?, exitStatus: Int32?) -> String {
+        let cause = logError.map { "From xcodebuild's log: \($0)" }
+            ?? exitStatus.map { "xcodebuild exited with status \($0)." } ?? "Its log doesn't say why."
+        return """
+            The runner stopped unexpectedly: it was ready, then exited without being asked to \
+            stop. \(cause) On the Simulator, this happens when the system stops its test \
+            daemon (testmanagerd). The app's state and VoiceOver's focus are lost, and \
+            VoiceOver may still be on.
+            """
     }
 
     private func markExited() async {
@@ -494,10 +569,19 @@ public actor RunnerManager {
         if (try? String(contentsOf: configuration.pidURL, encoding: .utf8)) == String(process.processIdentifier) {
             try? FileManager.default.removeItem(at: configuration.pidURL)
         }
-        // Exiting before ever answering on the port is a failed start.
-        if !(await isUp()) && process.terminationStatus != 0 {
+        let up = await isUp()
+        if wasReady {
+            // It was ready: exiting without saying it stopped (which it does after a
+            // shutdown) means something else ended it.
+            if !up && !runnerReportedStop() {
+                unexpectedStop = Self.unexpectedStopReason(
+                    logError: lastLogError(), exitStatus: process.terminationStatus)
+            }
+        } else if !up && process.terminationStatus != 0 {
+            // Exiting before ever answering on the port is a failed start.
             exitedEarly = true
         }
+        wasReady = false
         self.process = nil
     }
 

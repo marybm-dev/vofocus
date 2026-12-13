@@ -21,8 +21,19 @@ final class Runner {
     private var bundleId: String?
     private var vo: XCUIVoiceOverService { XCUIDevice.shared.voiceOverService }
     /// Whether VoiceOver was on before this runner started: someone who uses it keeps it
-    /// on when the runner stops.
-    private let voiceOverAtStart = XCUIDevice.shared.voiceOverService.isEnabled
+    /// on when the runner stops. A runner started again after one stopped unexpectedly
+    /// is told (VOFOCUS_VOICEOVER_AT_START), since it would find VoiceOver on.
+    private let voiceOverAtStart = Runner.voiceOverWasOn(
+        given: ProcessInfo.processInfo.environment["VOFOCUS_VOICEOVER_AT_START"],
+        current: XCUIDevice.shared.voiceOverService.isEnabled)
+
+    nonisolated static func voiceOverWasOn(given: String?, current: Bool) -> Bool {
+        switch given {
+        case "1": true
+        case "0": false
+        default: current
+        }
+    }
 
     func handle(_ request: HTTPRequest) -> HTTPResponse {
         do {

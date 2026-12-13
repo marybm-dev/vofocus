@@ -91,7 +91,11 @@ security design.
     (`VOFOCUS_APPS` limits which, for the MCP server).
   - Tap, type, swipe and read the accessibility tree of the app under test.
   - Turn VoiceOver on and off. When the runner stops it turns VoiceOver off, unless
-    VoiceOver was on before the runner started (someone who uses it keeps it).
+    VoiceOver was on before the runner started (someone who uses it keeps it). If the
+    runner stops unexpectedly (the system ends the test), nothing turns VoiceOver off:
+    VOFocus says so, and the runner it starts next is told whether VoiceOver was on
+    before the first one, so stopping that runner turns it off
+    ([RUNNER-API.md](RUNNER-API.md#when-the-runner-stops-unexpectedly)).
   - Take a screenshot of the Simulator or device screen (`GET /screenshot`), as any UI
     test can. The runner answers this for any client with the token; the MCP server
     only offers its `screenshot` tool with `VOFOCUS_SCREENSHOTS=1`.

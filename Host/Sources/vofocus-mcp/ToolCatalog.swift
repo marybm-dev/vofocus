@@ -628,6 +628,9 @@ enum ToolCatalog {
                 return failure("Unknown tool \(name)")
             }
         } catch let error as URLError where error.code == .cannotConnectToHost {
+            if case .stoppedUnexpectedly(let reason) = await manager.state() {
+                return failure(reason + " Call runner_start to start it again, then launch the app again.")
+            }
             return failure("The runner isn't running. Call runner_start first.")
         } catch let error as RunnerManager.Failure {
             return failure(error.description)
@@ -714,6 +717,8 @@ enum ToolCatalog {
             return text("stopped")
         case .failed(let logTail):
             return failure("failed: the runner exited before it was ready. End of its log:\n\(logTail)")
+        case .stoppedUnexpectedly(let reason):
+            return failure("stopped unexpectedly: \(reason) Call runner_start to start it again.")
         }
     }
 

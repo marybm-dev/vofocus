@@ -12,6 +12,10 @@
 #
 # VOFOCUS_BRAND=0 skips giving the runner app its icon and name, which re-signs it.
 #
+# VOFOCUS_VOICEOVER_AT_START=0 or 1 says whether VoiceOver was on before the first
+# runner, for a runner started again after one stopped unexpectedly (VoiceOver may
+# still be on from it). Unset, the runner checks.
+#
 # VOFOCUS_BUILD_DIR is where the build, logs and tokens go: build/ in a checkout by
 # default. An installed vofocus sets it to ~/Library/Caches/vofocus, since the
 # installed files are read-only.
@@ -106,7 +110,8 @@ fi
 set -m
 TEST_RUNNER_VOFOCUS_PORT="$PORT" TEST_RUNNER_VOFOCUS_TOKEN="$TOKEN" \
   TEST_RUNNER_VOFOCUS_LISTEN_ADDRESS="$LISTEN_ADDRESS" \
-  TEST_RUNNER_VOFOCUS_VERBOSE_LOG="${VOFOCUS_VERBOSE_LOG:-}" xcodebuild test-without-building \
+  TEST_RUNNER_VOFOCUS_VERBOSE_LOG="${VOFOCUS_VERBOSE_LOG:-}" \
+  TEST_RUNNER_VOFOCUS_VOICEOVER_AT_START="${VOFOCUS_VOICEOVER_AT_START:-}" xcodebuild test-without-building \
   -project VOFocus.xcodeproj -scheme VOFocusRunner \
   -destination "$DESTINATION" -derivedDataPath "$DERIVED" \
   -only-testing:VOFocusRunner/RunnerTests/testRunServer 2>&1 \
