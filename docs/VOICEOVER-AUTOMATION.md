@@ -41,9 +41,12 @@ and use.
 
 ## Which element VoiceOver is on
 
-- **`XCUIVoiceOverService` reports only speech:** no element, frame or identifier, and
-  XCUI's `hasFocus` stays false for the element VoiceOver is on. VOFocus matches the
-  speech to labels in the accessibility tree.
+- **Nothing outside the app says which element VoiceOver is on.**
+  `XCUIVoiceOverService` reports only speech: no element, frame or identifier. XCUI's
+  `hasFocus` stays false for that element, and its snapshot is the same as any other's.
+  UIKit's `UIAccessibility.focusedElement(using:)` answers only inside the app's own
+  process, and the runner is a separate one: there it returns nil. So VOFocus matches
+  the speech to labels in the accessibility tree.
 - **Elements read the same way** (a row of buttons each read "Star, Button") can't be
   told apart by speech. VoiceOver draws its cursor, a box around the element it's on,
   into the screen, so in that case the runner looks at the screen:
