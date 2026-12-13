@@ -54,7 +54,7 @@ final class Runner {
             let navigationStyle = error.localizedDescription.contains("Navigation Style")
             return .error(navigationStyle ? "navigationStyle" : "voiceOverError",
                           navigationStyle
-                              ? "\(error.localizedDescription) Set it in Settings > Accessibility > VoiceOver > Navigation Style > Grouped, or run with --navigation-style grouped."
+                              ? "\(error.localizedDescription) Set it in Settings > Accessibility > VoiceOver > Navigation Style > Grouped, with vo_navigation_style grouped (MCP), or with --navigation-style grouped (vofocus run)."
                               : error.localizedDescription,
                           status: 409)
         } catch let error as DecodingError {

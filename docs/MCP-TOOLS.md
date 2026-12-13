@@ -46,7 +46,8 @@ A failed call has `isError: true` and its text says why. When the runner refused
 request, the text is the runner's error, `{"error": {"code": …, "message": …}}`
 ([codes](RUNNER-API.md#errors)); `vo_navigation_style`, when setting a style, gives the
 same as `code: message`. Other failures are sentences, such as "The runner isn't running.
-Call runner_start first." An XCUI failure's message is shortened: the description of
+Call runner_start first.", or, when the runner stopped unexpectedly, the reason and "Call
+runner_start to start it again". An XCUI failure's message is shortened: the description of
 the whole screen that XCTest adds is left out.
 
 ### Elements
@@ -103,6 +104,7 @@ Returns text that starts with the runner's state (stable):
 | `waiting` | Waiting for the user to do something on the device, which the text names |
 | `finishing` | A previous runner is still finishing with the device; `runner_start` waits for it |
 | `stopped` | Not running |
+| `stopped unexpectedly` | It was ready, then something else ended it (`isError: true`), with the reason from xcodebuild's log; `runner_start` starts it again ([why](RUNNER-API.md#when-the-runner-stops-unexpectedly)) |
 | `failed` | It exited before it was ready (`isError: true`), with the end of its log |
 
 Switching to another target puts a sentence about the switch first. Once the runner is
