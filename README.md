@@ -65,14 +65,18 @@ choices as flags.
 
 ## Quick start: run the demo checks
 
-1. Install VOFocus and XcodeGen (above).
-2. Run the demo scenarios on the Simulator from a checkout. `scripts/demo.sh` builds the
-   [demo app](#the-demo-app) and the CLI, then runs `vofocus`:
+1. Install VOFocus (above).
+2. Run the demo scenarios on the Simulator. `vofocus demo` builds the
+   [demo app](#the-demo-app) from the installed sources into `~/Library/Caches/vofocus`,
+   then runs its scenarios as `vofocus run` would, starting and stopping the runner:
 
    ```sh
-   git clone https://github.com/marybm-dev/vofocus.git && cd vofocus
-   scripts/demo.sh run scenarios/demo
+   vofocus demo                     # all 19 demo scenarios
+   vofocus demo static-order        # or only the ones named
    ```
+
+   It takes `vofocus run`'s options, such as `--device <UDID>` or `--junit <file>`. The
+   first run also builds the runner, so it takes a few minutes.
 
 3. Read the result. Each scenario prints PASS or FAIL, then its steps:
 
@@ -95,8 +99,13 @@ choices as flags.
              ✗ 4. expected "Two Button", heard "Three Button"
    ```
 
-   The run ends with a count, such as `9 passed, 0 failed, 2 skipped`. Two demo
-   scenarios only run on a device or with grouped navigation, so they're skipped here.
+   The run ends with a count: `17 passed, 0 failed, 2 skipped` on the Simulator. Two
+   demo scenarios only run on a device or with grouped navigation, so they're skipped
+   here.
+
+In a checkout, `vofocus demo` uses the checkout's demo app and scenarios and builds into
+`build/`; `scripts/demo.sh` does the same for any command, such as
+`scripts/demo.sh record scenarios/demo/static-order.yml`.
 
 ## Run checks unattended (CLI)
 
@@ -277,7 +286,8 @@ To call the runner yourself with `curl`, see [the runner's HTTP API](docs/RUNNER
 
 ## The demo app
 
-`DemoApp/` has one screen per behavior worth checking, and `scenarios/demo/` checks them.
+`DemoApp/` has one screen per behavior worth checking, and `scenarios/demo/` checks them
+(`vofocus demo` builds the app and runs them; see [the demo scenarios](scenarios/README.md#the-demo-scenarios)).
 Launch it with `-VOScenario <name>` to open one screen directly, which keeps the focus
 order deterministic. Every focus change is logged to `os.log` (subsystem
 `dev.vofocus.DemoApp`, category `focus`).

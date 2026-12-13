@@ -41,5 +41,10 @@ class Vofocus < Formula
     assert_equal version.to_s, shell_output("#{bin}/vofocus --version").strip
     assert_match "No device signing", shell_output("#{bin}/vofocus setup")
     assert_path_exists pkgshare/"VOFocus.xcodeproj"
+    # `vofocus demo` builds the demo app from these and runs its scenarios.
+    assert_path_exists pkgshare/"DemoApp"
+    assert_path_exists pkgshare/"scripts/build-demo.sh"
+    assert_path_exists pkgshare/"scenarios/demo/static-order.yml"
+    assert_match "no demo scenario named nonexistent", shell_output("#{bin}/vofocus demo nonexistent 2>&1", 2)
   end
 end

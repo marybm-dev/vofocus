@@ -145,7 +145,8 @@ screen. See [Screenshots and screen recordings](../README.md#screenshots-and-scr
 | `Host/Sources/vofocus-mcp/` | the MCP server (hand-written JSON-RPC over stdio) |
 | `scripts/runner.sh` | builds and starts the runner on a Simulator or device |
 | `scripts/embed-broadcast.sh` | puts the broadcast extension into the runner app, or takes it out, and re-signs it |
-| `scripts/install.sh` | installs the CLI, the MCP server and the runner's sources (Homebrew runs it) |
+| `scripts/build-demo.sh` | builds the demo app (`DemoApp/`) for `vofocus demo` and `scripts/demo.sh` |
+| `scripts/install.sh` | installs the CLI, the MCP server, the runner's sources, and the demo app's sources and scenarios (Homebrew runs it) |
 | `scripts/mcp_smoke.py` | checks the whole flow end to end through the MCP server |
 | `scripts/architecture-diagram.py` | draws the diagrams on this page, from `scripts/diagrams/` |
 

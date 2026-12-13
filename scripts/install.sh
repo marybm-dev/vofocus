@@ -3,8 +3,9 @@
 #
 #   <prefix>/bin/vofocus, <prefix>/bin/vofocus-mcp
 #   <prefix>/share/vofocus/   the Xcode project, Runner/ and the scripts that build and
-#                             start the runner (read-only; builds go to
-#                             ~/Library/Caches/vofocus)
+#                             start the runner, and the demo app (DemoApp/) and its
+#                             scenarios (scenarios/demo) for `vofocus demo` (read-only;
+#                             builds go to ~/Library/Caches/vofocus)
 #
 # The Homebrew formula runs this, so it's also how to try an install locally:
 #
@@ -27,7 +28,7 @@ BIN_DIR=$(swift build -c release --package-path Host --show-bin-path ${SWIFT_BUI
 command -v xcodegen > /dev/null || { echo "Install XcodeGen first: brew install xcodegen" >&2; exit 1; }
 xcodegen generate --quiet
 
-mkdir -p "$PREFIX/bin" "$SHARE/Config" "$SHARE/scripts"
+mkdir -p "$PREFIX/bin" "$SHARE/Config" "$SHARE/scripts" "$SHARE/scenarios"
 install -m 755 "$BIN_DIR/vofocus" "$BIN_DIR/vofocus-mcp" "$PREFIX/bin/"
 
 # Everything the VOFocusRunner scheme needs, plus the demo app and spike targets the
@@ -38,7 +39,11 @@ for item in project.yml VOFocus.xcodeproj Runner Broadcast DemoApp SpikeUITests 
   cp -R "$item" "$SHARE/"
 done
 install -m 644 Config/Project.xcconfig "$SHARE/Config/"
-install -m 755 scripts/runner.sh scripts/brand-runner.sh scripts/embed-broadcast.sh "$SHARE/scripts/"
+install -m 755 scripts/runner.sh scripts/brand-runner.sh scripts/embed-broadcast.sh scripts/build-demo.sh \
+  "$SHARE/scripts/"
+# The demo scenarios, for `vofocus demo`.
+rm -rf "$SHARE/scenarios/demo"
+cp -R scenarios/demo "$SHARE/scenarios/"
 install -m 644 scripts/lib.sh "$SHARE/scripts/"
 # User state Xcode may have left in the generated project.
 rm -rf "$SHARE/VOFocus.xcodeproj/xcuserdata" "$SHARE/VOFocus.xcodeproj/project.xcworkspace/xcuserdata"
