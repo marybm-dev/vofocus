@@ -132,7 +132,7 @@ security design.
       It records nothing.
     - **Pressing:** one button at a time, until the level is within half a step (1/16)
       of the target. A press iOS ignores is pressed again; a press that moves the
-      wrong way (an iPad swaps its buttons in one landscape orientation) switches to
+      wrong way (an iPad held upside down swaps its buttons) switches to
       the other button.
     - **When:** the MCP server turns a device down to 25% at `runner_start` if it's
       louder, and back up when the runner stops or the MCP session ends.

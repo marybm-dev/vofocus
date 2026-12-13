@@ -1406,8 +1406,8 @@ final class Runner {
 
     /// Presses one button at a time and reads the volume back, until it's within half a
     /// step of `target`. A press iOS swallows (the first one often is) is pressed again;
-    /// a press that moves the wrong way means the buttons are swapped (an iPad held in
-    /// landscape), so the other button is used from then on. A press that changed the
+    /// a press that moves the wrong way means the buttons are swapped (an iPad held
+    /// upside down), so the other button is used from then on. A press that changed the
     /// ringer (iOS does that while nothing plays) is undone with the other button, then
     /// VoiceOver is made to speak, by moving focus forward and back, and the press is
     /// tried again. If that doesn't help, or presses keep changing nothing, it stops and

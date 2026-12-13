@@ -118,8 +118,9 @@ Simulator, which plays through the Mac, it does nothing.
   lowers the volume once VoiceOver is on, and VoiceOver's first words come at the old
   volume. A press that changes the ringer is undone, and VOFocus makes VoiceOver speak
   (moving focus forward and back) before trying again.
-- An iPad swaps its volume buttons in one landscape orientation. A press that moves
-  the volume the wrong way tells VOFocus to use the other button, and it remembers that
-  for the orientation until the runner stops.
+- An iPad held upside down swaps its volume buttons (an iPad mini on iPadOS 27.2; in
+  both landscape orientations it didn't). A press that moves the volume the wrong way
+  tells VOFocus to use the other button, and it remembers that for the orientation
+  until the runner stops.
 
 See [SECURITY-MODEL.md](SECURITY-MODEL.md) for what the runner reads and logs.
