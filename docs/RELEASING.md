@@ -36,7 +36,7 @@ In the steps below, `X.Y.Z` is the new version and `vX.Y.Z` its tag.
 
    For an end-to-end check, run the demo scenarios and the smoke test against the
    install: `cd /tmp && /tmp/vofocus-check/bin/vofocus demo` (on the Simulator:
-   `17 passed, 0 failed, 2 skipped`), and
+   `18 passed, 0 failed, 2 skipped`), and
    `VOFOCUS_MCP=/tmp/vofocus-check/bin/vofocus-mcp scripts/mcp_smoke.py`.
 4. Commit, tag and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. Then
    create the GitHub release from the tag and publish it (not as a draft): publishing

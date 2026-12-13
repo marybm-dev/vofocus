@@ -73,7 +73,7 @@ choices as flags.
    then runs its scenarios as `vofocus run` would, starting and stopping the runner:
 
    ```sh
-   vofocus demo                     # all 19 demo scenarios
+   vofocus demo                     # all 20 demo scenarios
    vofocus demo static-order        # or only the ones named
    ```
 
@@ -101,7 +101,7 @@ choices as flags.
              ✗ 4. expected "Two Button", heard "Three Button"
    ```
 
-   The run ends with a count: `17 passed, 0 failed, 2 skipped` on the Simulator. Two
+   The run ends with a count: `18 passed, 0 failed, 2 skipped` on the Simulator. Two
    demo scenarios only run on a device or with grouped navigation, so they're skipped
    here.
 

@@ -276,7 +276,7 @@ Returns JSON:
 |---|---|---|
 | `heard` | array of strings | Each new thing VoiceOver said while activating, in order; can be empty |
 | `screenChanged` | boolean | Whether anything on screen (elements, labels, values) changed within about 1.5 seconds |
-| `note` | string, optional | When nothing changed: that, and what covers the element where VOFocus taps, if anything. When `heard` is empty: why that isn't evidence a user hears nothing |
+| `note` | string, optional | When nothing changed: that, and what covers the element where VOFocus taps, if anything. When `heard` is empty: why that isn't evidence a user hears nothing. Without `element`, when several elements read the same way and the screen didn't show which one VoiceOver is on: that it activated the first ([why](VOICEOVER-AUTOMATION.md#which-element-voiceover-is-on)) |
 
 ```json
 {"heard": ["Saved"], "screenChanged": true}

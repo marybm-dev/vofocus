@@ -306,8 +306,9 @@ screen recording travels from the device to the Mac.
   downloaded from the release on GitHub. Homebrew checks the download against the
   SHA-256 in the formula. The binaries have only the ad-hoc signature every Apple
   Silicon build gets, no Developer ID signature or notarization. The runner is still
-  built from source with Xcode on the Mac, on first use. Elsewhere, or with `brew install --build-from-source`, the formula builds
-  from the tagged source archive, also checked by SHA-256. See
+  built from source with Xcode on the Mac, on first use. Elsewhere, or with
+  `brew install --build-from-source`, the formula builds from the tagged source
+  archive, also checked by SHA-256. See
   [RELEASING.md](RELEASING.md#bottles).
 - **CI:** the workflows' actions are pinned to commit SHAs and checkout doesn't keep
   the token. The token can only read the repository, except in the Bottle workflow,
