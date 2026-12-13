@@ -171,7 +171,8 @@ runner_stop   → Runner stopped (exit status 0).
 | `screenshot` | Opt-in: a picture of the screen ([below](#screenshots-and-screen-recordings)) |
 | `record_start`, `record_stop` | Opt-in: a video of the screen ([below](#screenshots-and-screen-recordings)) |
 
-Each tool's description has its parameters. Elements are found by an identifier, a
+[docs/MCP-TOOLS.md](docs/MCP-TOOLS.md) lists each tool's parameters and result fields.
+Elements are found by an identifier, a
 label, `labelContains` (part of the label) or a type; any one is enough. `app_launch`
 returns `wasRunning`, and `relaunch: false` brings a running app to the front as it is.
 `vo_walk` takes `max`, and `until` to stop at some text. `ui_tree` narrows with
@@ -322,7 +323,8 @@ AVFoundation). The Mac tools in `Host/` use one dependency,
 
 VOFocus follows [semantic versioning](https://semver.org). These are its interfaces:
 
-- the MCP tools: their names, parameters and result fields;
+- the MCP tools: their names, parameters and result fields ([MCP-TOOLS.md](docs/MCP-TOOLS.md)
+  says which parts are stable);
 - the `vofocus` commands and flags, and its exit codes;
 - the scenario format (scenario files can name their [format version](scenarios/README.md));
 - the runner's [HTTP API](docs/RUNNER-API.md);

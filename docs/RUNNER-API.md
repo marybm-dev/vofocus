@@ -101,7 +101,34 @@ match. `label` is the exact label, and `labelContains` is part of it, ignoring c
 lists them. `index` picks among several matches (default 0), and `timeout` is how many
 seconds to wait for the element to exist (default 3).
 
-Errors come back as `{"error": {"code", "message"}}`.
+## Errors
+
+Errors come back as `{"error": {"code", "message"}}`, with an HTTP status of 400
+(`badRequest`), 401 (`unauthorized`), 404 (`notFound`), 500 (`xcuiFailure`, `internal`, `encodingFailed`)
+or 409 (the rest). The MCP tools pass them on ([MCP-TOOLS.md](MCP-TOOLS.md#errors)). The
+`code` is stable; the message isn't.
+
+| Code | Meaning |
+|---|---|
+| `badRequest` | The request is malformed, or asks for something that can't work, such as activating a list |
+| `unauthorized` | The token is missing or wrong |
+| `notFound` | No such endpoint |
+| `noSession` | No app is launched: `POST /session` first |
+| `elementNotFound` | No element matches; the message lists elements with labels like it |
+| `ambiguous` | `labelContains` matches several elements; the message lists them |
+| `notHittable` | The element is off screen or covered, so it can't be tapped |
+| `notReachable` | VoiceOver never reached the element by swiping |
+| `focusUnresolved` | VoiceOver's last speech doesn't match an element, so there's no element to activate |
+| `noKeyboardFocus` | Nothing has keyboard focus to type into |
+| `speechTimeout` | VoiceOver never said the text `contains` waited for |
+| `rotor` | The rotor has no such setting, or didn't answer |
+| `settings` | The Settings app didn't show or take a setting |
+| `navigationStyle` | The move needs the grouped Navigation Style (`/vo/in`, `/vo/out`) |
+| `appNotRunning` | The app wasn't in front after launching; it may have crashed |
+| `launchFailed` | XCUI couldn't launch the app |
+| `xcuiFailure` | XCUI recorded a failure during the request, so its result can't be trusted |
+| `voiceOverFailedToStart`, `voiceOverFailedToStop`, `voiceOverNotRunning`, `noSpeech`, `voiceOverError` | VoiceOver itself failed, as `XCUIVoiceOverService` reported |
+| `internal`, `encodingFailed` | Anything else |
 
 For how VoiceOver behaves when driven this way, see
 [VOICEOVER-AUTOMATION.md](VOICEOVER-AUTOMATION.md).

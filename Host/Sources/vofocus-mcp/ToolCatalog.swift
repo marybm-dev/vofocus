@@ -147,7 +147,7 @@ enum ToolCatalog {
             description: """
                 Launch or relaunch an app with VoiceOver on. Use launch arguments or environment to \
                 open the screen under test directly. Returns `utterance`, where VoiceOver landed. \
-                On iOS 27.0 that's only for the first launch of a runner; after that it's null \
+                On iOS 27.0 that's only for the first launch of a runner; after that it's left out \
                 because VoiceOver doesn't speak on a relaunch, though focus still starts on the \
                 first element. `wasRunning` \
                 says whether the app was already open; if it wasn't, app_terminate it when you're \
@@ -278,7 +278,8 @@ enum ToolCatalog {
                 into its parent first (vo_move next). Headings isn't limited that way: it moves \
                 through every heading in screen order, at any depth. The rotor keeps its setting \
                 until turned again; runner_stop turns it back to where it was. Returns `focus`, \
-                the element VoiceOver is on, where vo_swipe moves from. Fails, listing the rotor's settings, if \
+                the element VoiceOver was on when the rotor turned, where vo_swipe moves from (with \
+                list: true, focus ends on the last item instead). Fails, listing the rotor's settings, if \
                 the item isn't in the rotor. With list: true it also returns `items`, what \
                 VoiceOver says for every heading (link, container…) on the screen in order, as a \
                 user flicking through them hears it: the way to check heading coverage, since \
