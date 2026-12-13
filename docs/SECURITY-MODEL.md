@@ -46,7 +46,8 @@ vulnerability, see [SECURITY.md](../SECURITY.md).
 | Broadcast extension (`Broadcast/`) | A device, inside the runner app, only while recording is on | A ReplayKit broadcast upload extension that writes the screen and the sound apps play to a video in its own storage. It has no network code |
 | `vofocus` CLI (`Host/`) | The Mac | Runs YAML scenarios against the runner |
 | `vofocus-mcp` (`Host/`) | The Mac | An MCP server for coding agents, over standard input and output only (it opens no port) |
-| Scripts (`scripts/`) | The Mac | Build and start the runner with `xcodebuild` |
+| Scripts (`scripts/`) | The Mac | Build and start the runner with `xcodebuild`; build the demo app for `vofocus demo` |
+| Demo app (`DemoApp/`, `scenarios/demo/`) | The Simulator or device, only with `vofocus demo` | A sample app with one screen per behavior, and the scenarios that check it. It has no network code |
 
 There's a diagram in [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -174,6 +175,7 @@ security design.
   - `xcrun simctl` and `xcrun devicectl` (Simulators, devices, installs, readiness
     checks),
   - `scripts/runner.sh` (with `bash`),
+  - `scripts/build-demo.sh` (with `bash`; `vofocus demo` only, to build the demo app),
   - `defaults export com.apple.dt.Xcode` (`vofocus setup` only, to list the
     development teams Xcode knows),
   - `ps` (to confirm a pid file belongs to `runner.sh`).
@@ -207,6 +209,11 @@ security design.
   - **If it fails:** the app stays as Xcode built it.
   - **Skipping it:** set `VOFOCUS_BRAND=0` and the app Xcode built isn't touched (it
     shows a blank icon).
+- **`build-demo.sh`:** run only by `vofocus demo` (and `scripts/demo.sh` in a checkout).
+  It builds the demo app with `xcodebuild` into the build folder, signed with the saved
+  team on a device. `vofocus demo` then installs it on the Simulator or device (as a
+  scenario's `install` does) and runs the demo scenarios. Remove the app from the
+  Simulator or device like any other app; nothing else runs it.
 - **`embed-broadcast.sh`:** on a device, it copies the broadcast extension into the
   runner app when recording is on (`VOFOCUS_BROADCAST=1`, set by the MCP server with
   `VOFOCUS_RECORDING=1` and by `vofocus run --video`), or takes it out otherwise, then
@@ -221,6 +228,7 @@ security design.
 | Runner log (requests: method, path, status, time; that an XCUI call failed, without its text unless `VOFOCUS_VERBOSE_LOG=1`; a device's volume when VOFocus changes it) | Same build folder | Previous run kept |
 | `xcodebuild` log (build and test output, including signing errors, which can name the team) | Same build folder | Previous run kept |
 | Runner pid file | Same build folder | While `runner.sh` runs |
+| Xcode's builds of the runner and, with `vofocus demo`, the demo app (`DerivedData`, `DerivedData-device`) | Same build folder | Until you delete them |
 | Scenario results, JUnit | Printed, or the file you name | Until you delete it |
 | Audio recordings (WAV) and timelines (JSON) of what was heard: a screen recording's sound track as `<scenario>.wav` or `screen.wav` beside the video (`--video-sound`, `record_stop`), or an audio recording (`--audio`, `audio_start`) | Beside the video; or the folder you name, or `<build>/audio/` for `audio_start` | Until you delete them |
 | Screenshots (JPEG), only with `VOFOCUS_SCREENSHOTS=1` | Not saved: returned to the agent in the tool response | As long as the agent's conversation keeps them |

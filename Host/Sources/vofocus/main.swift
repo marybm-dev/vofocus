@@ -9,6 +9,10 @@ let usage = """
     USAGE
       vofocus run <scenario files or folders>... [options]
           Run scenarios and report pass or fail. Exits 1 if any scenario fails.
+      vofocus demo [<demo scenario names>...] [options]
+          Build VOFocus's demo app and run its scenarios (or the ones named, such as
+          static-order), to try VOFocus or check a setup. Takes run's options. The
+          build goes where the runner's does (~/Library/Caches/vofocus when installed).
       vofocus record <scenario file> [--write] [options]
           Run a scenario and fill in its expectations with what VoiceOver actually said.
           Prints the YAML, or overwrites the file with --write. Review the result before
@@ -141,11 +145,16 @@ struct Options {
         return options
     }
 
+    /// --device, else $VOFOCUS_DEVICE; nil for the Simulator.
+    var resolvedDevice: String? {
+        device ?? ProcessInfo.processInfo.environment["VOFOCUS_DEVICE"].flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     func makeManager() throws -> RunnerManager {
         guard let installation = Installation.locate() else {
             throw RuntimeError(Installation.notFoundMessage)
         }
-        let device = self.device ?? ProcessInfo.processInfo.environment["VOFOCUS_DEVICE"].flatMap { $0.isEmpty ? nil : $0 }
+        let device = resolvedDevice
         // On a device, videos come from VOFocus's broadcast extension in the runner app.
         return RunnerManager(configuration: .init(installation: installation, port: port, simulator: simulator, device: device,
                                                   broadcast: video != nil && device != nil))
@@ -540,6 +549,48 @@ func recordCommand(_ options: Options) async throws -> Int32 {
     return 0
 }
 
+// MARK: - Demo
+
+/// Builds the demo app from the installed (or checked-out) sources and runs the demo
+/// scenarios against it, or the ones named.
+func demoCommand(_ options: Options) async throws -> Int32 {
+    guard let installation = Installation.locate() else { throw RuntimeError(Installation.notFoundMessage) }
+    let folder = Demo.scenarios(in: installation)
+    let paths: [String]
+    do {
+        paths = try Demo.scenarioPaths(options.paths, in: folder)
+    } catch let error as Demo.UnknownScenarios {
+        throw UsageError(error.description)
+    }
+    guard !Demo.scenarioNames(in: folder).isEmpty else {
+        throw RuntimeError("No demo scenarios in \(folder.path). Reinstall VOFocus, or run from a checkout.")
+    }
+
+    let device = options.resolvedDevice
+    note("Building the demo app for \(device.map { "device \($0)" } ?? "Simulator \(options.simulator)") "
+        + "into \(installation.buildDirectory.path)…")
+    let process = Process()
+    process.executableURL = URL(filePath: "/bin/bash")
+    process.arguments = [Demo.buildScript(in: installation).path] + (device.map { ["--device", $0] } ?? [])
+    var environment = ProcessInfo.processInfo.environment
+    environment["VOFOCUS_BUILD_DIR"] = installation.buildDirectory.path
+    environment["SIM_NAME"] = options.simulator
+    process.environment = environment
+    let pipe = Pipe()
+    process.standardOutput = pipe  // build progress and errors go to our stderr
+    try process.run()
+    let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    process.waitUntilExit()
+    guard process.terminationStatus == 0, let demo = Demo.buildResult(output) else {
+        throw RuntimeError("Building the demo app failed (exit \(process.terminationStatus)); see the output above.")
+    }
+    for (name, value) in demo { setenv(name, value, 1) }
+
+    var options = options
+    options.paths = paths
+    return try await runCommand(options)
+}
+
 // MARK: - Setup
 
 /// Writes (or, without --team, shows) the signing settings runner.sh uses for devices.
@@ -732,12 +783,12 @@ do {
         exit(0)
     }
     switch command {
-    case "run":
+    case "run", "demo":
         let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--retries", "--junit", "--audio",
                             "--video", "--video-sound", "--navigation-style"]
         let options = try Options.parse(rest, allowed: allowed)
         if options.videoSound && options.video == nil { throw UsageError("--video-sound goes with --video <folder>") }
-        exit(try await runCommand(options))
+        exit(try await command == "demo" ? demoCommand(options) : runCommand(options))
     case "record":
         let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--write", "--navigation-style"]
         exit(try await recordCommand(Options.parse(rest, allowed: allowed)))

@@ -159,10 +159,20 @@ so give those `retries` on the Simulator and confirm them on a device
 
 ## The demo scenarios
 
-`demo/` checks the demo app. `scripts/demo.sh` builds the app and sets
-`DEMO_BUNDLE_ID` and `DEMO_APP` for them:
+`demo/` checks the demo app. They find it through `DEMO_BUNDLE_ID` and `DEMO_APP`,
+which `vofocus demo` sets after building the app (`scripts/build-demo.sh`). It works from
+a Homebrew install, which includes the demo app's sources and these scenarios, and from
+a checkout:
 
 ```sh
-scripts/demo.sh run scenarios/demo                    # Simulator
-scripts/demo.sh run scenarios/demo --device <UDID>    # a connected device
+vofocus demo                          # all of them, on the Simulator
+vofocus demo static-order toggle      # only these
+vofocus demo --device <UDID>          # a connected device
+```
+
+In a checkout, `scripts/demo.sh` sets the same variables for any command:
+
+```sh
+scripts/demo.sh run scenarios/demo
+scripts/demo.sh record scenarios/demo/static-order.yml --write
 ```
