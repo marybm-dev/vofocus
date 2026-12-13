@@ -2,7 +2,9 @@
 
 VOFocus ships through a Homebrew tap: `brew install marybm-dev/tap/vofocus`. The
 formula's source is [packaging/homebrew/vofocus.rb](../packaging/homebrew/vofocus.rb).
-It runs `scripts/install.sh`, so check a release locally with that script first.
+It runs `scripts/install.sh`, so check a release locally with that script first. Each
+release also gets a [bottle](#bottles), a prebuilt install that Apple Silicon Macs with
+macOS 27 or later download instead of building.
 
 In the steps below, `X.Y.Z` is the new version and `vX.Y.Z` its tag.
 
@@ -34,24 +36,45 @@ In the steps below, `X.Y.Z` is the new version and `vX.Y.Z` its tag.
    For an end-to-end check, run the smoke test against the install:
    `VOFOCUS_MCP=/tmp/vofocus-check/bin/vofocus-mcp scripts/mcp_smoke.py`.
 4. Commit, tag and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. Then
-   create the GitHub release from the tag.
-5. Get the source archive's checksum:
+   create the GitHub release from the tag and publish it (not as a draft): publishing
+   starts the Bottle workflow, which builds the [bottle](#bottles).
+5. Wait for the Bottle workflow (`gh run watch`, or Actions → Bottle). It builds and
+   tests the bottle, uploads it to the release, and checks that the formula installs
+   it. Meanwhile, get the source archive's checksum yourself; the workflow's formula
+   must have the same one:
 
    ```sh
    curl -sL https://github.com/marybm-dev/vofocus/archive/refs/tags/vX.Y.Z.tar.gz | shasum -a 256
    ```
 
+   If the workflow fails, fix the cause and run it again by hand (Actions → Bottle →
+   Run workflow, with the tag `vX.Y.Z`). To release without a bottle instead: in
+   `packaging/homebrew/vofocus.rb`, set `url` and `sha256` by hand, delete the
+   `bottle do` block, commit it, and go on with step 6.2. The formula then builds
+   from source, as it did before bottles.
 6. Update the formula:
-   1. In `packaging/homebrew/vofocus.rb`, set `url` to the `vX.Y.Z` archive and
-      `sha256` to the checksum from step 5, and commit it (`Formula: X.Y.Z`).
+   1. Download the finished formula from the workflow run. Its `url`, `sha256` and
+      `bottle do` block are set for `vX.Y.Z`:
+
+      ```sh
+      gh run download --repo marybm-dev/vofocus --name vofocus-formula --dir /tmp/vofocus-formula
+      diff packaging/homebrew/vofocus.rb /tmp/vofocus-formula/vofocus.rb
+      ```
+
+      The diff must show only the `url`, the `sha256` (the one from step 5) and the
+      `bottle do` block. Copy it to `packaging/homebrew/vofocus.rb` and commit it
+      (`Formula: X.Y.Z`).
    2. Copy that file to the tap repository (`marybm-dev/homebrew-tap`) as
       `Formula/vofocus.rb`, and check that its `url` names `vX.Y.Z` and its `sha256`
       matches step 5.
-   3. Push the tap, then check the install:
+   3. Push the tap, then check the install. On an Apple Silicon Mac with macOS 27 or
+      later, `brew install` should say "Pouring vofocus--X.Y.Z…" and take seconds. The
+      last line checks the build from source that other Macs get:
 
       ```sh
-      brew install --build-from-source marybm-dev/tap/vofocus
+      brew update && brew upgrade marybm-dev/tap/vofocus   # or brew install
       brew test vofocus && brew audit --strict vofocus
+      brew reinstall --build-from-source marybm-dev/tap/vofocus && brew test vofocus
       ```
 
 7. Update the issues: close each issue the release fixes with a comment linking the
@@ -59,8 +82,57 @@ In the steps below, `X.Y.Z` is the new version and `vX.Y.Z` its tag.
    addresses with what's done and what's left. Check the milestone's open issues match
    what's still to do.
 
-## Not done yet: bottles
+## Bottles
 
-- Build bottles (prebuilt binaries) in a GitHub Actions workflow on each tag, so
-  installs skip the Swift build. homebrew-core only accepts projects with a following,
-  so stay in the tap until then.
+A bottle is Homebrew's name for a prebuilt install: a `.tar.gz` of what
+`scripts/install.sh` puts in the formula's prefix (`vofocus`, `vofocus-mcp` and
+`share/vofocus`). With one, `brew install` downloads it instead of building VOFocus
+with Swift and XcodeGen, and doesn't install XcodeGen, which is only needed to build.
+
+- **Which Macs:** Apple Silicon with macOS 27 or later. The bottle is built on GitHub's
+  `xcode-27` runner image (macOS 27, Apple Silicon), so its tag is
+  `arm64_golden_gate`, and Homebrew also uses it on later macOS versions. Other Macs
+  (macOS 26 with Xcode 27, or Intel) build from source, as before.
+- **Xcode is still needed:** `depends_on xcode: "27.0"` in the formula is a runtime
+  requirement, which Homebrew checks for bottles too. The runner is built with Xcode
+  on first use, however VOFocus was installed.
+- **Where it lives:** the bottle is a file on this repository's `vX.Y.Z` GitHub
+  release. The formula's `bottle do` block names that release (`root_url`) and the
+  bottle's SHA-256, and Homebrew refuses a download that doesn't match it.
+- **How it's built:** by [.github/workflows/bottle.yml](../.github/workflows/bottle.yml)
+  when a release is published, or by hand with a tag. It takes
+  `packaging/homebrew/vofocus.rb` from the tag, sets its `url` and `sha256` to the
+  tag's source archive, and runs `brew install --build-bottle`, `brew test` and
+  `brew bottle --json --root-url=…`. It uploads the bottle to the release, writes the
+  `bottle do` block with `brew bottle --merge --write`, reinstalls from the bottle to
+  check it, and uploads the finished formula as the `vofocus-formula` artifact. It
+  pushes nothing: copying the formula to the tap stays step 6.
+- **Why here and not in the tap:** the tag, the release and the formula's source are
+  all in this repository, so the workflow's own token can upload the bottle. A
+  workflow in the tap would need a stored token with write access to this repository.
+  The tap needs no changes besides the formula.
+
+A release event runs the workflow file from the tagged commit, so the workflow only
+starts for tags that include `bottle.yml`. homebrew-core only accepts projects with a
+following, so stay in the tap until then.
+
+### Trying it the first time
+
+1. With `bottle.yml` on `main`, run it by hand for the latest release (Actions →
+   Bottle → Run workflow, tag `vX.Y.Z`). It adds a bottle to that release and makes the
+   `vofocus-formula` artifact; it changes nothing else.
+2. Install from that formula through a scratch tap, so the real tap stays as it is:
+
+   ```sh
+   gh run download --repo marybm-dev/vofocus --name vofocus-formula --dir /tmp/vofocus-formula
+   brew tap-new --no-git local/vofocus-try
+   cp /tmp/vofocus-formula/vofocus.rb "$(brew --repository local/vofocus-try)/Formula/"
+   brew uninstall vofocus
+   brew install local/vofocus-try/vofocus     # should say "Pouring vofocus--X.Y.Z…"
+   brew test local/vofocus-try/vofocus
+   cd /tmp && vofocus --version && vofocus setup
+   brew uninstall vofocus && brew untap local/vofocus-try
+   brew install marybm-dev/tap/vofocus
+   ```
+
+3. If that works, ship the bottle with steps 6.1 to 6.3, using that formula.

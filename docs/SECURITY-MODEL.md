@@ -282,10 +282,20 @@ screen recording travels from the device to the Mac.
   are no other third-party packages; the JSON-RPC (MCP) layer and the option parsing
   are written in this repository.
 - **Build tools:** Xcode 27 and XcodeGen, which generates the Xcode project.
-- **Install:** the Homebrew formula builds from a tagged source archive checked by
-  SHA-256 ([RELEASING.md](RELEASING.md)).
-- **CI:** the workflows' actions are pinned to commit SHAs, their token can only read
-  the repository, and checkout doesn't keep it. Dependabot proposes updates. Every
+- **Install:** on Apple Silicon Macs with macOS 27 or later, the Homebrew formula
+  installs a bottle: `vofocus`, `vofocus-mcp` and the runner's sources, prebuilt from
+  the tagged source by this repository's Bottle workflow on a GitHub-hosted runner and
+  downloaded from the release on GitHub. Homebrew checks the download against the
+  SHA-256 in the formula. The binaries have only the ad-hoc signature every Apple
+  Silicon build gets, no Developer ID signature or notarization. The runner is still
+  built from source with Xcode on the Mac, on first use. Elsewhere, or with `brew install --build-from-source`, the formula builds
+  from the tagged source archive, also checked by SHA-256. See
+  [RELEASING.md](RELEASING.md#bottles).
+- **CI:** the workflows' actions are pinned to commit SHAs and checkout doesn't keep
+  the token. The token can only read the repository, except in the Bottle workflow,
+  which runs when a release is published and can write to the repository's contents
+  because uploading a file to a release needs that; only `gh release upload` gets it.
+  Dependabot proposes updates. Every
   push and pull request runs `scripts/check-private-ids.sh`, which fails on a real
   device UDID in the repository (on a Mac it also checks the names and UDIDs of the
   devices that Mac knows).
@@ -307,7 +317,8 @@ The smallest setup to start with:
 - **Volume left alone (optional):** `VOFOCUS_VOLUME=keep` stops VOFocus from pressing a
   device's volume buttons. By default it only turns a device down while testing.
 - **CLI or MCP server, built from source:** a reviewed commit, or installed with
-  Homebrew from a tagged release.
+  Homebrew from a tagged release with `brew install --build-from-source`, which builds
+  on your Mac instead of using the prebuilt bottle.
 
 Things to know:
 
