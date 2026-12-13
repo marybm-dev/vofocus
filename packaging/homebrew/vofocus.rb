@@ -4,10 +4,15 @@
 class Vofocus < Formula
   desc "Drive real VoiceOver on iOS Simulators and devices from agents and CI"
   homepage "https://github.com/marybm-dev/vofocus"
-  url "https://github.com/marybm-dev/vofocus/archive/refs/tags/v0.11.1.tar.gz"
-  sha256 "7dd84788f3f49e0f1b4fecec0ced2fc59cbfc9e9b801ac20bae7071e70a110d1"
+  url "https://github.com/marybm-dev/vofocus/archive/refs/tags/v0.12.0.tar.gz"
+  sha256 "cd43ba08c559b1d7fb6ab6f5fd74a3bcf9c28ee3a5bc2f9f799accdc2e0da8bd"
   license "Apache-2.0"
   head "https://github.com/marybm-dev/vofocus.git", branch: "main"
+
+  bottle do
+    root_url "https://github.com/marybm-dev/vofocus/releases/download/v0.12.0"
+    sha256 cellar: :any_skip_relocation, arm64_golden_gate: "d156942321d989cdcf896a3f9a081e53042b5898010e219f433df24ade05679b"
+  end
 
   # Only to build; installing a bottle doesn't need it.
   depends_on "xcodegen" => :build
