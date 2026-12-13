@@ -87,6 +87,12 @@ An **audio recording** (`--audio`, `audio_start`) on a device:
   few seconds after `audio_start`, the device's audio is stuck: disconnect Bluetooth
   audio, restart the device and plug it back in. On one test device, only a restart
   fixed it.
+- **Not every device sends it.** A device can appear as a USB capture device and send
+  nothing: an iPad mini (6th generation) on iPadOS 27.2 did, and QuickTime Player showed
+  a black screen and failed too. When nothing arrives in 10 s, `audio_start` and
+  `--audio` stop with an error that says so, instead of recording silence. To check a
+  device, open QuickTime Player, choose File > New Movie Recording and pick the device
+  as the camera.
 
 AirPlay mirroring to the Mac would avoid the camera permission (the Simulator's process
 tap could record it), but it has to be started by hand on the device each time and runs

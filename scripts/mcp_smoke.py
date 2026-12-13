@@ -288,11 +288,19 @@ def main():
         opened, is_error = tool_json(client, "vo_activate", element={"label": "Sat, 46°, 59°"})
         check("with the tip closed, the row opens", not is_error and opened.get("screenChanged") is True, opened)
 
-        if os.environ.get("SKIP_AUDIO") != "1":
+        skip_audio = os.environ.get("SKIP_AUDIO") == "1"
+        if not skip_audio:
             print("== Audio (experimental; SKIP_AUDIO=1 skips)")
             tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "traits"])
             text, is_error = client.tool("audio_start")
-            check("audio_start", not is_error and "Listening" in text, text)
+            if DEVICE and is_error and "sent no audio" in text:
+                # Some devices (an iPad mini, in testing) send nothing over USB; QuickTime
+                # can't record them either. The error saying so is the check.
+                check("audio_start says the device sends no audio", "QuickTime" in text, text)
+                skip_audio = True
+            else:
+                check("audio_start", not is_error and "Listening" in text, text)
+        if not skip_audio:
             client.tool("vo_move", direction="previous")
             client.tool("vo_move", direction="next")
             text, is_error = client.tool("audio_report")

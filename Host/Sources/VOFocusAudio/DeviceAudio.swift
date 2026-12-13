@@ -66,9 +66,37 @@ public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
         self.writer = writer
         // The capture takes a moment to start delivering audio (silent or not); wait,
         // so whatever happens next is recorded.
-        let deadline = Date().addingTimeInterval(5)
+        var deadline = Date().addingTimeInterval(5)
         while !writer.receiving && Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
-        if !writer.receiving { notes.append("The device's audio took over 5 s to start; the beginning may be missing.") }
+        guard !writer.receiving else { return }
+        // Some devices offer the capture stream but never send anything on it (an iPad
+        // mini, in testing: QuickTime shows a black screen and fails too). Give it a few
+        // more seconds, then say so instead of recording silence.
+        deadline = Date().addingTimeInterval(Self.startLimit - 5)
+        while !writer.receiving && Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
+        if writer.receiving {
+            notes.append("The device's audio took over 5 s to start; the beginning may be missing.")
+            return
+        }
+        session.stopRunning()
+        self.session = nil
+        self.writer = nil
+        throw SimulatorAudioError(Self.nothingSent(capture.localizedName))
+    }
+
+    /// How long a device's capture stream gets to send its first audio.
+    static let startLimit: TimeInterval = 10
+
+    static func nothingSent(_ name: String) -> String {
+        """
+        "\(name)" appears as a USB capture device but sent no audio in \(Int(startLimit)) s, so \
+        it can't be recorded. Check with QuickTime Player (File > New Movie Recording, then \
+        choose the device as the camera): if it stays black too, the device doesn't send its \
+        screen and sound over USB (an iPad mini, in testing). Restarting the device and \
+        plugging it back in can help. Otherwise, a screen recording (record_start with \
+        VOFOCUS_RECORDING=1, or vofocus run --video --video-sound) has VoiceOver's speech, \
+        though not its sounds.
+        """
     }
 
     public func waitUntilQuiet(quiet: Double, limit: Double) async {
