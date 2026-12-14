@@ -50,7 +50,8 @@ actor AudioTools {
         self.session = session
         return """
             Listening to VoiceOver's speech and sounds \(where_) For up to \(Int(maxMinutes)) minutes. \
-            Use the other tools, then call audio_report.
+            Use the other tools, then call audio_report. audio_start is deprecated and goes away \
+            in 1.0: next time, use record_start and record_stop (with VOFOCUS_RECORDING=1).
             """
     }
 

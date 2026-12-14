@@ -9,11 +9,16 @@ There are two sources of sound:
 - **A screen recording with sound:** `vofocus run --video <folder> --video-sound`, or
   `record_start` and `record_stop` for agents (`VOFOCUS_RECORDING=1`). The MP4's sound
   track is copied to a WAV (`<scenario>.wav`) and analyzed on the Mac.
-- **An audio recording, without video:** `vofocus run --audio <folder>`, or the
-  `audio_start` and `audio_report` tools. On a device this is the only way to hear
-  VoiceOver's sounds (focus moves, the boundary "bonk"). A device's screen recording
-  comes from the broadcast extension (ReplayKit), whose sound has VoiceOver's speech
-  but not its sounds.
+- **An audio recording, without video (deprecated):** `vofocus run --audio <folder>`,
+  or the `audio_start` and `audio_report` tools. They're deprecated in 0.13.0 and go
+  away in 1.0, with the camera permission they need
+  ([#15](https://github.com/marybm-dev/vofocus/issues/15)): use a screen recording
+  instead. On a device, an audio recording needs a cable and not every device sends
+  its audio, while a screen recording got VoiceOver's speech on every device tried,
+  over a cable or Wi-Fi. A device's screen recording comes from the broadcast
+  extension (ReplayKit); it may not have all of VoiceOver's sounds (focus moves, the
+  boundary "bonk"), but on iOS 27.2 devices VoiceOver no longer plays the boundary
+  sound anyway: it reads the last element again.
 
 A scenario run with sound prints what was heard under each step:
 
@@ -64,10 +69,11 @@ travels.
 
 A **screen recording's** sound comes from the broadcast extension: the sound every app
 plays, VoiceOver included, whatever the volume. Never the microphone. It works over the
-cable or Wi-Fi, needs no macOS permission, and has VoiceOver's speech but not its
-sounds. Turn on Do Not Disturb.
+cable or Wi-Fi, needs no macOS permission, and has VoiceOver's speech; it may not
+have all of VoiceOver's sounds. Turn on Do Not Disturb.
 
-An **audio recording** (`--audio`, `audio_start`) on a device:
+An **audio recording** (`--audio`, `audio_start`; deprecated, and removed in 1.0) on a
+device:
 
 - **Records the device's own output over USB,** the way QuickTime records a connected device.
   Never the device's microphone or the Mac's.
@@ -144,7 +150,7 @@ For each scenario, in the folder (with `--video --video-sound`, beside the video
 ## In CI
 
 Tried on GitHub's hosted `xcode-27` runners (November 2026) with the workflow's
-`audio` input. It doesn't work there yet:
+`audio` input, which now records videos with sound (`--video --video-sound`). It doesn't work there yet:
 
 - **System audio permission:** nobody can answer macOS's permission prompt, so the
   recordings are silent. Writing the permission into the TCC databases with `sudo`
@@ -165,7 +171,7 @@ On a self-hosted Mac runner, run VOFocus once by hand from the same user and app
 - Hearing VoiceOver needs macOS 26 or later, for Apple's SpeechAnalyzer. On an older
   macOS, `--audio` and `audio_start` stop with an error, a screen recording with sound
   has no report of what was heard, and the rest of VOFocus works as usual.
-- On a device, an audio recording (`--audio`, `audio_start`) needs a USB cable. A
+- On a device, an audio recording (`--audio`, `audio_start`; deprecated) needs a USB cable. A
   screen recording with sound works over the cable or Wi-Fi.
 - On a device, sounds that overlap speech can be missed, and on some screens moving
   back from the first element repeats it instead of playing the boundary sound

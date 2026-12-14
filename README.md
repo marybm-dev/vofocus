@@ -178,7 +178,7 @@ runner_stop   → Runner stopped (exit status 0).
 | `vo_speech` | What VoiceOver last said, or waits until it says some text |
 | `ui_tree` | The app's UI as a compact outline, off-screen elements included |
 | `ui_tap`, `ui_type` | Plain XCUI tap and typing |
-| `audio_start`, `audio_report` | Experimental: what VoiceOver actually said and played ([below](#hear-what-voiceover-says-experimental)) |
+| `audio_start`, `audio_report` | Deprecated, removed in 1.0: use `record_start` and `record_stop` ([below](#hear-what-voiceover-says-experimental)) |
 | `screenshot` | Opt-in: a picture of the screen ([below](#screenshots-and-screen-recordings)) |
 | `record_start`, `record_stop` | Opt-in: a video of the screen ([below](#screenshots-and-screen-recordings)) |
 
@@ -270,9 +270,11 @@ its recording indicator. See [how recording works](docs/ARCHITECTURE.md#recordin
 
 ## Hear what VoiceOver says (experimental)
 
-The runner reports what VoiceOver *meant* to say. A recording with sound, `--audio
-<folder>`, or `audio_start` and `audio_report` also report what was heard: speech cut off
-or never audible, and VoiceOver's sounds. See [docs/AUDIO.md](docs/AUDIO.md).
+The runner reports what VoiceOver *meant* to say. A screen recording with sound
+(`--video <folder> --video-sound`, or `record_start` and `record_stop`) also reports
+what was heard: speech cut off or never audible, and VoiceOver's sounds. See
+[docs/AUDIO.md](docs/AUDIO.md). The audio-only recording (`--audio`, `audio_start` and
+`audio_report`) is deprecated and goes away in 1.0.
 
 ## Limits
 

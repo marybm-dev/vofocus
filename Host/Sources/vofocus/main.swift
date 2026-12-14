@@ -39,11 +39,10 @@ let usage = """
       --retries <number>       run: rerun a failed scenario up to this many times
                                (a scenario's own `retries` wins if higher)
       --junit <file>           run: write a JUnit XML report, for CI
-      --audio <folder>         run, experimental: record VoiceOver's speech and sounds,
-                               without a video, and report what was heard at each step.
-                               --video-sound reports the same with a video, except
-                               VoiceOver's sounds on a device, which only --audio (by
-                               cable) hears
+      --audio <folder>         run, deprecated (removed in 1.0): record VoiceOver's
+                               speech and sounds without a video, and report what was
+                               heard at each step. Use --video with --video-sound
+                               instead, which works on any device, by cable or Wi-Fi
       --video <folder>         run: record a video of each scenario, with captions
                                (WebVTT) of what VoiceOver said at each step, into the
                                folder. VoiceOver's Caption Panel is on for the run. No
@@ -397,6 +396,7 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
     var audio: Any?  // AudioCapture, which needs macOS 26.
     if let folder = options.audio {
         guard #available(macOS 26, *) else { throw UsageError("--audio needs macOS 26 or later") }
+        note("--audio is deprecated and goes away in 1.0: use --video <folder> --video-sound instead.")
         audio = try await AudioCapture.prepare(directory: folder, simulatorName: options.simulator,
                                                device: manager.configuration.device)
     }

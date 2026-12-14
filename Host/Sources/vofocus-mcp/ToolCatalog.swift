@@ -74,10 +74,10 @@ enum ToolCatalog {
             description: """
                 Stop recording and save the video and captions. Returns their paths, the length and \
                 the size; give the user the video's path. It also reports what was actually heard \
-                after each tool call (experimental), the same report audio_report gives: the transcribed speech, \
-                whether it was cut off, "heard nothing" when reported speech was never audible, and \
-                VoiceOver's sounds (a device's recording has its speech but not VoiceOver's sounds; \
-                audio_start hears those). runner_stop also stops a recording.
+                after each tool call (experimental): the transcribed speech, whether it was cut \
+                off, "heard nothing" when reported speech was never audible, and VoiceOver's \
+                sounds (a device's recording may not have all of them). runner_stop also stops a \
+                recording.
                 """,
             inputSchema: object([:])),
     ]
@@ -348,10 +348,10 @@ enum ToolCatalog {
         Tool(
             name: "audio_start",
             description: """
-                Experimental: start listening to what VoiceOver actually says and plays, without a \
-                video (when recording is on, record_stop reports the same with a video, except \
-                VoiceOver's sounds on a device, which only this hears), on the \
-                Simulator or a connected device (never a microphone; on a device it records everything \
+                Deprecated, and removed in 1.0: use record_start and record_stop instead (with \
+                recording on), which hear VoiceOver's speech on the Simulator and on any device, \
+                over a cable or Wi-Fi. Experimental: start listening to what VoiceOver actually \
+                says and plays, without a video, on the Simulator or a connected device (never a microphone; on a device it records everything \
                 the device plays, so the reply asks you to tell the user to turn on Do Not Disturb). The other tools report the text VoiceOver meant to \
                 say; listening also shows speech that was cut off or never heard, and VoiceOver's \
                 sounds (the boundary bonk, focus moves, screen changes). Opt-in because audio_report \
@@ -366,7 +366,8 @@ enum ToolCatalog {
         Tool(
             name: "audio_report",
             description: """
-                Stop listening and report what was heard after each tool call since audio_start: \
+                Deprecated, and removed in 1.0, with audio_start. Stop listening and report what \
+                was heard after each tool call since audio_start: \
                 the transcribed speech, whether it was cut off (with how many of the reported words \
                 were heard), "heard nothing" when reported speech was never audible, and the sounds. \
                 Transcription can mishear clipped words. Recordings and a JSON timeline are saved; \

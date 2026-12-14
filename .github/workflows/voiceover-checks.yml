@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       audio:
-        description: "Also record what VoiceOver says (experimental; needs a self-hosted Mac, see docs/AUDIO.md)"
+        description: "Also record videos with what VoiceOver says (experimental; sound needs a self-hosted Mac, see docs/AUDIO.md)"
         type: boolean
         default: false
   # pull_request:
@@ -81,7 +81,7 @@ jobs:
         timeout-minutes: 40
         run: |
           audio=()
-          [[ "${{ inputs.audio }}" == "true" ]] && audio=(--audio build/audio)
+          [[ "${{ inputs.audio }}" == "true" ]] && audio=(--video build/videos --video-sound)
           scripts/demo.sh run scenarios/demo --simulator "$SIM_NAME" --retries 2 --junit build/vofocus-junit.xml "${audio[@]}"
 
       - name: Upload the report and runner log
@@ -92,5 +92,5 @@ jobs:
           path: |
             build/vofocus-junit.xml
             build/runner-mcp.log
-            build/audio
+            build/videos
           if-no-files-found: ignore

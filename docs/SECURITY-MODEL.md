@@ -27,7 +27,8 @@ vulnerability, see [SECURITY.md](../SECURITY.md).
   experimental and opt-in. The audio comes from a screen recording's sound track
   (`--video-sound`, or `record_stop` with `VOFOCUS_RECORDING=1`) or from an audio
   recording (`--audio`, `audio_start`). Recordings stay on the Mac and are transcribed
-  on the Mac.
+  on the Mac. The audio recording is deprecated in 0.13.0 and removed in 1.0, along
+  with the camera permission below; until then it only runs when asked for.
 - Screen recording is opt-in: `VOFOCUS_RECORDING=1` for the MCP server, `--video` for
   `vofocus run`. Screen recordings stay on the Mac until you delete them (or a CI job
   uploads them); the agent gets their paths. `--video` records no sound unless
@@ -267,7 +268,7 @@ Mac could open them.
 | Settings > Developer > **Enable UI Automation** (device) | Running the XCUITest runner on a device | The device |
 | A development team that can sign apps (device) | Installing the runner on a device | `vofocus setup` reads the teams' IDs, names and types from Xcode's preferences, and saves the chosen team ID to `~/.config/vofocus/signing.xcconfig` |
 | **System audio recording** (macOS) | Audio, and a screen recording's sound (`record_start`, or `--video-sound`), on the Simulator: recording VoiceOver's two Simulator processes, never the microphone | The app that runs VOFocus (such as Terminal) |
-| **Camera** (macOS) | An audio recording on a device (`--audio`, `audio_start`): macOS lists a USB-connected device's audio under camera access. No camera is opened, and macOS shows the camera indicator while recording | The app that runs VOFocus |
+| **Camera** (macOS) | An audio recording on a device (`--audio`, `audio_start`; deprecated, removed in 1.0): macOS lists a USB-connected device's audio under camera access. No camera is opened, and macOS shows the camera indicator while recording | The app that runs VOFocus |
 | **Screen sharing** (iOS) | Screen recording on a device: iOS's sheet asks before a broadcast starts, and the runner presses Start Sharing | Each recording, on the device |
 
 The runner app's Info.plist comes from Xcode's XCTRunner template, which every UI test

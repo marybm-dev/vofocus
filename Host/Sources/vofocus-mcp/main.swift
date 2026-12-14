@@ -97,10 +97,10 @@ let instructions = """
 
     To hear what VoiceOver actually says and plays (experimental, a few seconds slower), wrap \
     the calls you care about in record_start and record_stop when recording is on: \
-    record_stop reports what was heard after each call, with a video. Otherwise, or for \
-    VoiceOver's sounds on a device (which a device's recording doesn't have), use \
-    audio_start and audio_report (on a device they need a cable). Both record everything \
-    the device plays, so the reply asks you to have the user turn on Do Not Disturb.
+    record_stop reports what was heard after each call, with a video. It records everything \
+    the device plays, so the reply asks you to have the user turn on Do Not Disturb. \
+    audio_start and audio_report are deprecated and go away in 1.0: use them only if \
+    recording is off and the user asks for them.
     """
 
 /// Writes one message per line; an actor so concurrent replies don't interleave.

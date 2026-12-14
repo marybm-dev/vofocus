@@ -1608,8 +1608,8 @@ final class Runner {
     /// Not everything is caught: currentSpeech() is the last utterance VoiceOver
     /// queued, not the one it's speaking. When an announcement and VoiceOver's own
     /// speech are queued together (a switch's "on" right after the app announces),
-    /// VoiceOver speaks both but only the second ever shows up. Recording audio
-    /// (`run --audio`) hears both.
+    /// VoiceOver speaks both but only the second ever shows up. A recording with sound
+    /// (`--video-sound`, `record_start`) hears both.
     private func collectingSpeech(_ body: () -> Void) -> [String] {
         guard vo.isEnabled else { body(); return [] }
         let log = SpeechLog(service: vo, before: try? vo.currentSpeech().utterance)

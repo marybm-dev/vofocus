@@ -440,24 +440,25 @@ Do Not Disturb.
 Offered only with `VOFOCUS_RECORDING=1`. Stops the recording. No parameters.
 
 Returns text: why it stopped, if it stopped on its own; what was heard after each call
-(as `audio_report` gives it); a line starting `Video:` with the path, length and size;
+(the transcribed speech, cut-off words and sounds, per call); a line starting `Video:` with the path, length and size;
 a line starting `Captions:` with the WebVTT file's path (or `No captions:` when
 VoiceOver said nothing the tools reported); and notes.
 
 ### `audio_start`
 
-Experimental. Starts listening to what VoiceOver says and plays.
+Deprecated, and removed in 1.0: use `record_start` and `record_stop` instead
+([AUDIO.md](AUDIO.md)). Experimental. Starts listening to what VoiceOver says and plays.
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `maxMinutes` | number | 10 | Stop after this many minutes (at least 0.5) if `audio_report` isn't called |
 
-Returns text saying it's listening; on a device, it asks you to have the user turn on
-Do Not Disturb.
+Returns text saying it's listening and that the tool is deprecated; on a device, it
+asks you to have the user turn on Do Not Disturb.
 
 ### `audio_report`
 
-Experimental. Stops listening and reports what was heard after each call since
+Deprecated, and removed in 1.0, with `audio_start`. Experimental. Stops listening and reports what was heard after each call since
 `audio_start`.
 
 | Parameter | Type | Default | Meaning |
