@@ -283,6 +283,8 @@ what was heard: speech cut off or never audible, and VoiceOver's sounds. See
   (`speechCutOff`), and `ui_tree` has the full label.
 - **Focus the app moves is flaky on the Simulator.** Confirm it on a device.
 - **macOS only.** The runner needs Xcode.
+- **Only what VoiceOver perceives:** contrast, target size, clipped text and the like
+  need other checks ([what VoiceOver can't tell apart](#what-voiceover-cant-tell-apart)).
 
 More in [how VoiceOver behaves under automation](docs/VOICEOVER-AUTOMATION.md).
 
@@ -320,6 +322,33 @@ order deterministic. Every focus change is logged to `os.log` (subsystem
 | `patterns-value` | Good and bad: a custom checkbox that says it's on with `accessibilityValue`, and one that only shows it |
 | `patterns-hint` | Good and bad: a button whose result isn't obvious ("End Ride"), with a hint that says what it does and without one |
 | `patterns-alert` | Good and bad: a custom dialog that's modal and moves VoiceOver to its title ("Delete Fern?"), and the same dialog that isn't, so VoiceOver stays on the button behind it and a walk goes on to the screen behind |
+
+### What VoiceOver can't tell apart
+
+The `patterns-` screens pair a good version of a pattern with a bad one. VOFocus tells
+every pair apart on the Simulator, and on an iPhone and an iPad for the pairs run there
+so far. Some problems don't change
+what VoiceOver says or where it goes, so no VoiceOver check can find them. The
+paired good and bad versions would pass the same:
+
+- **Color contrast.** VoiceOver reads the text, not its color.
+- **Color as the only signal,** such as a red border on a field with an error. VoiceOver
+  hears it only if the label or value says so.
+- **Touch target size.** VoiceOver activates an element wherever it is, however small.
+  `ui_tree` gives each element's frame in points, so an agent can compare it with
+  Apple's 44 × 44 point minimum, but VoiceOver itself doesn't care.
+- **Text cut off on screen,** and text that doesn't grow with Dynamic Type. VoiceOver
+  reads the whole label even when the screen shows "Delete wat…".
+- **A visible name that differs from the label,** such as a button that shows "Go" but
+  is labeled "Submit order". VoiceOver reads the label, but someone using Voice
+  Control says what they see. `screenshot` shows the visible text beside `ui_tree`'s
+  labels.
+- **Motion,** and whether the app respects Reduce Motion.
+- **Text inside images,** unless the image has a label.
+
+For these, use Apple's
+[`performAccessibilityAudit`](https://developer.apple.com/documentation/xcuiautomation/xcuiapplication/performaccessibilityaudit(for:_:))
+or check by eye.
 
 ## Checking a new iOS version
 
