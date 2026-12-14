@@ -73,7 +73,7 @@ choices as flags.
    then runs its scenarios as `vofocus run` would, starting and stopping the runner:
 
    ```sh
-   vofocus demo                     # all 20 demo scenarios
+   vofocus demo                     # all 21 demo scenarios
    vofocus demo static-order        # or only the ones named
    ```
 
@@ -101,7 +101,7 @@ choices as flags.
              ✗ 4. expected "Two Button", heard "Three Button"
    ```
 
-   The run ends with a count: `18 passed, 0 failed, 2 skipped` on the Simulator. Two
+   The run ends with a count: `19 passed, 0 failed, 2 skipped` on the Simulator. Two
    demo scenarios only run on a device or with grouped navigation, so they're skipped
    here.
 
@@ -311,12 +311,13 @@ order deterministic. Every focus change is logged to `os.log` (subsystem
 | `look-alike` | Five star buttons VoiceOver reads the same way ("Star, Button"), which a walk must keep apart and activate must tell apart |
 | `alike` | Neighbors whose speech starts the same way (a "Departure city" label above a "Departure city" field, two "Timetable" headings), which a walk must keep apart |
 | `patterns-labels` | Good and bad: an icon-only button with an accessibility label ("Log Watering Button") and without one ("Button") |
-| `patterns-traits` | Good and bad: a heading and a button with their traits, and the same look as plain text with no traits |
+| `patterns-traits` | Good and bad: a heading and a button with their traits, and the same look as plain text with no traits, which the Headings rotor skips |
 | `patterns-decorative` | Good and bad: a decorative image hidden with `Image(decorative:)`, and exposed, an extra stop read by its asset name |
 | `patterns-grouping` | Good and bad: a card combined into one element ("Bike 12, Dock 4, Battery full"), and left as three fragments |
 | `patterns-sort` | Good and bad: a row read in logical order with `accessibilitySortPriority` (task, then time), and in visual order (time first) |
 | `patterns-value` | Good and bad: a custom checkbox that says it's on with `accessibilityValue`, and one that only shows it |
 | `patterns-hint` | Good and bad: a button whose result isn't obvious ("End Ride"), with a hint that says what it does and without one |
+| `patterns-alert` | Good and bad: a custom dialog that's modal and moves VoiceOver to its title ("Delete Fern?"), and the same dialog that isn't, so VoiceOver stays on the button behind it and a walk goes on to the screen behind |
 
 ## Checking a new iOS version
 

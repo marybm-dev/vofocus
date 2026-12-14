@@ -1,0 +1,33 @@
+name: "A modal dialog keeps VoiceOver inside it; a plain one lets it wander off"
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "patterns-alert"]
+steps:
+  - landing: "Dialogs Heading"
+  - walk:
+      - "Dialogs Heading"
+      - "Good Heading"
+      - "Delete Fern Button"
+      - "Bad Heading"
+      - "Delete Cactus Button"
+  - activate: {label: "Delete Fern"}
+  - speech: "Delete Fern?"
+  - walk:
+      - "Delete Fern? Heading"
+      - "Its watering log goes too."
+      - "Keep Button"
+      - "Delete Button"
+  - activate: {label: "Keep"}
+  - activate: {label: "Delete Cactus"}
+  - current: "Delete Cactus Button"
+  - walk:
+      - "Delete Cactus? Heading"
+      - "Its watering log goes too."
+      - "Keep Button"
+      - "Delete Button"
+      - "Dialogs Heading"
+      - "Good Heading"
+      - "Delete Fern Button"
+      - "Bad Heading"
+      - "Delete Cactus Button"

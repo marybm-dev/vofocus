@@ -23,6 +23,7 @@ enum Scenario: String, CaseIterable, Identifiable {
     case patternsSort = "patterns-sort"
     case patternsValue = "patterns-value"
     case patternsHint = "patterns-hint"
+    case patternsAlert = "patterns-alert"
 
     var id: String { rawValue }
 
@@ -48,6 +49,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .patternsSort: "Patterns: Task Order"
         case .patternsValue: "Patterns: Values"
         case .patternsHint: "Patterns: Hints"
+        case .patternsAlert: "Patterns: Dialogs"
         }
     }
 
@@ -73,6 +75,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .patternsSort: "A row read in logical order with sort priority, and in visual order"
         case .patternsValue: "A custom checkbox with and without an accessibility value"
         case .patternsHint: "A button whose result isn't obvious, with and without a hint"
+        case .patternsAlert: "A custom dialog that keeps VoiceOver inside it, and one that doesn't"
         }
     }
 
@@ -99,6 +102,7 @@ enum Scenario: String, CaseIterable, Identifiable {
         case .patternsSort: PatternsSortView()
         case .patternsValue: PatternsValueView()
         case .patternsHint: PatternsHintView()
+        case .patternsAlert: PatternsAlertView()
         }
     }
 

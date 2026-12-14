@@ -14,3 +14,11 @@ steps:
       # Bold text and a tap gesture: the words alone, no Heading or Button.
       - "/^Cactus Care$/"
       - "/^Repot Cactus$/"
+  # The Headings rotor stops at the good title and skips the bold text: after "Bad"
+  # there's no further heading, so "Cactus Care" is never reached. VoiceOver says
+  # "Heading not found" there, or nothing (then swipe gives back "Bad Heading").
+  - rotor: Headings
+  - focus: {label: "Good", expect: "Good Heading"}
+  - swipe: {direction: down, expect: "Fern Care Heading"}
+  - swipe: {direction: down, expect: "Bad Heading"}
+  - swipe: {direction: down, expect: "/^(Bad Heading|Heading not found)$/"}

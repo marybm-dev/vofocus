@@ -36,7 +36,7 @@ In the steps below, `X.Y.Z` is the new version and `vX.Y.Z` its tag.
 
    For an end-to-end check, run the demo scenarios and the smoke test against the
    install: `cd /tmp && /tmp/vofocus-check/bin/vofocus demo` (on the Simulator:
-   `18 passed, 0 failed, 2 skipped`), and
+   `19 passed, 0 failed, 2 skipped`), and
    `VOFOCUS_MCP=/tmp/vofocus-check/bin/vofocus-mcp scripts/mcp_smoke.py`.
 
    Then measure chance failures: `scripts/flake.py 5` runs the smoke test five times
