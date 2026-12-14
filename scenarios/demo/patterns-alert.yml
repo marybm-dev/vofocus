@@ -20,7 +20,9 @@ steps:
       - "Delete Button"
   - activate: {label: "Keep"}
   - activate: {label: "Delete Cactus"}
-  - current: "Delete Cactus Button"
+  # Focus stays on the button behind the dialog. On a device, VoiceOver's last speech
+  # after the double tap is the label alone.
+  - current: "/^Delete Cactus( Button)?$/"
   - walk:
       - "Delete Cactus? Heading"
       - "Its watering log goes too."
