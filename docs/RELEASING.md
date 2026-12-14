@@ -8,6 +8,34 @@ macOS 27 or later download instead of building.
 
 In the steps below, `X.Y.Z` is the new version and `vX.Y.Z` its tag.
 
+## When to release
+
+A release takes about an hour of checks, plus the bottle and the tap, so don't release
+every change on its own. `main` stays releasable (CI runs on every push), and changes
+collect there until there's a reason to ship:
+
+- **Features** go out in a minor release when a useful batch is done, such as part of
+  a milestone, or every couple of weeks if anything changed.
+- **Fixes** go out in a patch release when the bug affects someone. Otherwise a fix
+  waits for the next minor release.
+- **A fix that can't wait while `main` has unreleased features:** branch from the last
+  tag (`git switch -c release/X.Y.x vX.Y.Z`), cherry-pick the fix, and release
+  `X.Y.Z+1` from that branch with the steps below. Then delete the branch; the fix is
+  already on `main`. This keeps fixes and features in separate releases without a
+  long-lived release branch.
+
+## Which checks a release needs
+
+Step 3 depends on what changed since the last release (`git log vX.Y.Z..main`):
+
+| Changed | Checks |
+|---|---|
+| Anything | The install from `/tmp`, the demo scenarios and the smoke test (about 15 minutes, unattended), then the bottle and brew checks of steps 5 and 6 |
+| The runner, the MCP server's or CLI's behavior, or recording | Also the five flake runs (about 45 minutes) |
+| Device code (installing, signing, broadcast, volume, device speech), or a minor release | Also the demo scenarios and the smoke test on an iPhone and an iPad, which need someone to unlock them |
+
+Docs, tool descriptions and demo screens alone need only the first row.
+
 ## Each release
 
 1. Set the version to `X.Y.Z` in every place it appears:
@@ -39,7 +67,8 @@ In the steps below, `X.Y.Z` is the new version and `vX.Y.Z` its tag.
    `19 passed, 0 failed, 2 skipped`), and
    `VOFOCUS_MCP=/tmp/vofocus-check/bin/vofocus-mcp scripts/mcp_smoke.py`.
 
-   Then measure chance failures: `scripts/flake.py 5` runs the smoke test five times
+   If [the table above](#which-checks-a-release-needs) calls for it, measure chance
+   failures: `scripts/flake.py 5` runs the smoke test five times
    (about 45 minutes on the Simulator) and counts each check's failures; on a device,
    set `VOFOCUS_DEVICE`. Compare with the known ones in
    [VOICEOVER-AUTOMATION.md](VOICEOVER-AUTOMATION.md#simulator-vs-device): a check
