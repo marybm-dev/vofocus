@@ -101,9 +101,21 @@ On the iOS 27.2 Simulator (December 2026, 5 runs), one check failed by chance:
 following `@AccessibilityFocusState` to the error. Every other check passed every run.
 Scenarios that check focus the app moves give themselves `retries` for this.
 
+On devices (iOS 27.2, December 2026), chance failures were rarer:
+
+- **iPhone 14 Pro:** none in 3 runs, plus one more run with audio over the cable.
+- **iPad mini:** in 6 runs, the Headings rotor's list once read every heading twice,
+  and once `vo_activate` neither moved focus nor pressed the button. Both passed in
+  every other run.
+
+A device run fails if something else takes the device over. Two iPhone runs failed
+during a phone call made from another device through the iPhone: activations did
+nothing and a walk started on the status bar. Turn on Do Not Disturb, and don't take
+calls on a test device or relay them through it, during a run. A notification banner
+gets read instead of the app.
+
 On iPad, the runner turns VoiceOver on at the Home Screen, because inside an app
-VoiceOver announces the port side and hides where it landed. Turn on Do Not Disturb on
-test devices: a notification banner gets read instead of the app.
+VoiceOver announces the port side and hides where it landed.
 
 ## Device volume
 
