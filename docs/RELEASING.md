@@ -67,7 +67,8 @@ Docs, tool descriptions and demo screens alone need only the first row.
    `19 passed, 0 failed, 2 skipped`), and
    `VOFOCUS_MCP=/tmp/vofocus-check/bin/vofocus-mcp scripts/mcp_smoke.py`. Run the smoke
    test once more with `VOFOCUS_RECORDING=1`: only then does it check the screen
-   recording and what was heard, VoiceOver's sounds included.
+   recording and what was heard (it lists the sounds it found, without failing on
+   them).
 
    If [the table above](#which-checks-a-release-needs) calls for it, measure chance
    failures: `scripts/flake.py 5` runs the smoke test five times

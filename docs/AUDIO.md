@@ -141,8 +141,9 @@ On a self-hosted Mac runner, run VOFocus once by hand from the same user and app
 - Hearing VoiceOver needs macOS 26 or later, for Apple's SpeechAnalyzer. On an older
   macOS, a screen recording with sound has no report of what was heard, and the rest
   of VOFocus works as usual.
-- Sounds that overlap speech can be missed, such as the boundary sound while
-  VoiceOver is still reading. Watch the video to see where focus went. On a device,
+- VoiceOver's sounds are found only sometimes: a sound that overlaps speech, such as
+  the boundary sound while VoiceOver is still reading, is missed, and a short run
+  can report none. Watch the video to see where focus went. On a device,
   VoiceOver also often reads the element at the end again instead of playing the
   boundary sound.
 - Every launch starts with "VoiceOver off. VoiceOver on.": the runner turns VoiceOver
