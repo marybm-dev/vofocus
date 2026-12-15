@@ -227,6 +227,16 @@ def main():
                   captions and "-->" in pathlib.Path(captions.group(1).strip()).read_text(), text)
             check("and what was heard after each call",
                   "Heard" in text and re.search(r"heard \".*(static|order|one|two|three)", text, re.I) is not None, text)
+            # Each move's speech under that move, not the one before (#21). The
+            # transcriber can drop or mishear a word, so: every number heard under a
+            # move is that move's own, and at least two of the three moves have theirs.
+            numbers = {"one": 0, "two": 1, "2": 1, "to": 1, "too": 1, "three": 2}
+            moves = [re.findall(r"[a-z0-9]+", line.lower())
+                     for line in re.findall(r'vo_move next: heard (nothing|"[^"]*")', text)]
+            heard = [[numbers[word] for word in words if word in numbers] for words in moves]
+            check("each move's speech is under that move",
+                  len(moves) == 3 and all(n == i for i, found in enumerate(heard) for n in found)
+                  and sum(i in found for i, found in enumerate(heard)) >= 2, text)
             if video:
                 shutil.rmtree(pathlib.Path(video.group(1)).parent, ignore_errors=True)
 

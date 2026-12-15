@@ -127,6 +127,11 @@ For each scenario, in the folder (with `--video --video-sound`, beside the video
   Among equally good matches, each word goes to the step that started most recently
   before it; speech can't belong to a step that started after it began, except steps
   that only wait for speech (`speech`, `vo_speech`).
+- **When each word is heard** comes from the recording, not only the transcriber. The
+  transcriber leaves no gaps between words, so a word after a pause seems to start in
+  the silence before it, up to most of a second early: it would go to the step
+  before, and speech with a pause in it would seem continuous. Each word is trimmed
+  to the sound within it, in 10 ms steps.
 - **Sounds** go by time: VoiceOver plays them as soon as it acts, 0.1–0.2 s after a step.
 - **"Heard speech that wasn't transcribed"** means the recording was loud enough for
   speech during the step but the transcriber returned no words, which happens with

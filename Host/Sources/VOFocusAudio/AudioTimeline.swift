@@ -225,6 +225,23 @@ public enum AudioTimeline {
         return (ordered, matched)
     }
 
+    /// `words` trimmed to when they're heard (`loud`: where anything is audible, from
+    /// `SoundDetector.loudStretches`). Speech recognition leaves no gaps between words:
+    /// each starts where the one before ended, so a word after a pause seems to start
+    /// in the silence before it, sometimes most of a second early. Then a word said
+    /// right after a step seems to start before it and goes to the step before, and
+    /// speech separated by a pause seems continuous (#21). Each word is trimmed to the
+    /// sound within it; a word with no sound within it is left as it is.
+    public static func trimmedToSound(_ words: [HeardWord], loud: [ClosedRange<Double>]) -> [HeardWord] {
+        guard !loud.isEmpty else { return words }
+        return words.map { word in
+            let heard = loud.filter { $0.upperBound > word.start && $0.lowerBound < word.end }
+            guard let first = heard.first, let last = heard.last else { return word }
+            let start = max(word.start, first.lowerBound)
+            return HeardWord(start: start, end: max(start, min(word.end, last.upperBound)), text: word.text)
+        }
+    }
+
     /// Lowercased words without punctuation, with numbers spelled out the way speech
     /// recognition writes them ("2" → "two").
     static func normalizedWords(_ text: String) -> [String] {

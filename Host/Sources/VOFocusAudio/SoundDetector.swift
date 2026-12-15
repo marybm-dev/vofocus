@@ -163,6 +163,28 @@ public struct SoundDetector: Sendable {
         return stretches.filter { $0.upperBound - $0.lowerBound >= 0.15 }
     }
 
+    /// Where anything is audible, speech or sounds, in 10 ms frames; gaps under 50 ms
+    /// are bridged. Finer than `audibleStretches`, for correcting when words start
+    /// (see `AudioTimeline.trimmedToSound`).
+    public static func loudStretches(in recording: URL) throws -> [ClosedRange<Double>] {
+        let samples = try load(recording)
+        let frame = Int(sampleRate * 0.01)
+        var stretches: [ClosedRange<Double>] = []
+        var index = 0
+        while index + frame <= samples.count {
+            let rms = sqrt(vDSP.meanSquare(samples[index..<index + frame]))
+            let time = Double(index) / sampleRate
+            index += frame
+            guard rms > 0.01 else { continue }
+            if let last = stretches.last, time - last.upperBound <= 0.05 {
+                stretches[stretches.count - 1] = last.lowerBound...(time + 0.01)
+            } else {
+                stretches.append(time...(time + 0.01))
+            }
+        }
+        return stretches
+    }
+
     /// Reads an audio file as mono samples at `sampleRate`.
     static func load(_ url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)

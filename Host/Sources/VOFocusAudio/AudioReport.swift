@@ -114,6 +114,9 @@ public enum AudioAnalysis {
         var audible: [ClosedRange<Double>] = []
         if let file = recording.speech {
             do { words = try await Transcription.words(in: file) } catch { notes.append("Transcription failed: \(error)") }
+            if let loud = try? SoundDetector.loudStretches(in: file) {
+                words = AudioTimeline.trimmedToSound(words, loud: loud)
+            }
             audible = (try? SoundDetector.audibleStretches(in: file, excluding: sounds)) ?? []
         }
         if recording.speech != nil, words.isEmpty, sounds.isEmpty, audible.isEmpty, events.count > 1 {

@@ -88,6 +88,39 @@ struct AudioTimelineTests {
         #expect(steps.map(\.heard) == ["Traits, heading.", ""])
     }
 
+    @Test func wordsAreTrimmedToTheirSound() {
+        // Words follow each other without gaps, so "Two" seems to start in the silence
+        // after "button.", 0.77 s before it's heard (#21).
+        let heard = words([(4.92, 6.06, "button."), (6.06, 7.14, "Two"), (7.14, 8.22, "button."), (20.0, 20.3, "Odd")])
+        let loud: [ClosedRange<Double>] = [4.66...5.02, 6.83...7.16, 7.44...7.56, 20.4...20.9]
+        let moved = AudioTimeline.trimmedToSound(heard, loud: loud)
+        // Nothing is heard during "Odd", so it stays.
+        #expect(moved.map(\.start) == [4.92, 6.83, 7.14, 20.0])
+        #expect(moved.map(\.end) == [5.02, 7.14, 7.56, 20.3])
+    }
+
+    @Test func speechTranscribedJustBeforeItsStepGoesToThatStep() {
+        // Settings on the Simulator (#21): the transcriber put "Action" at 13.26, but the
+        // step started at 13.28 and the sound only at 13.32, so it went to the step before.
+        let windows = [StepWindow(label: "focus General", start: 3.04, expected: "General Button"),
+                       StepWindow(label: "next", start: 10.70, expected: "Accessibility Button"),
+                       StepWindow(label: "next", start: 13.28, expected: "Action Button Button"),
+                       StepWindow(label: "previous", start: 15.82, expected: "Accessibility Button")]
+        let heard = words([(3.72, 4.2, "General"), (4.26, 4.7, "button."),
+                           (10.74, 11.6, "Accessibility"), (11.64, 12.1, "button."),
+                           (13.26, 13.7, "Action"), (13.74, 14.3, "button,"), (14.34, 14.8, "button."),
+                           (15.78, 16.6, "Accessibility,"), (16.68, 17.1, "button.")])
+        let loud: [ClosedRange<Double>] = [3.70...4.75, 10.79...12.15, 13.32...14.85, 15.86...17.15]
+        let before = AudioTimeline.steps(windows, words: heard, sounds: [], end: 18.4)
+        // Uncorrected, each step's speech goes to the step before (the bug).
+        #expect(before.map(\.heard) == ["General button.", "Accessibility button. Action button, button.",
+                                        "Accessibility, button.", ""])
+        let steps = AudioTimeline.steps(windows, words: AudioTimeline.trimmedToSound(heard, loud: loud),
+                                        sounds: [], end: 18.4)
+        #expect(steps.map(\.heard) == ["General button.", "Accessibility button.", "Action button, button.",
+                                       "Accessibility, button."])
+    }
+
     @Test func speechGoesToTheMostRecentStepThatReportedIt() {
         // A walk and a later focus both reported "Save Button".
         let windows = [StepWindow(label: "walk", start: 0, expected: "Edit Profile Heading Save Button Cancel Button"),
