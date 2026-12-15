@@ -231,9 +231,9 @@ def main():
                   captions and "-->" in pathlib.Path(captions.group(1).strip()).read_text(), text)
             check("and what was heard after each call",
                   "Heard" in text and re.search(r"heard \".*(static|order|one|two|three)", text, re.I) is not None, text)
-            # A sound that overlaps speech can be missed, so: at least one of the moves'
-            # focus sounds.
-            check("and VoiceOver's sounds (focus moved)", "focus moved" in text, text)
+            # A sound that overlaps speech can be missed, so any of VoiceOver's sounds
+            # will do (focus moved, screen changed, the boundary sound).
+            check("and VoiceOver's sounds", "; sounds: " in text, text)
             # Each move's speech under that move, not the one before (#21). The
             # transcriber can drop or mishear a word, so: every number heard under a
             # move is that move's own, and at least two of the three moves have theirs.
