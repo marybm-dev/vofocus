@@ -68,9 +68,9 @@ tools' names, parameters and result fields are an interface. On this page that m
 - **Not stable:** the wording of `note`, error messages and every text result apart from
   the parts above. Read them; don't match on them.
 
-Until 1.0 a minor release may still change the stable parts, and its release notes say
-how. From 1.0 a minor release only adds to them, such as a new optional field, so ignore
-fields you don't know. The same applies to the opt-in tools (`screenshot`, `record_start`,
+A minor release only adds to the stable parts, such as a new optional field, so ignore
+fields you don't know. A change or removal is announced as deprecated first and happens
+in the next major release. The same applies to the opt-in tools (`screenshot`, `record_start`,
 `record_stop`), whose results are text.
 
 ## Session

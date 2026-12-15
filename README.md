@@ -377,9 +377,8 @@ VOFocus follows [semantic versioning](https://semver.org). These are its interfa
 - the runner's [HTTP API](docs/RUNNER-API.md);
 - the `VOFOCUS_*` settings.
 
-Until 1.0, a minor release (0.x.0) may change them, and its release notes say how. From
-1.0, a minor release only adds to them: a change or removal is announced as deprecated
-in a minor release first and happens in the next major release. The wording of messages
+A minor or patch release only adds to them: a change or removal is announced as
+deprecated in a minor release first and happens in the next major release. The wording of messages
 and notes, log output, the build folder's layout and the demo app aren't interfaces and
 can change in any release.
 
