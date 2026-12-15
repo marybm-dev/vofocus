@@ -100,9 +100,10 @@ For each scenario, beside the video:
 - **"Heard speech that wasn't transcribed"** means the recording was loud enough for
   speech during the step but the transcriber returned no words, which happens with
   short isolated words ("Undo"). Listen to the recording.
-- **Speech and sounds arrive mixed** in the sound track. On a device, sounds are
-  matched against the files of the installed Simulator runtime with the device's iOS
-  version (or the newest), and still match at 0.97–1.00 when they don't overlap speech.
+- **Speech and sounds arrive mixed** in the sound track, on the Simulator and on a
+  device. Sounds are matched against the Simulator runtime's sound files (for a
+  device, the runtime with its iOS version, or the newest), and match at 0.97–1.00
+  when they don't overlap speech.
 - **"But the recording heard …"** follows a failed `speech` step when the recording
   has the expected words around that step. The runner sees speech only through
   `currentSpeech()`, which is the last utterance VoiceOver *queued*, not the one it's
@@ -140,8 +141,10 @@ On a self-hosted Mac runner, run VOFocus once by hand from the same user and app
 - Hearing VoiceOver needs macOS 26 or later, for Apple's SpeechAnalyzer. On an older
   macOS, a screen recording with sound has no report of what was heard, and the rest
   of VOFocus works as usual.
-- On a device, sounds that overlap speech can be missed, and VoiceOver often reads
-  the element at the end again instead of playing the boundary sound.
+- Sounds that overlap speech can be missed, such as the boundary sound while
+  VoiceOver is still reading. Watch the video to see where focus went. On a device,
+  VoiceOver also often reads the element at the end again instead of playing the
+  boundary sound.
 - Every launch starts with "VoiceOver off. VoiceOver on.": the runner turns VoiceOver
   on for each launch.
 - A `walk` first moves back to the first element, so its recording has that pass
