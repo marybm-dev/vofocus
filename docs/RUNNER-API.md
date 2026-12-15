@@ -75,11 +75,11 @@ curl -H "$AUTH" 'localhost:8740/vo/current?contains=Saved%20successfully&timeout
 | `POST /session` | Launch or relaunch an app: `bundleId`, `arguments`, `environment`, `voiceOver` (default true). If VoiceOver doesn't announce the app, the session still starts and `note` says the landing is unknown |
 | `POST /app/terminate` | Close an app: `{"bundleId":…}`. `wasRunning` says whether it was open |
 | `POST /vo/next`, `/vo/previous`, `/vo/in`, `/vo/out` | Move VoiceOver, like a swipe; returns the speech |
-| `POST /vo/walk` | The whole focus order: `{"from":"start"\|"current","direction":"next"\|"previous","max":50}` |
+| `POST /vo/walk` | The whole focus order: `{"from":"start"\|"current","direction":"next"\|"previous","max":50,"until":…}`; `until` stops at the first stop whose speech contains it, and raises the default `max` to 150 |
 | `GET /vo/current` | VoiceOver's last speech; `?contains=…&timeout=…` waits for it, e.g. after programmatic focus |
 | `POST /vo/focus` | Move VoiceOver to an element (a single tap with VoiceOver on) |
 | `POST /vo/activate` | Activate the focused element (VoiceOver double tap), or `{"element":…}` |
-| `POST /vo/rotor` | `{"item":"Containers"}`: turns the rotor until VoiceOver says that setting |
+| `POST /vo/rotor` | `{"item":"Containers"}`: turns the rotor until VoiceOver says that setting. With `"list":true` it also returns `items`, every element the setting moves between, in order |
 | `GET`, `POST /settings/navigationStyle` | Reads VoiceOver's Navigation Style, or sets it: `{"style":"flat"\|"grouped"}`. Drives the Settings app with VoiceOver off, so it ends the session |
 | `GET`, `POST /settings/captionPanel` | Reads whether VoiceOver's Caption Panel is on, or sets it: `{"on":true}`. Drives the Settings app with VoiceOver off, so it ends the session |
 | `POST /broadcast/start`, `/broadcast/stop` | On a device whose runner has the broadcast extension: start recording the screen (presses Start Sharing on iOS's sheet; returns when the app under test was back in front, and the extension's bundle ID), or stop it |

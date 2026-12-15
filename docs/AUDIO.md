@@ -9,8 +9,8 @@ The sound comes from a **screen recording with sound**: `vofocus run --video <fo
 The MP4's sound track is copied to a WAV (`<scenario>.wav`) and analyzed on the Mac. A
 device's screen recording comes from the broadcast extension (ReplayKit), over a cable
 or Wi-Fi, and has VoiceOver's speech and sounds, such as focus moves and screen
-changes. (On iOS 27.2 devices VoiceOver usually doesn't play the boundary "bonk": it
-reads the element at the end again.)
+changes. (On iOS 27.2 devices VoiceOver often reads the element at the end again
+instead of playing the boundary "bonk".)
 
 1.0 removed the audio-only recording (`vofocus run --audio`, and the `audio_start` and
 `audio_report` tools), deprecated in 0.13.0, along with the camera permission it
@@ -126,8 +126,8 @@ Tried on GitHub's hosted `xcode-27` runners (November 2026) with the workflow's
   was tried: the system database accepted it, but the user database, where this
   permission applies, couldn't be changed. The workflow no longer tries.
 - **Speed:** starting and stopping a recording blocks for minutes, apparently waiting
-  on that prompt. VOFocus now stops recording for the rest of the run when starting
-  takes over 20 seconds, and notes when a recording is silent.
+  on that prompt. When starting with sound takes over 20 seconds, VOFocus records the
+  rest of the run's videos without sound, and notes when a recording is silent.
 - **Transcription:** on-device transcription reports that it doesn't support en-US on
   those machines, so there'd be no speech even with the permission. The sounds would
   still be found.
@@ -140,9 +140,8 @@ On a self-hosted Mac runner, run VOFocus once by hand from the same user and app
 - Hearing VoiceOver needs macOS 26 or later, for Apple's SpeechAnalyzer. On an older
   macOS, a screen recording with sound has no report of what was heard, and the rest
   of VOFocus works as usual.
-- On a device, sounds that overlap speech can be missed, and on some screens moving
-  back from the first element repeats it instead of playing the boundary sound
-  (others do play it).
+- On a device, sounds that overlap speech can be missed, and VoiceOver often reads
+  the element at the end again instead of playing the boundary sound.
 - Every launch starts with "VoiceOver off. VoiceOver on.": the runner turns VoiceOver
   on for each launch.
 - A `walk` first moves back to the first element, so its recording has that pass

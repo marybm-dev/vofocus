@@ -29,7 +29,7 @@ words VoiceOver meant to say, which can differ from what it actually played. The
 
 ### Speech cut off on a device
 
-On a device, the speech VoiceOver reports stops at 64 characters. When a JSON result's
+On a device, the speech VoiceOver reports can stop at 64 characters. When a JSON result's
 `utterance`, `heard`, `stops` or `items` has a string exactly that long, the server adds
 a field:
 

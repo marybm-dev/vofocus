@@ -158,9 +158,10 @@ screen. See [Screenshots and screen recordings](../README.md#screenshots-and-scr
   says "Actions available" and list the actions with VoiceOver's swipe down.
 - **Speech as text.** The runner reads VoiceOver's speech as text, and only the last
   thing VoiceOver queued; on a device it can stop at 64 characters. Recording with sound
-  hears everything VoiceOver said, and VoiceOver's sounds, such as focus moves, on the
-  Simulator and on a device. (On iOS 27.2 devices VoiceOver usually doesn't play the
-  boundary "bonk": it reads the element at the end again.)
+  hears what VoiceOver actually played, speech and sounds such as focus moves, on the
+  Simulator and on a device, within [its limits](AUDIO.md#limits). (On iOS 27.2 devices
+  VoiceOver often reads the element at the end again instead of playing the boundary
+  "bonk".)
 - **macOS only.** The runner needs Xcode, so CI needs macOS runners.
 
 ## Terms

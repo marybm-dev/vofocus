@@ -3,7 +3,7 @@
 <p align="center"><img src="docs/brand/banner-1280x640.png" alt="VOFocus: real VoiceOver focus order, verified by agents and CI" width="720"></p>
 
 VOFocus lets an agent or a CI job check what real VoiceOver does in an iOS app, on a
-Simulator or a device. **Status: early.**
+Simulator or a device.
 
 A test runner on the device or Simulator drives VoiceOver through Apple's
 `XCUIVoiceOverService`. The `vofocus` CLI and the `vofocus-mcp` server on your Mac send
@@ -362,7 +362,7 @@ or with `--device <UDID>`. It prints each utterance with a `VOSPIKE` prefix and 
 
 Nothing from VOFocus goes into the app under test. The runner is a separate UI-test
 bundle that uses only Apple frameworks (XCTest, UIKit, Network and Synchronization, plus
-AVFoundation and ReplayKit on a device), as does the broadcast extension (ReplayKit and
+AVFoundation, ReplayKit and MediaPlayer on a device), as does the broadcast extension (ReplayKit and
 AVFoundation). The Mac tools in `Host/` use one dependency,
 [Yams](https://github.com/jpsim/Yams) (MIT), for parsing scenarios.
 
