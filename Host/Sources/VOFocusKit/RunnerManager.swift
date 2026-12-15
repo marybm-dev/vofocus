@@ -91,7 +91,7 @@ public actor RunnerManager {
                 (reason == .busy
                     ? "A runner is already running on \(target), port \(port), and is busy with a request. "
                     : "A runner is already running on \(target), port \(port), but it doesn't accept this token: another VOFocus (a terminal, an MCP server, another agent) started it. ")
-                + "Starting another would stop it. Stop that one where it was started, wait for it to finish, or use a different port (--port or VOFOCUS_PORT)."
+                + "Starting another would stop it. Stop that one where it was started, wait for it to finish, or use a different port (--port, or VOFOCUS_PORT for the MCP server)."
             }
         }
     }

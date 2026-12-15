@@ -99,6 +99,11 @@ also missed a real bug: an announcement posted while VoiceOver activates a butto
 off on a device by VoiceOver's own speech for the button. **Use the Simulator for order
 and speech checks; confirm focus and announcement checks on a device.**
 
+An image whose only label comes from its asset name, such as SwiftUI's `Image("Vine")`,
+is read as "Vine Image" on the Simulator. On an iPhone (iOS 27.2), VoiceOver described
+the picture instead. A check of what such an image says can pass on one and fail on the
+other; give the image a real label, or accept either in the scenario.
+
 `scripts/flake.py` runs the smoke test several times and counts each check's failures.
 On the iOS 27.2 Simulator (December 2026, 5 runs), one check failed by chance:
 `swiftui-error`, in 2 of 5 runs, where VoiceOver stayed on the Submit button instead of
