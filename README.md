@@ -386,9 +386,11 @@ can change in any release.
 
 Each release is tested on the Simulator and at least one device, with the iOS and Xcode
 versions in [Requirements](#requirements). VOFocus hasn't been tested on iPhone Duo yet,
-so whether it works there is unknown. Support for a new major iOS or Xcode version
-comes in a minor release; dropping an old one is announced in the release notes of the
-release before.
+so whether it works there is unknown. Nor has a device run been signed with a free Apple
+account's personal team: `vofocus setup` offers one, but whether the runner and its
+broadcast extension sign and install with it is unknown. Support for a new major iOS or
+Xcode version comes in a minor release; dropping an old one is announced in the release
+notes of the release before.
 
 ## Contributing
 

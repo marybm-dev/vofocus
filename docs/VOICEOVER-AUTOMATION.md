@@ -121,6 +121,10 @@ gets read instead of the app.
 On iPad, the runner turns VoiceOver on at the Home Screen, because inside an app
 VoiceOver announces the port side and hides where it landed.
 
+On an iPad mini (iPadOS 27.2), iOS draws the "Automation Running" notice turned 90° from
+the screen, in every orientation. It does this for any UI test, not just VOFocus's
+runner, and it doesn't affect the run.
+
 ## Device volume
 
 On a device, `runner_start` and `vofocus run` turn the volume down to 25% if it's
@@ -137,6 +141,6 @@ Simulator, which plays through the Mac, it does nothing.
 - An iPad held upside down swaps its volume buttons (an iPad mini on iPadOS 27.2; in
   both landscape orientations it didn't). A press that moves the volume the wrong way
   tells VOFocus to use the other button, and it remembers that for the orientation
-  until the runner stops.
+  until the runner stops. Lying flat counts as an orientation of its own.
 
 See [SECURITY-MODEL.md](SECURITY-MODEL.md) for what the runner reads and logs.
