@@ -282,6 +282,9 @@ what was heard: speech cut off or never audible, and VoiceOver's sounds. See
 - **On a device, speech can stop at 64 characters.** The MCP server marks it
   (`speechCutOff`), and `ui_tree` has the full label.
 - **Focus the app moves is flaky on the Simulator.** Confirm it on a device.
+- **Elements read the same way** are told apart by looking at VoiceOver's cursor on
+  screen, which can't settle every case
+  ([details](docs/VOICEOVER-AUTOMATION.md#which-element-voiceover-is-on)).
 - **macOS only.** The runner needs Xcode.
 - **Only what VoiceOver perceives:** contrast, target size, clipped text and the like
   need other checks ([what VoiceOver can't tell apart](#what-voiceover-cant-tell-apart)).

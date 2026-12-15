@@ -59,8 +59,12 @@ and use.
     so; give the element to be sure.
   - **The screen is read only then,** kept in memory and never sent
     ([SECURITY-MODEL.md](SECURITY-MODEL.md)).
-- **Not covered:** `vo_focus` on an element that's off screen can land on another
-  element with a similar label.
+- **Known limits,** since only something inside the app could say which element
+  VoiceOver is on:
+  - With only two elements read the same way, activating without naming one can't
+    tell which is VoiceOver's (above).
+  - `vo_focus` on an element that's off screen can land on another element with a
+    similar label. Name it by `identifier`, or check `vo_speech` afterwards.
 
 ## Containers and the rotor
 
