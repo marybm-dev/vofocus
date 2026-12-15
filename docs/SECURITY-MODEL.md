@@ -323,8 +323,9 @@ The smallest setup to start with:
 
 - **Simulator only:** no device signing, no device permissions, and the runner on
   loopback only.
-- **Sound off:** it's opt-in (`--video-sound`, or a recording through the MCP server on
-  the Simulator). Without it, VOFocus needs no macOS privacy permission.
+- **Sound off:** it's opt-in (`--video-sound`, or a recording through the MCP server).
+  Only a Simulator recording's sound needs a macOS privacy permission (system audio
+  recording); without it, VOFocus needs none.
 - **Screen recording off:** leave `VOFOCUS_RECORDING` unset, and the MCP server offers
   no recording tools and puts no broadcast extension on a device. A device management
   profile that forbids screen recording also stops device recordings: VOFocus then

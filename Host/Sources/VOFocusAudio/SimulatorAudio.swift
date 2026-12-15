@@ -123,11 +123,6 @@ public struct AudioRecording: Sendable {
         self.notes = notes
         self.silentHint = silentHint
     }
-
-    public func adding(note: String) -> AudioRecording {
-        AudioRecording(started: started, stopped: stopped, folder: folder, speech: speech, sounds: sounds, notes: notes + [note],
-                       silentHint: silentHint)
-    }
 }
 
 /// Records VoiceOver while a test runs (SimulatorAudioRecorder, for a screen recording's sound).

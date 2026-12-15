@@ -108,6 +108,9 @@ struct Options {
                 name = String(argument[..<equals])
                 inlineValue = String(argument[argument.index(after: equals)...])
             }
+            if name == "--audio" {
+                throw UsageError("--audio was removed in 1.0: use --video <folder> --video-sound, which reports what was heard")
+            }
             guard allowed.contains(name) else { throw UsageError("unknown option \(name)") }
             if flags.contains(name) {
                 if name == "--keep-runner" { options.keepRunner = true }

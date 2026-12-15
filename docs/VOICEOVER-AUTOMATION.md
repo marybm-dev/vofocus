@@ -112,7 +112,7 @@ Scenarios that check focus the app moves give themselves `retries` for this.
 
 On devices (iOS 27.2, December 2026), chance failures were rarer:
 
-- **iPhone 14 Pro:** none in 3 runs, plus one more run with audio over the cable.
+- **iPhone 14 Pro:** none in 4 runs.
 - **iPad mini:** in 6 runs, the Headings rotor's list once read every heading twice,
   and once `vo_activate` neither moved focus nor pressed the button. Both passed in
   every other run.

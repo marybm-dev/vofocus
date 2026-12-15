@@ -9,8 +9,8 @@ The sound comes from a **screen recording with sound**: `vofocus run --video <fo
 The MP4's sound track is copied to a WAV (`<scenario>.wav`) and analyzed on the Mac. A
 device's screen recording comes from the broadcast extension (ReplayKit), over a cable
 or Wi-Fi, and has VoiceOver's speech and sounds, such as focus moves and screen
-changes. (On iOS 27.2 devices VoiceOver doesn't play the boundary "bonk": it reads the
-last element again.)
+changes. (On iOS 27.2 devices VoiceOver usually doesn't play the boundary "bonk": it
+reads the element at the end again.)
 
 1.0 removed the audio-only recording (`vofocus run --audio`, and the `audio_start` and
 `audio_report` tools), deprecated in 0.13.0, along with the camera permission it
@@ -146,7 +146,8 @@ On a self-hosted Mac runner, run VOFocus once by hand from the same user and app
 - Every launch starts with "VoiceOver off. VoiceOver on.": the runner turns VoiceOver
   on for each launch.
 - A `walk` first moves back to the first element, so its recording has that pass
-  (in reverse order, ending with the boundary sound) before the walk itself.
+  (in reverse order, ending with the boundary sound on the Simulator) before the walk
+  itself.
 - Unusual names are often misheard, and differently from run to run.
   Giving the transcriber the runner's reported speech as context helped little in
   testing, and would bias the recording toward what the runner already saw, so it

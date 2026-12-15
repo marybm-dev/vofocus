@@ -121,7 +121,7 @@ def main():
         tools = [t["name"] for t in client.request("tools/list")["tools"]]
         shots = os.environ.get("VOFOCUS_SCREENSHOTS") == "1"
         recording = os.environ.get("VOFOCUS_RECORDING") == "1"
-        expected = 20 + (1 if shots else 0) + (2 if recording else 0)
+        expected = 18 + (1 if shots else 0) + (2 if recording else 0)
         check(f"lists {expected} tools", len(tools) == expected, tools)
 
         print("== Runner")
@@ -218,7 +218,9 @@ def main():
             check("record_start", not is_error and text.startswith("Recording"), text)
             tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "static"])
             # Moving back from the first element: the Simulator plays the boundary sound;
-            # on a device (iOS 27.2) VoiceOver reads the element again.
+            # on a device (iOS 27.2) VoiceOver reads the element again. Let the launch
+            # speech finish first, so the sound isn't lost under it.
+            time.sleep(1.5)
             client.tool("vo_move", direction="previous")
             for _ in range(3):
                 client.tool("vo_move", direction="next")
@@ -230,8 +232,11 @@ def main():
                   captions and "-->" in pathlib.Path(captions.group(1).strip()).read_text(), text)
             check("and what was heard after each call",
                   "Heard" in text and re.search(r"heard \".*(static|order|one|two|three)", text, re.I) is not None, text)
-            if not DEVICE:
-                check("and VoiceOver's sounds (the boundary sound)", "boundary" in text, text)
+            if DEVICE:
+                check("and VoiceOver's sounds (focus moved)", "focus moved" in text, text)
+            else:
+                check("and VoiceOver's sounds (the boundary sound, under vo_move previous)",
+                      re.search(r"vo_move previous:[^\n]*boundary", text) is not None, text)
             # Each move's speech under that move, not the one before (#21). The
             # transcriber can drop or mishear a word, so: every number heard under a
             # move is that move's own, and at least two of the three moves have theirs.
