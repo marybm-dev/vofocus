@@ -31,7 +31,7 @@ struct VideoCapture {
             note(ScreenRecorder.deviceNotice)
             var capture = VideoCapture(folder: folder, source: .device(device, runner: runner), sound: sound)
             if sound, #available(macOS 26, *),
-               let sounds = try? await SimulatorAudioSource.soundsFolder(iOSVersion: await DeviceAudioRecorder.iOSVersion(device)) {
+               let sounds = try? await SimulatorAudioSource.soundsFolder(device: device) {
                 capture.detector = try? SoundDetector(soundsFolder: sounds)
             }
             return capture
@@ -47,18 +47,35 @@ struct VideoCapture {
     }
 
     /// With sound, what was actually heard at each step: the video's sound track,
-    /// transcribed and lined up with the steps: the same report `--audio` gives. Saved as
+    /// transcribed and lined up with the steps. Saved as
     /// `<scenario>.json` (and the sound as `<scenario>.wav`) beside the video.
     func heard(_ scenario: Scenario, _ result: ScenarioResult, _ recording: ScreenRecording) async -> (any Sendable)? {
         guard #available(macOS 26, *), sound else { return nil }
         let fromDevice = if case .device = source { true } else { false }
         guard let report = await AudioAnalysis.analyze(
-            recording, events: AudioCapture.events(result), detector: detector as? SoundDetector, title: scenario.name,
+            recording, events: Self.events(result), detector: detector as? SoundDetector, title: scenario.name,
             fromDevice: fromDevice) else { return nil }
         let name = scenario.file?.deletingPathExtension().lastPathComponent ?? "scenario"
         let json = folder.appending(path: "\(name).json")
         do { try report.write(to: json) } catch { note("Couldn't write \(json.path): \(error)") }
         return report
+    }
+
+    /// The launch, then each step. Launching speaks where VoiceOver lands, which the
+    /// landing step reports.
+    static func events(_ result: ScenarioResult) -> [AudioEvent] {
+        var steps = result.steps
+        let landing = steps.first.flatMap { if case .landing = $0.step { return $0 } else { return nil } }
+        if landing != nil { steps.removeFirst() }
+        var events = [AudioEvent(label: landing == nil ? "launch" : "landing", started: result.started ?? Date(),
+                                 reportedSpeech: landing?.observed?.first)]
+        for step in steps {
+            guard let started = step.started else { continue }
+            let listensOnly = switch step.step { case .speech, .current: true; default: false }
+            events.append(AudioEvent(label: step.step.summary, started: started, reportedSpeech: step.reportedSpeech,
+                                     listensOnly: listensOnly))
+        }
+        return events
     }
 
     /// Runs `body` while recording, then saves the video and captions.

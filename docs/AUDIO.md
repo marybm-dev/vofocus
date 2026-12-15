@@ -4,21 +4,19 @@ The runner reports what VoiceOver *meant* to say; a recording shows what it actu
 said and played. [The README](../README.md) says how to turn this on. This page adds example output,
 privacy details, what's saved, how the analysis works, and its limits.
 
-There are two sources of sound:
+The sound comes from a **screen recording with sound**: `vofocus run --video <folder>
+--video-sound`, or `record_start` and `record_stop` for agents (`VOFOCUS_RECORDING=1`).
+The MP4's sound track is copied to a WAV (`<scenario>.wav`) and analyzed on the Mac. A
+device's screen recording comes from the broadcast extension (ReplayKit), over a cable
+or Wi-Fi, and has VoiceOver's speech and sounds, such as focus moves and screen
+changes. (On iOS 27.2 devices VoiceOver doesn't play the boundary "bonk": it reads the
+last element again.)
 
-- **A screen recording with sound:** `vofocus run --video <folder> --video-sound`, or
-  `record_start` and `record_stop` for agents (`VOFOCUS_RECORDING=1`). The MP4's sound
-  track is copied to a WAV (`<scenario>.wav`) and analyzed on the Mac.
-- **An audio recording, without video (deprecated):** `vofocus run --audio <folder>`,
-  or the `audio_start` and `audio_report` tools. They're deprecated in 0.13.0 and go
-  away in 1.0, with the camera permission they need
-  ([#15](https://github.com/marybm-dev/vofocus/issues/15)): use a screen recording
-  instead. On a device, an audio recording needs a cable and not every device sends
-  its audio, while a screen recording got VoiceOver's speech on every device tried,
-  over a cable or Wi-Fi. A device's screen recording comes from the broadcast
-  extension (ReplayKit) and has VoiceOver's sounds too, such as focus moves and screen
-  changes. (On iOS 27.2 devices VoiceOver doesn't play the boundary "bonk": it reads
-  the last element again.)
+1.0 removed the audio-only recording (`vofocus run --audio`, and the `audio_start` and
+`audio_report` tools), deprecated in 0.13.0, along with the camera permission it
+needed ([#15](https://github.com/marybm-dev/vofocus/issues/15)). It recorded a device
+over USB only, and not every device sent its audio; a screen recording got VoiceOver's
+speech on every device tried.
 
 A scenario run with sound prints what was heard under each step:
 
@@ -67,57 +65,23 @@ travels.
 
 ### Device
 
-A **screen recording's** sound comes from the broadcast extension: the sound every app
+A screen recording's sound comes from the broadcast extension: the sound every app
 plays, VoiceOver included, whatever the volume. Never the microphone. It works over the
 cable or Wi-Fi, needs no macOS permission, and has VoiceOver's speech and sounds. Turn
-on Do Not Disturb.
-
-An **audio recording** (`--audio`, `audio_start`; deprecated, and removed in 1.0) on a
-device:
-
-- **Records the device's own output over USB,** the way QuickTime records a connected device.
-  Never the device's microphone or the Mac's.
-- **Records everything the device plays,** notifications and other apps included. So
-  VOFocus asks you to turn on Do Not Disturb: `--audio` prints it, and `audio_start`
-  tells the agent to tell you. The device's speaker is silent while recording.
-- **Needs camera permission.** macOS files the device's audio stream under camera
-  access and asks once for the app running VOFocus. The Mac's camera isn't used.
-  Microphone permission isn't needed: in testing, audio came through with camera
-  allowed and microphone denied, and not with only microphone allowed.
-- **Shows the camera indicator:** the green one in the menu bar, and Control Center
-  lists the app running VOFocus under the camera. There's no microphone indicator,
-  unless that app has microphone access for something else.
-- **Is transcribed on the Mac,** as on the Simulator.
-- **If it's silent,** check Camera access for the app running VOFocus, and that the
-  device isn't playing to Bluetooth headphones or a car. If the runner also stops a
-  few seconds after `audio_start`, the device's audio is stuck: disconnect Bluetooth
-  audio, restart the device and plug it back in. On one test device, only a restart
-  fixed it.
-- **Not every device sends it.** A device can appear as a USB capture device and send
-  nothing: an iPad mini (6th generation) on iPadOS 27.2 did, and QuickTime Player showed
-  a black screen and failed too. When nothing arrives in 10 s, `audio_start` and
-  `--audio` stop with an error that says so, instead of recording silence. To check a
-  device, open QuickTime Player, choose File > New Movie Recording and pick the device
-  as the camera.
-
-AirPlay mirroring to the Mac would avoid the camera permission (the Simulator's process
-tap could record it), but it has to be started by hand on the device each time and runs
-over Wi-Fi, with more latency, so it isn't built.
+on Do Not Disturb. It's transcribed on the Mac, as on the Simulator.
 
 ## What it saves
 
-For each scenario, in the folder (with `--video --video-sound`, beside the video):
+For each scenario, beside the video:
 
 | File | |
 |---|---|
-| `<scenario>.wav` | A screen recording's sound track, speech and sounds together (MCP: `screen.wav`, beside `screen.mp4`) |
-| `<scenario>-speech.wav` | An audio recording (`--audio`): VoiceOver's speech, for listening to (device: `<scenario>.wav`, speech and sounds together) |
-| `<scenario>-sounds.wav` | VoiceOver's sounds (Simulator only) |
-| `<scenario>.json` (MCP: `report.json`, beside the recording, or in the build folder's `audio/<time>/` for `audio_report`) | Each step with what was reported, heard, cut off and the sounds; every word with its time; every sound with its file name and match score |
+| `<scenario>.wav` | The screen recording's sound track, speech and sounds together (MCP: `screen.wav`, beside `screen.mp4`) |
+| `<scenario>.json` (MCP: `report.json`, beside the recording) | Each step with what was reported, heard, cut off and the sounds; every word with its time; every sound with its file name and match score |
 
 ## How it works
 
-- **Sounds** are found by matching the sounds recording against VoiceOver's own sound
+- **Sounds** are found by matching the recording against VoiceOver's own sound
   files, which the Simulator runtime ships (`VoiceOverTouch.app/Sounds`; read in
   place, never copied). Recorded on their own, real sounds match at 0.95–1.00; the
   threshold is 0.9. What each sound means is inferred from Apple's file names and
@@ -136,9 +100,9 @@ For each scenario, in the folder (with `--video --video-sound`, beside the video
 - **"Heard speech that wasn't transcribed"** means the recording was loud enough for
   speech during the step but the transcriber returned no words, which happens with
   short isolated words ("Undo"). Listen to the recording.
-- **On a device** speech and sounds arrive mixed in one recording. Sounds are matched
-  against the files of the installed Simulator runtime with the device's iOS version
-  (or the newest), and still match at 0.97–1.00 when they don't overlap speech.
+- **Speech and sounds arrive mixed** in the sound track. On a device, sounds are
+  matched against the files of the installed Simulator runtime with the device's iOS
+  version (or the newest), and still match at 0.97–1.00 when they don't overlap speech.
 - **"But the recording heard …"** follows a failed `speech` step when the recording
   has the expected words around that step. The runner sees speech only through
   `currentSpeech()`, which is the last utterance VoiceOver *queued*, not the one it's
@@ -174,10 +138,8 @@ On a self-hosted Mac runner, run VOFocus once by hand from the same user and app
 ## Limits
 
 - Hearing VoiceOver needs macOS 26 or later, for Apple's SpeechAnalyzer. On an older
-  macOS, `--audio` and `audio_start` stop with an error, a screen recording with sound
-  has no report of what was heard, and the rest of VOFocus works as usual.
-- On a device, an audio recording (`--audio`, `audio_start`; deprecated) needs a USB cable. A
-  screen recording with sound works over the cable or Wi-Fi.
+  macOS, a screen recording with sound has no report of what was heard, and the rest
+  of VOFocus works as usual.
 - On a device, sounds that overlap speech can be missed, and on some screens moving
   back from the first element repeats it instead of playing the boundary sound
   (others do play it).

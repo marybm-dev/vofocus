@@ -89,7 +89,7 @@ enum ToolCatalog {
             and runner_stop off), so the bar along the bottom shows what VoiceOver is saying \
             around now. It scrolls like a marquee, current words in the middle and older ones \
             moving off to the left, so it can show part of an utterance: don't read it as the \
-            whole of what was said (the tools' speech, or audio, are that). The picture holds \
+            whole of what was said (the tools' speech, or record_stop's report, are that). The picture holds \
             whatever is on screen, so don't describe personal information in it. Use it to \
             check what a sighted user sees next to what VoiceOver says, such as a visible \
             heading VoiceOver doesn't announce.
@@ -196,7 +196,7 @@ enum ToolCatalog {
                 On a device, a stop cut off at 64 characters gets the element's full label in \
                 fullLabels; labelWhole: true there means the stop already has the whole label and \
                 only the trait or hint after it was cut (the hint can't be read back on a device; \
-                audio hears it). If max runs out first, note says so. To go \
+                a recording with sound hears it). If max runs out first, note says so. To go \
                 on from where a walk stopped, pass from=current: the default starts over from the \
                 top, repeating what you've already seen.
                 """,
@@ -345,37 +345,6 @@ enum ToolCatalog {
                 "double": prop("boolean", "Double tap (default false)"),
             ], required: ["element"])),
         Tool(
-            name: "audio_start",
-            description: """
-                Deprecated, and removed in 1.0: use record_start and record_stop instead (with \
-                recording on), which hear VoiceOver's speech on the Simulator and on any device, \
-                over a cable or Wi-Fi. Experimental: start listening to what VoiceOver actually \
-                says and plays, without a video, on the Simulator or a connected device (never a microphone; on a device it records everything \
-                the device plays, so the reply asks you to tell the user to turn on Do Not Disturb). The other tools report the text VoiceOver meant to \
-                say; listening also shows speech that was cut off or never heard, and VoiceOver's \
-                sounds (the boundary bonk, focus moves, screen changes). Opt-in because audio_report \
-                waits for VoiceOver to finish and transcribes, which takes a few seconds. Start it \
-                after runner_start, use the other tools, then call audio_report. macOS asks once for \
-                permission to record system audio (Simulator), or for camera access, which it \
-                requires to record a device over USB (the Mac's camera isn't used).
-                """,
-            inputSchema: object([
-                "maxMinutes": prop("number", "Stop listening after this many minutes if audio_report isn't called (default 10)"),
-            ])),
-        Tool(
-            name: "audio_report",
-            description: """
-                Deprecated, and removed in 1.0, with audio_start. Stop listening and report what \
-                was heard after each tool call since audio_start: \
-                the transcribed speech, whether it was cut off (with how many of the reported words \
-                were heard), "heard nothing" when reported speech was never audible, and the sounds. \
-                Transcription can mishear clipped words. Recordings and a JSON timeline are saved; \
-                the reply says where.
-                """,
-            inputSchema: object([
-                "wait": prop("number", "Seconds to wait at most for VoiceOver to finish speaking first (default 10)"),
-            ])),
-        Tool(
             name: "ui_type",
             description: """
                 Type text into an element, or into whatever has keyboard focus (vo_activate a \
@@ -411,9 +380,9 @@ enum ToolCatalog {
             case .refused(let reason): return failure(reason)
             }
         }
-        let (manager, audio, recording) = await target.current
+        let (manager, recording) = await target.current
         let started = Date()
-        var result = await perform(name, arguments, manager: manager, audio: audio, recording: recording)
+        var result = await perform(name, arguments, manager: manager, recording: recording)
         if let switched, case .text(let text)? = result.content.first {
             result = .init(content: [.text("\(switched) \(text)")], isError: result.isError)
         }
@@ -425,11 +394,10 @@ enum ToolCatalog {
             let sentence = text.hasSuffix(".") ? text : text + "."
             result.content[0] = .text("\(sentence) \(note)")
         }
-        // While listening, note each call that can make VoiceOver speak.
+        // While recording, caption each call that can make VoiceOver speak.
         if name.hasPrefix("vo_") || name.hasPrefix("ui_tap") || name.hasPrefix("ui_type") || name == "app_launch" {
             var response: String?
             if !result.isError, case .text(let text)? = result.content.first { response = text }
-            await audio.log(label(name, arguments), started: started, response: response)
             await recording.caption(label(name, arguments), started: started, finished: Date(), response: response)
         }
         return result
@@ -492,7 +460,7 @@ enum ToolCatalog {
         return text(lines.joined(separator: "\n"))
     }
 
-    /// A short description of a call, for the audio report: "vo_move next".
+    /// A short description of a call, for the recording's captions and report: "vo_move next".
     static func label(_ name: String, _ arguments: [String: Value]) -> String {
         var label = name
         if let direction = arguments["direction"]?.stringValue { label += " \(direction)" }
@@ -505,7 +473,7 @@ enum ToolCatalog {
     }
 
     private static func perform(
-        _ name: String, _ arguments: [String: Value], manager: RunnerManager, audio: AudioTools,
+        _ name: String, _ arguments: [String: Value], manager: RunnerManager,
         recording: RecordingTools
     ) async -> CallTool.Result {
         do {
@@ -530,7 +498,6 @@ enum ToolCatalog {
                     .text("Screenshot, \(shot.width)×\(shot.height) points."),
                 ], isError: false)
             case "runner_stop":
-                await audio.stop(reason: "Stopped listening because the runner stopped.")
                 let video = await recording.isRecording ? try? await recording.finish() : nil
                 return text(await manager.stop() + (video.map { "\n\nThe recording stopped with the runner.\n" + $0 } ?? ""))
             case "record_start":
@@ -540,12 +507,6 @@ enum ToolCatalog {
             case "record_stop":
                 guard RecordingTools.enabled else { return failure("Recording is off (VOFOCUS_RECORDING=1 turns it on).") }
                 return text(try await recording.finish())
-            case "audio_start":
-                let minutes = arguments["maxMinutes"].flatMap { $0.doubleValue ?? $0.intValue.map(Double.init) } ?? 10
-                return text(try await audio.start(maxMinutes: max(0.5, minutes)))
-            case "audio_report":
-                let wait = arguments["wait"].flatMap { $0.doubleValue ?? $0.intValue.map(Double.init) } ?? 10
-                return text(try await audio.report(wait: max(0, wait)))
             case "app_install":
                 guard let path = arguments["path"]?.stringValue else { return failure("path is required") }
                 if let allowedApps {
@@ -634,8 +595,6 @@ enum ToolCatalog {
             }
             return failure("The runner isn't running. Call runner_start first.")
         } catch let error as RunnerManager.Failure {
-            return failure(error.description)
-        } catch let error as AudioToolError {
             return failure(error.description)
         } catch let error as RunnerFailure {
             return failure("\(error.code): \(error.code == "xcuiFailure" ? RunnerFailure.brief(error.message) : error.message)")

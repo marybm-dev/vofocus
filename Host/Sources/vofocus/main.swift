@@ -39,10 +39,6 @@ let usage = """
       --retries <number>       run: rerun a failed scenario up to this many times
                                (a scenario's own `retries` wins if higher)
       --junit <file>           run: write a JUnit XML report, for CI
-      --audio <folder>         run, deprecated (removed in 1.0): record VoiceOver's
-                               speech and sounds without a video, and report what was
-                               heard at each step. Use --video with --video-sound
-                               instead, which works on any device, by cable or Wi-Fi
       --video <folder>         run: record a video of each scenario, with captions
                                (WebVTT) of what VoiceOver said at each step, into the
                                folder. VoiceOver's Caption Panel is on for the run. No
@@ -86,7 +82,6 @@ struct Options {
     var keepRunner = false
     var retries = 0
     var junit: String?
-    var audio: String?
     var video: String?
     var videoSound = false
     var write = false
@@ -94,7 +89,7 @@ struct Options {
     var bundlePrefix: String?
     var navigationStyle: String?
 
-    static let valueOptions: Set = ["--device", "--simulator", "--port", "--retries", "--junit", "--audio", "--video", "--team",
+    static let valueOptions: Set = ["--device", "--simulator", "--port", "--retries", "--junit", "--video", "--team",
                                     "--bundle-prefix", "--navigation-style"]
     static let flags: Set = ["--keep-runner", "--write", "--video-sound"]
 
@@ -131,7 +126,6 @@ struct Options {
                 guard let retries = Int(value), retries >= 0 else { throw UsageError("--retries needs a number") }
                 options.retries = retries
             case "--junit": options.junit = value
-            case "--audio": options.audio = value
             case "--video": options.video = value
             case "--team": options.team = value
             case "--bundle-prefix": options.bundlePrefix = value
@@ -393,13 +387,6 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
     var runner = runner
     var restarted = false
     var results: [ScenarioResult] = []
-    var audio: Any?  // AudioCapture, which needs macOS 26.
-    if let folder = options.audio {
-        guard #available(macOS 26, *) else { throw UsageError("--audio needs macOS 26 or later") }
-        note("--audio is deprecated and goes away in 1.0: use --video <folder> --video-sound instead.")
-        audio = try await AudioCapture.prepare(directory: folder, simulatorName: options.simulator,
-                                               device: manager.configuration.device)
-    }
     var video: VideoCapture?
     if let folder = options.video {
         video = try await VideoCapture.prepare(folder: folder, sound: options.videoSound, simulatorName: options.simulator,
@@ -437,14 +424,7 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
         var recorded: ScreenRecording?
         repeat {
             attempts += 1
-            let run: () async -> ScenarioResult = {
-                if #available(macOS 26, *), let capture = audio as? AudioCapture {
-                    let (attempt, report) = await capture.record(scenario) { await runner.run(scenario) }
-                    heard = report
-                    return attempt
-                }
-                return await runner.run(scenario)
-            }
+            let run: () async -> ScenarioResult = { await runner.run(scenario) }
             if let video {
                 (result, recorded) = await video.record(scenario, run)
             } else {
@@ -467,7 +447,7 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
         result = ScenarioResult(scenario: result.scenario, steps: result.steps, seconds: result.seconds,
                                 skipped: nil, attempts: attempts, started: result.started)
         if interrupted.isSet { break }
-        if heard == nil, let video, let recorded { heard = await video.heard(scenario, result, recorded) }
+        if let video, let recorded { heard = await video.heard(scenario, result, recorded) }
         Report.print(result)
         if let report = heard as? AudioReport { report.print(for: result) }
         recorded?.print()
@@ -784,7 +764,7 @@ do {
     }
     switch command {
     case "run", "demo":
-        let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--retries", "--junit", "--audio",
+        let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--retries", "--junit",
                             "--video", "--video-sound", "--navigation-style"]
         let options = try Options.parse(rest, allowed: allowed)
         if options.videoSound && options.video == nil { throw UsageError("--video-sound goes with --video <folder>") }

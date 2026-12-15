@@ -217,6 +217,9 @@ def main():
             text, is_error = client.tool("record_start", maxMinutes=2)
             check("record_start", not is_error and text.startswith("Recording"), text)
             tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "static"])
+            # Moving back from the first element: the Simulator plays the boundary sound;
+            # on a device (iOS 27.2) VoiceOver reads the element again.
+            client.tool("vo_move", direction="previous")
             for _ in range(3):
                 client.tool("vo_move", direction="next")
             text, is_error = client.tool("record_stop")
@@ -227,6 +230,8 @@ def main():
                   captions and "-->" in pathlib.Path(captions.group(1).strip()).read_text(), text)
             check("and what was heard after each call",
                   "Heard" in text and re.search(r"heard \".*(static|order|one|two|three)", text, re.I) is not None, text)
+            if not DEVICE:
+                check("and VoiceOver's sounds (the boundary sound)", "boundary" in text, text)
             # Each move's speech under that move, not the one before (#21). The
             # transcriber can drop or mishear a word, so: every number heard under a
             # move is that move's own, and at least two of the three moves have theirs.
@@ -297,34 +302,6 @@ def main():
         tool_json(client, "vo_activate", element={"identifier": "tip.close"})
         opened, is_error = tool_json(client, "vo_activate", element={"label": "Sat, 46°, 59°"})
         check("with the tip closed, the row opens", not is_error and opened.get("screenChanged") is True, opened)
-
-        skip_audio = os.environ.get("SKIP_AUDIO") == "1"
-        if not skip_audio:
-            print("== Audio (deprecated tools; SKIP_AUDIO=1 skips)")
-            tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "traits"])
-            text, is_error = client.tool("audio_start")
-            if DEVICE and is_error and "sent no audio" in text:
-                # Some devices (an iPad mini, in testing) send nothing over USB; QuickTime
-                # can't record them either. The error saying so is the check.
-                check("audio_start says the device sends no audio", "QuickTime" in text, text)
-                skip_audio = True
-            else:
-                check("audio_start", not is_error and "Listening" in text, text)
-        if not skip_audio:
-            client.tool("vo_move", direction="previous")
-            client.tool("vo_move", direction="next")
-            text, is_error = client.tool("audio_report")
-            # The Simulator plays the boundary sound when moving back from the first
-            # element; on a device (iOS 27.2) VoiceOver repeats the element instead.
-            if not DEVICE:
-                check("audio_report hears the boundary bonk", not is_error and "boundary" in text, text)
-            else:
-                check("audio_report hears speech after vo_move previous",
-                      re.search(r'vo_move previous: heard "[^"]*Traits', text, re.I) is not None, text)
-            check("audio_report hears speech after vo_move next",
-                  re.search(r'vo_move next: heard "[^"]*Notification', text, re.I) is not None, text)
-            text, is_error = client.tool("audio_report")
-            check("audio_report without audio_start fails clearly", is_error and "audio_start" in text, text)
 
         print("== Stop")
         text, is_error = client.tool("runner_stop")

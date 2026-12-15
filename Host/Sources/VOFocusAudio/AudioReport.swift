@@ -93,14 +93,6 @@ public enum AudioAnalysis {
         prompt records silence; see docs/AUDIO.md.
         """
 
-    static let silentDevice = """
-        The recording is silent. If VoiceOver spoke, check that the app running VOFocus has \
-        Camera access (System Settings > Privacy & Security > Camera; recording a device \
-        over USB counts as a camera) and that the device isn't playing to Bluetooth \
-        headphones or a car. If the runner also stopped right after audio_start, restart \
-        the device and plug it back in; see docs/AUDIO.md.
-        """
-
     /// Finds the sounds, transcribes the speech and lines both up with `events`.
     public static func analyze(
         _ recording: AudioRecording, events: [AudioEvent], detector: SoundDetector?, title: String
@@ -120,7 +112,7 @@ public enum AudioAnalysis {
             audible = (try? SoundDetector.audibleStretches(in: file, excluding: sounds)) ?? []
         }
         if recording.speech != nil, words.isEmpty, sounds.isEmpty, audible.isEmpty, events.count > 1 {
-            notes.append(recording.silentHint ?? (recording.fromDevice ? AudioAnalysis.silentDevice : AudioAnalysis.silentSimulator))
+            notes.append(recording.silentHint ?? AudioAnalysis.silentSimulator)
         }
         let windows = events.map {
             StepWindow(label: $0.label, start: $0.started.timeIntervalSince(recording.started),
@@ -145,7 +137,7 @@ extension AudioAnalysis {
 
     /// What was heard in a screen recording with sound, lined up with `events`: the
     /// video's sound track is copied to `<name>.wav` beside it, then transcribed and
-    /// matched like any audio recording. Nil when the video has no sound track.
+    /// matched. Nil when the video has no sound track.
     public static func analyze(
         _ screen: ScreenRecording, events: [AudioEvent], detector: SoundDetector?, title: String, fromDevice: Bool
     ) async -> AudioReport? {
@@ -162,10 +154,10 @@ extension AudioAnalysis {
             notes.append("Couldn't copy the video's sound to analyze it (\(error)).")
             speech = nil
         }
-        // The sound track mixes VoiceOver's speech and sounds, as a device's audio does.
+        // The sound track mixes VoiceOver's speech and sounds.
         let recording = AudioRecording(
             started: started, stopped: started.addingTimeInterval(duration.seconds), folder: video.deletingLastPathComponent(),
-            speech: speech, sounds: speech, notes: notes, fromDevice: fromDevice,
+            speech: speech, sounds: speech, notes: notes,
             silentHint: fromDevice ? silentBroadcast : nil)
         return await analyze(recording, events: events, detector: detector, title: title)
     }

@@ -70,7 +70,7 @@ def draw(c):
     c.lines(46, 568, [
         "records video with sound, never a mic, and",
         "transcribes what VoiceOver said, lined up with",
-        "each step (record_start, run --video, audio_start)",
+        "each step (record_start, run --video)",
     ])
 
     # Right side: app, VoiceOver, runner

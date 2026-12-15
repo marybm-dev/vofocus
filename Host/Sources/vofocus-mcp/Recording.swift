@@ -8,7 +8,7 @@ import VOFocusKit
 /// Recording stops on record_stop, runner_stop, when the server exits, or after a time
 /// limit, so nothing keeps recording unnoticed. The files stay until someone deletes
 /// them. record_stop also reports what was actually heard after each tool call, from
-/// the video's sound track: the same report audio_report gives.
+/// the video's sound track.
 actor RecordingTools {
     static let enabled = ProcessInfo.processInfo.environment["VOFOCUS_RECORDING"] == "1"
 
@@ -40,7 +40,7 @@ actor RecordingTools {
         if let device = manager.configuration.device {
             recorder = ScreenRecorder(source: .device(device, runner: try await manager.client()), folder: folder)
             notice = " " + ScreenRecorder.deviceNotice + " Tell the user."
-            sounds = try? await SimulatorAudioSource.soundsFolder(iOSVersion: await DeviceAudioRecorder.iOSVersion(device))
+            sounds = try? await SimulatorAudioSource.soundsFolder(device: device)
         } else {
             guard let udid = try await Shell.simulatorUDID(named: manager.configuration.simulator) else {
                 throw RecordingToolError("No iOS 27 Simulator named \"\(manager.configuration.simulator)\".")
@@ -69,7 +69,7 @@ actor RecordingTools {
     /// before the call finished, or when it started if it was quicker.
     func caption(_ label: String, started: Date, finished: Date, response: String?) async {
         guard let recorder else { return }
-        let speech = response.flatMap(AudioTools.speech(fromResponse:))
+        let speech = response.flatMap(Self.speech(fromResponse:))
         events.append(AudioEvent(label: label, started: started, reportedSpeech: speech,
                                  listensOnly: label.hasPrefix("vo_speech")))
         guard let speech else { return }
@@ -137,6 +137,14 @@ actor RecordingTools {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd-HHmmss"
         return buildDirectory.appending(path: "recordings/\(formatter.string(from: Date()))")
+    }
+
+    /// The speech in a runner reply: `utterance`, or a walk's `stops`.
+    static func speech(fromResponse text: String) -> String? {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { return nil }
+        if let utterance = object["utterance"] as? String { return utterance }
+        if let stops = object["stops"] as? [String] { return stops.joined(separator: " ") }
+        return nil
     }
 }
 

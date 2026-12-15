@@ -48,6 +48,25 @@ public enum SimulatorAudioSource: String, CaseIterable, Sendable, Codable {
         })
     }
 
+    /// The sound files for a connected device (a name or UDID), from the Simulator
+    /// runtime with the device's iOS version.
+    public static func soundsFolder(device: String) async throws -> URL {
+        try await soundsFolder(iOSVersion: await iOSVersion(device))
+    }
+
+    /// The device's iOS version ("27.2"), or nil if devicectl can't say.
+    static func iOSVersion(_ device: String) async -> String? {
+        let json = FileManager.default.temporaryDirectory.appending(path: "vofocus-device-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: json) }
+        _ = try? await Shell.run(["xcrun", "devicectl", "device", "info", "details", "--device", device,
+                                  "--json-output", json.path])
+        guard let data = try? Data(contentsOf: json),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let result = root["result"] as? [String: Any],
+              let properties = result["deviceProperties"] as? [String: Any] else { return nil }
+        return properties["osVersionNumber"] as? String
+    }
+
     private struct Devices: Decodable {
         struct Device: Decodable { let udid: String }
         let devices: [String: [Device]]
@@ -83,19 +102,17 @@ public struct AudioRecording: Sendable {
     public let folder: URL
     /// Nil when VoiceOver said nothing.
     public let speech: URL?
-    /// Nil when nothing played. On a device, the same file as `speech`: the device's
-    /// output arrives mixed.
+    /// Nil when nothing played. For a screen recording, the same file as `speech`: its
+    /// sound track arrives mixed.
     public let sounds: URL?
     /// Problems while recording, and why it stopped if not on request.
     public let notes: [String]
-    /// Recorded from a connected device rather than the Simulator.
-    public let fromDevice: Bool
     /// What to say if the recording is silent, when it isn't the usual reason for its
     /// source (a screen recording's sound track).
     public let silentHint: String?
 
     public init(
-        started: Date, stopped: Date, folder: URL, speech: URL?, sounds: URL?, notes: [String], fromDevice: Bool = false,
+        started: Date, stopped: Date, folder: URL, speech: URL?, sounds: URL?, notes: [String],
         silentHint: String? = nil
     ) {
         self.started = started
@@ -104,17 +121,16 @@ public struct AudioRecording: Sendable {
         self.speech = speech
         self.sounds = sounds
         self.notes = notes
-        self.fromDevice = fromDevice
         self.silentHint = silentHint
     }
 
     public func adding(note: String) -> AudioRecording {
         AudioRecording(started: started, stopped: stopped, folder: folder, speech: speech, sounds: sounds, notes: notes + [note],
-                       fromDevice: fromDevice, silentHint: silentHint)
+                       silentHint: silentHint)
     }
 }
 
-/// Records VoiceOver while a test runs: SimulatorAudioRecorder or DeviceAudioRecorder.
+/// Records VoiceOver while a test runs (SimulatorAudioRecorder, for a screen recording's sound).
 public protocol VoiceOverAudioRecorder: Actor {
     func start() async throws
     /// Waits until VoiceOver has been quiet for `quiet` seconds, at most `limit`.

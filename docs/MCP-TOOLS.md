@@ -25,7 +25,7 @@ A result is one of two kinds:
 
 A **speech** field holds what VoiceOver said, as `XCUIVoiceOverService` reports it: the
 words VoiceOver meant to say, which can differ from what it actually played. The
-[audio tools](#recording-and-audio) report what was heard.
+[recording tools](#screenshots-and-recording) report what was heard.
 
 ### Speech cut off on a device
 
@@ -71,7 +71,7 @@ tools' names, parameters and result fields are an interface. On this page that m
 Until 1.0 a minor release may still change the stable parts, and its release notes say
 how. From 1.0 a minor release only adds to them, such as a new optional field, so ignore
 fields you don't know. The same applies to the opt-in tools (`screenshot`, `record_start`,
-`record_stop`) and the deprecated audio tools, whose results are text.
+`record_stop`), whose results are text.
 
 ## Session
 
@@ -118,8 +118,8 @@ The runner's state, with the same text and notes as `runner_start`. No parameter
 ### `runner_stop`
 
 Puts back the settings VOFocus changed, turns VoiceOver off (unless it was on before the
-runner started) and stops the runner. It also stops listening (`audio_start`) and a
-recording (`record_start`); a recording's report follows the text. No parameters.
+runner started) and stops the runner. It also stops a recording (`record_start`); the
+recording's report follows the text. No parameters.
 
 Returns text saying what was put back and how the runner stopped.
 
@@ -408,7 +408,7 @@ Returns JSON:
 | `value` | string, optional | The field's value afterwards |
 | `note` | string, optional | The text went in as from a hardware keyboard, so iOS hid the on-screen keyboard (a device) |
 
-## Recording and audio
+## Screenshots and recording
 
 These tools return text. [AUDIO.md](AUDIO.md) shows example reports and the files they
 save, including `report.json`.
@@ -443,29 +443,3 @@ Returns text: why it stopped, if it stopped on its own; what was heard after eac
 (the transcribed speech, cut-off words and sounds, per call); a line starting `Video:` with the path, length and size;
 a line starting `Captions:` with the WebVTT file's path (or `No captions:` when
 VoiceOver said nothing the tools reported); and notes.
-
-### `audio_start`
-
-Deprecated, and removed in 1.0: use `record_start` and `record_stop` instead
-([AUDIO.md](AUDIO.md)). Experimental. Starts listening to what VoiceOver says and plays.
-
-| Parameter | Type | Default | Meaning |
-|---|---|---|---|
-| `maxMinutes` | number | 10 | Stop after this many minutes (at least 0.5) if `audio_report` isn't called |
-
-Returns text saying it's listening and that the tool is deprecated; on a device, it
-asks you to have the user turn on Do Not Disturb.
-
-### `audio_report`
-
-Deprecated, and removed in 1.0, with `audio_start`. Experimental. Stops listening and reports what was heard after each call since
-`audio_start`.
-
-| Parameter | Type | Default | Meaning |
-|---|---|---|---|
-| `wait` | number | 10 | Most seconds to wait for VoiceOver to finish speaking first |
-
-Returns text: a heading line, then one line per call, `<call>: heard "<speech>"` (with
-`, cut off (N of M words)` when it was) or `heard nothing`, then `; sounds: …` when
-VoiceOver played any; `note:` lines; and a last line starting `Files in` with the
-folder of recordings and `report.json`.

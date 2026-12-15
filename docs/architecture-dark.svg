@@ -66,7 +66,7 @@
 <text class="t-mono t-aud" x="46" y="545">VOFocusAudio · opt-in</text>
 <text class="t-sub" x="46" y="568">records video with sound, never a mic, and</text>
 <text class="t-sub" x="46" y="585">transcribes what VoiceOver said, lined up with</text>
-<text class="t-sub" x="46" y="602">each step (record_start, run --video, audio_start)</text>
+<text class="t-sub" x="46" y="602">each step (record_start, run --video)</text>
 <rect class="box" x="615" y="60" width="310" height="112" rx="10"/>
 <text class="t-title" x="633" y="86">Your app</text>
 <text class="t-sub" x="633" y="105">unchanged: nothing added to it</text>

@@ -93,14 +93,12 @@ let instructions = """
     ui_type) can stop at 64 characters; responses mark speech that's probably cut off \
     (speechCutOff), and ui_tree has the element's full label. A hint (the "Double tap \
     to…" after a label) isn't in ui_tree or anywhere else XCUI can read: on a device only \
-    audio hears it whole.
+    a recording with sound hears it whole.
 
     To hear what VoiceOver actually says and plays (a few seconds slower), wrap \
     the calls you care about in record_start and record_stop when recording is on: \
     record_stop reports what was heard after each call, with a video. It records everything \
-    the device plays, so the reply asks you to have the user turn on Do Not Disturb. \
-    audio_start and audio_report are deprecated and go away in 1.0: use them only if \
-    recording is off and the user asks for them.
+    the device plays, so the reply asks you to have the user turn on Do Not Disturb.
     """
 
 /// Writes one message per line; an actor so concurrent replies don't interleave.

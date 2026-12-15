@@ -2,7 +2,7 @@
 import Foundation
 import PackageDescription
 
-// macOS asks before an app records system audio (`vofocus run --audio`, audio_start),
+// macOS asks before an app records system audio (a Simulator screen recording's sound),
 // and shows NSAudioCaptureUsageDescription from the executable's embedded Info.plist.
 func embeddedInfoPlist(_ target: String) -> [LinkerSetting] {
     let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
