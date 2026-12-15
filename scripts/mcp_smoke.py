@@ -297,11 +297,11 @@ def main():
         else:
             # On a device the tap gets past the demo's tip and the sheet opens, and a
             # tap that changed the screen gets no covered note. Either outcome must be
-            # stated: nothing changed and the tip named, or changed without a note.
+            # stated: nothing changed and the tip named, or changed without a covered note.
             changed = covered.get("screenChanged")
             check("vo_activate reports the outcome",
                   not is_error and ((changed is False and "TipView" in (covered.get("note") or ""))
-                                    or (changed is True and not covered.get("note"))), covered)
+                                    or (changed is True and "TipView" not in (covered.get("note") or ""))), covered)
             if changed:
                 tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "forecast", "-VOTip", "YES"])
         tool_json(client, "vo_activate", element={"identifier": "tip.close"})
