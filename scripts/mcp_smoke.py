@@ -238,7 +238,7 @@ def main():
             # Each move's speech under that move, not the one before (#21). The
             # transcriber can drop or mishear a word, so: every number heard under a
             # move is that move's own, and at least two of the three moves have theirs.
-            numbers = {"one": 0, "two": 1, "2": 1, "to": 1, "too": 1, "three": 2}
+            numbers = {"one": 0, "1": 0, "two": 1, "2": 1, "to": 1, "too": 1, "three": 2, "3": 2}
             moves = [re.findall(r"[a-z0-9]+", line.lower())
                      for line in re.findall(r'vo_move next: heard (nothing|"[^"]*")', text)]
             heard = [[numbers[word] for word in words if word in numbers] for words in moves]
