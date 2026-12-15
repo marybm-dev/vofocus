@@ -22,8 +22,8 @@ DESC = (
     "Caption Panel shows the same text in the picture. With sound, the Mac transcribes the "
     "sound track with SpeechAnalyzer and matches it against VoiceOver's sound files, lined up "
     "with each step, in report.json (MCP) or <scenario>.json (run). Nothing is sent anywhere. "
-    "A device broadcast carries VoiceOver's speech but may not carry all its sound effects; the "
-    "audio tools record those, from a device's USB audio or the Simulator's process tap."
+    "A device broadcast carries VoiceOver's speech and sounds. The audio tools record sound only, "
+    "from a device's USB audio or the Simulator's process tap."
 )
 
 

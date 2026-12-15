@@ -69,7 +69,7 @@ actor AudioTools {
         }
         self.session = nil
         let report = await session.report(wait: wait)
-        var lines = ["Heard (experimental; transcription can mishear clipped words):"]
+        var lines = ["Heard (transcription can mishear clipped words):"]
         lines += report.lines.isEmpty ? ["nothing"] : report.lines.map { "  \($0)" }
         lines.append("Files in \(report.folder): \(report.filesDescription), report.json")
         return lines.joined(separator: "\n")

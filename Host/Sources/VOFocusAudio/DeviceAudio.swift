@@ -94,8 +94,8 @@ public actor DeviceAudioRecorder: VoiceOverAudioRecorder {
         choose the device as the camera): if it stays black too, the device doesn't send its \
         screen and sound over USB (an iPad mini, in testing). Restarting the device and \
         plugging it back in can help. Otherwise, a screen recording (record_start with \
-        VOFOCUS_RECORDING=1, or vofocus run --video --video-sound) has VoiceOver's speech, \
-        though not its sounds.
+        VOFOCUS_RECORDING=1, or vofocus run --video --video-sound) has VoiceOver's speech \
+        and sounds, over the cable or Wi-Fi.
         """
     }
 

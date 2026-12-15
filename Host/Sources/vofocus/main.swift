@@ -48,8 +48,8 @@ let usage = """
                                folder. VoiceOver's Caption Panel is on for the run. No
                                sound, so it needs no macOS permission (as in CI)
       --video-sound            run: give the videos VoiceOver's speech and sounds, and
-                               report what was actually heard at each step (experimental:
-                               <scenario>.wav and a JSON timeline beside the video). On
+                               report what was actually heard at each step
+                               (<scenario>.wav and a JSON timeline beside the video). On
                                the Simulator, macOS asks once for permission to record
                                system audio. On a device, videos come from VOFocus's
                                broadcast extension, over the cable or Wi-Fi, and iOS

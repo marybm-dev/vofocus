@@ -95,7 +95,7 @@ let instructions = """
     to…" after a label) isn't in ui_tree or anywhere else XCUI can read: on a device only \
     audio hears it whole.
 
-    To hear what VoiceOver actually says and plays (experimental, a few seconds slower), wrap \
+    To hear what VoiceOver actually says and plays (a few seconds slower), wrap \
     the calls you care about in record_start and record_stop when recording is on: \
     record_stop reports what was heard after each call, with a video. It records everything \
     the device plays, so the reply asks you to have the user turn on Do Not Disturb. \

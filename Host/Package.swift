@@ -24,7 +24,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "VOFocusKit"),
-        // Experimental: records VoiceOver's speech and sounds on the Simulator.
+        // What VoiceOver actually said and played: recording, transcribing, matching sounds.
         .target(name: "VOFocusAudio", dependencies: ["VOFocusKit"]),
         .target(
             name: "VOFocusScenarios",

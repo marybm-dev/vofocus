@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       audio:
-        description: "Also record videos with what VoiceOver says (experimental; sound needs a self-hosted Mac, see docs/AUDIO.md)"
+        description: "Also record videos with what VoiceOver says (sound needs a self-hosted Mac, see docs/AUDIO.md)"
         type: boolean
         default: false
   # pull_request:

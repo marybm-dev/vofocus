@@ -74,10 +74,9 @@ enum ToolCatalog {
             description: """
                 Stop recording and save the video and captions. Returns their paths, the length and \
                 the size; give the user the video's path. It also reports what was actually heard \
-                after each tool call (experimental): the transcribed speech, whether it was cut \
-                off, "heard nothing" when reported speech was never audible, and VoiceOver's \
-                sounds (a device's recording may not have all of them). runner_stop also stops a \
-                recording.
+                after each tool call: the transcribed speech, whether it was cut off, "heard \
+                nothing" when reported speech was never audible, and VoiceOver's sounds. \
+                Transcription can mishear clipped words. runner_stop also stops a recording.
                 """,
             inputSchema: object([:])),
     ]

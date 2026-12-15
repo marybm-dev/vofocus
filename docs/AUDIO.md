@@ -1,4 +1,4 @@
-# Hearing VoiceOver (experimental)
+# Hearing VoiceOver
 
 The runner reports what VoiceOver *meant* to say; a recording shows what it actually
 said and played. [The README](../README.md) says how to turn this on. This page adds example output,
@@ -16,9 +16,9 @@ There are two sources of sound:
   instead. On a device, an audio recording needs a cable and not every device sends
   its audio, while a screen recording got VoiceOver's speech on every device tried,
   over a cable or Wi-Fi. A device's screen recording comes from the broadcast
-  extension (ReplayKit); it may not have all of VoiceOver's sounds (focus moves, the
-  boundary "bonk"), but on iOS 27.2 devices VoiceOver no longer plays the boundary
-  sound anyway: it reads the last element again.
+  extension (ReplayKit) and has VoiceOver's sounds too, such as focus moves and screen
+  changes. (On iOS 27.2 devices VoiceOver doesn't play the boundary "bonk": it reads
+  the last element again.)
 
 A scenario run with sound prints what was heard under each step:
 
@@ -27,7 +27,7 @@ PASS  Moving past both ends (edges.yml, 17 s)
     ✓ previous: Traits Heading
     ✓ next: Notifications Switch button off Double tap to toggle setting.
     ✓ next: Share Button Shares this page
-    audio (experimental), in /tmp/videos: edges.wav
+    heard, in /tmp/videos: edges.wav
       previous: heard nothing; sounds: boundary (nothing further)
       next: heard "Notification.", cut off (1 of 9 words)
       next: heard nothing; sounds: focus moved
@@ -37,7 +37,7 @@ Agents get the same from `record_stop`, which reports what was heard after each 
 since `record_start`, along with the video's path:
 
 ```
-Heard (experimental; transcription can mishear clipped words):
+Heard (transcription can mishear clipped words):
   vo_move previous: heard nothing; sounds: boundary (nothing further)
   vo_move next: heard "Notification,", cut off (1 of 9 words); sounds: focus moved
 Video: build/recordings/20261211-120502/screen.mp4 (24 s, 2.1 MB)
@@ -69,8 +69,8 @@ travels.
 
 A **screen recording's** sound comes from the broadcast extension: the sound every app
 plays, VoiceOver included, whatever the volume. Never the microphone. It works over the
-cable or Wi-Fi, needs no macOS permission, and has VoiceOver's speech; it may not
-have all of VoiceOver's sounds. Turn on Do Not Disturb.
+cable or Wi-Fi, needs no macOS permission, and has VoiceOver's speech and sounds. Turn
+on Do Not Disturb.
 
 An **audio recording** (`--audio`, `audio_start`; deprecated, and removed in 1.0) on a
 device:
@@ -144,7 +144,7 @@ For each scenario, in the folder (with `--video --video-sound`, beside the video
   `currentSpeech()`, which is the last utterance VoiceOver *queued*, not the one it's
   speaking: when an app's announcement and VoiceOver's own speech (a switch's "on")
   are queued together, VoiceOver speaks both but the runner only ever sees the second.
-  The hint doesn't change the result, since audio is experimental; it tells you the app
+  The hint doesn't change the result, since transcription can mishear; it tells you the app
   did announce. Whole amounts match with or without zero cents ("$35.00" and "$35").
 - **Cut off** means VoiceOver stopped mid-way and the next step's speech followed
   immediately.
@@ -192,6 +192,12 @@ On a self-hosted Mac runner, run VOFocus once by hand from the same user and app
 - Transcription normalizes ("2" → "two") and mishears clipped words ("bezel" for
   "Basil"); comparisons allow for small differences. Listen to the WAV to judge
   pronunciation.
+- Short words said on their own can be missed entirely ("Two" in "Two button",
+  sometimes): the step then shows only the rest, or "heard speech that wasn't
+  transcribed".
+- On the Simulator, recording sound needs macOS's system audio permission, which
+  nobody can grant on a CI machine, so GitHub-hosted runners record silence (see
+  [In CI](#in-ci)). A device's screen recording needs no macOS permission.
 - The runner activates elements directly rather than with a real VoiceOver double
   tap, so speech VoiceOver would say on a double tap (and that could cut off an
   announcement) doesn't happen here.

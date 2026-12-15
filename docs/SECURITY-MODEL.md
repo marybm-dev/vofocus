@@ -24,7 +24,7 @@ vulnerability, see [SECURITY.md](../SECURITY.md).
   runner looks at the screen to find VoiceOver's cursor when several elements read the
   same way; that picture never leaves the runner's memory.
 - Reporting what VoiceOver actually said out loud, transcribed from its audio, is
-  experimental and opt-in. The audio comes from a screen recording's sound track
+  opt-in. The audio comes from a screen recording's sound track
   (`--video-sound`, or `record_stop` with `VOFOCUS_RECORDING=1`) or from an audio
   recording (`--audio`, `audio_start`). Recordings stay on the Mac and are transcribed
   on the Mac. The audio recording is deprecated in 0.13.0 and removed in 1.0, along

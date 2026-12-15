@@ -300,7 +300,7 @@ def main():
 
         skip_audio = os.environ.get("SKIP_AUDIO") == "1"
         if not skip_audio:
-            print("== Audio (experimental; SKIP_AUDIO=1 skips)")
+            print("== Audio (deprecated tools; SKIP_AUDIO=1 skips)")
             tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "traits"])
             text, is_error = client.tool("audio_start")
             if DEVICE and is_error and "sent no audio" in text:

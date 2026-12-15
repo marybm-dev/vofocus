@@ -95,7 +95,7 @@ struct AudioCapture {
 
 extension AudioReport {
     func print(for result: ScenarioResult) {
-        Swift.print("    audio (experimental), in \(folder): \(filesDescription)")
+        Swift.print("    heard, in \(folder): \(filesDescription)")
         for line in lines { Swift.print("      \(line)") }
         if let hint = speechHint(result) { Swift.print("      \(hint)") }
     }

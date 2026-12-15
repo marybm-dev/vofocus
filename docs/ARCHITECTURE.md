@@ -125,7 +125,7 @@ Both end in one MP4 with WebVTT captions of what VoiceOver said at each step; th
 Caption Panel shows the same text in the picture. With sound, the Mac transcribes the
 sound track and matches VoiceOver's sound files, lined up with each step, in
 `report.json` (MCP) or `<scenario>.json` (CLI). Nothing is sent anywhere. A device's
-screen recording has VoiceOver's speech but may not have all its sound effects. An
+screen recording has VoiceOver's speech and sounds too. An
 audio recording (`audio_start` and `audio_report`, or `run --audio`) records sound
 only, from the device's audio over USB or from the Simulator; it's deprecated and goes
 away in 1.0 ([AUDIO.md](AUDIO.md)).

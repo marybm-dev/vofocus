@@ -17,7 +17,7 @@ check:
 - **The rotor:** VoiceOver's dial for what swiping up or down moves by, such as headings.
 
 It also takes screenshots and records videos of the screen, with captions of what
-VoiceOver said. Experimental: it records what VoiceOver actually said and played.
+VoiceOver said, and with sound, what VoiceOver actually said and played.
 
 ### Why not the Accessibility Inspector or the accessibility tree?
 
@@ -178,7 +178,7 @@ runner_stop   → Runner stopped (exit status 0).
 | `vo_speech` | What VoiceOver last said, or waits until it says some text |
 | `ui_tree` | The app's UI as a compact outline, off-screen elements included |
 | `ui_tap`, `ui_type` | Plain XCUI tap and typing |
-| `audio_start`, `audio_report` | Deprecated, removed in 1.0: use `record_start` and `record_stop` ([below](#hear-what-voiceover-says-experimental)) |
+| `audio_start`, `audio_report` | Deprecated, removed in 1.0: use `record_start` and `record_stop` ([below](#hear-what-voiceover-says)) |
 | `screenshot` | Opt-in: a picture of the screen ([below](#screenshots-and-screen-recordings)) |
 | `record_start`, `record_stop` | Opt-in: a video of the screen ([below](#screenshots-and-screen-recordings)) |
 
@@ -268,7 +268,7 @@ On a device, recordings come from VOFocus's broadcast extension (a ReplayKit ext
 that records the screen and the sound apps play), over the cable or Wi-Fi, and iOS shows
 its recording indicator. See [how recording works](docs/ARCHITECTURE.md#recording-video-and-what-was-heard).
 
-## Hear what VoiceOver says (experimental)
+## Hear what VoiceOver says
 
 The runner reports what VoiceOver *meant* to say. A screen recording with sound
 (`--video <folder> --video-sound`, or `record_start` and `record_stop`) also reports

@@ -8,8 +8,7 @@ import VOFocusKit
 /// Recording stops on record_stop, runner_stop, when the server exits, or after a time
 /// limit, so nothing keeps recording unnoticed. The files stay until someone deletes
 /// them. record_stop also reports what was actually heard after each tool call, from
-/// the video's sound track (experimental): the same report audio_report gives. The audio
-/// tools stay, because a device's broadcast has no VoiceOver sound effects.
+/// the video's sound track: the same report audio_report gives.
 actor RecordingTools {
     static let enabled = ProcessInfo.processInfo.environment["VOFOCUS_RECORDING"] == "1"
 
@@ -113,7 +112,7 @@ actor RecordingTools {
         if let folder = recording.video?.deletingLastPathComponent() {
             try? report.write(to: folder.appending(path: "report.json"))
         }
-        var lines = ["Heard (experimental; transcription can mishear clipped words):"]
+        var lines = ["Heard (transcription can mishear clipped words):"]
         lines += report.lines.isEmpty ? ["nothing"] : report.lines.map { "  \($0)" }
         return (recording, lines)
     }

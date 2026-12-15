@@ -71,7 +71,7 @@ tools' names, parameters and result fields are an interface. On this page that m
 Until 1.0 a minor release may still change the stable parts, and its release notes say
 how. From 1.0 a minor release only adds to them, such as a new optional field, so ignore
 fields you don't know. The same applies to the opt-in tools (`screenshot`, `record_start`,
-`record_stop`) and the experimental audio tools, whose results are text.
+`record_stop`) and the deprecated audio tools, whose results are text.
 
 ## Session
 
