@@ -130,6 +130,19 @@ On an iPad mini (iPadOS 27.2), iOS draws the "Automation Running" notice turned 
 the screen, in every orientation. It does this for any UI test, not just VOFocus's
 runner, and it doesn't affect the run.
 
+A Simulator used for automation grows. On iOS 27.2, iOS saves new pictures of the Lock
+Screen wallpaper (in `data/Library/Application Support/PRBPosterExtensionDataStore`)
+as automation starts it and switches apps, and never deletes old ones: a Simulator
+used for about five weeks of VOFocus runs took 55 GB, 47 GB of it wallpaper pictures.
+Check with `du -sh ~/Library/Developer/CoreSimulator/Devices/*`, and
+get the space back with Device > Erase All Content and Settings (or `xcrun simctl erase
+<UDID>`). Erasing removes the apps installed on it; VOFocus installs its own again on
+the next run.
+
+Settings sometimes ignores a tap. In one of six Simulator runs, the tap that turns on the
+Caption Panel didn't change the switch, so the runner now taps once more when the switch
+hasn't changed (#22).
+
 ## Device volume
 
 On a device, `runner_start` and `vofocus run` turn the volume down to 25% if it's

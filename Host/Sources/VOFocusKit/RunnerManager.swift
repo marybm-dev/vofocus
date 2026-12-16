@@ -834,8 +834,11 @@ public actor RunnerManager {
         guard originalCaptionPanel == false else { return nil }
         originalCaptionPanel = nil
         do {
-            _ = try await client().captionPanel(set: false)
-            return "Turned VoiceOver's Caption Panel back off."
+            // After a failed attempt to turn it on, it's usually still off: say so.
+            let result = try await client().captionPanel(set: false)
+            return result.previous
+                ? "Turned VoiceOver's Caption Panel back off."
+                : "VoiceOver's Caption Panel is off, as it was."
         } catch {
             originalCaptionPanel = false
             return """

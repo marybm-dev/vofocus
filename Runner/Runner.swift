@@ -1513,21 +1513,28 @@ final class Runner {
         let previous = isOn(toggle())
         print("VOFOCUS caption panel: \(previous ? "on" : "off"), wanted \(wanted.map { $0 ? "on" : "off" } ?? "-")")
         if let wanted, wanted != previous {
-            row.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
-            var now = isOn(toggle())
-            let deadline = Date().addingTimeInterval(2)
-            while now != wanted, Date() < deadline {
-                settle(0.3)
+            var target = row
+            var now = previous
+            // Settings sometimes drops the tap (seen once in six Simulator runs): the
+            // switch is still unchanged on a fresh screen. Then tap it once more.
+            for attempt in 1...2 where now != wanted {
+                if attempt > 1 { settle(0.8) }
+                target.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
                 now = isOn(toggle())
-            }
-            if now != wanted {
-                // On a device the switch keeps reporting its old value while this screen
-                // is open, though it did change: read it again from a fresh screen.
-                settings.navigationBars.buttons.element(boundBy: 0).tap()
-                try reveal(voiceOverRow(), in: settings).tap()
-                _ = try reveal(settings.cells["CaptionPanel"], in: settings)
-                now = isOn(toggle())
-                print("VOFOCUS caption panel: read again from a fresh screen: \(now ? "on" : "off")")
+                let deadline = Date().addingTimeInterval(2)
+                while now != wanted, Date() < deadline {
+                    settle(0.3)
+                    now = isOn(toggle())
+                }
+                if now != wanted {
+                    // On a device the switch keeps reporting its old value while this screen
+                    // is open, though it did change: read it again from a fresh screen.
+                    settings.navigationBars.buttons.element(boundBy: 0).tap()
+                    try reveal(voiceOverRow(), in: settings).tap()
+                    target = try reveal(settings.cells["CaptionPanel"], in: settings)
+                    now = isOn(toggle())
+                    print("VOFOCUS caption panel: read again from a fresh screen (tap \(attempt)): \(now ? "on" : "off")")
+                }
             }
             guard now == wanted else {
                 throw RunnerError.settings("Caption Panel is still \(now ? "on" : "off") after switching it")
