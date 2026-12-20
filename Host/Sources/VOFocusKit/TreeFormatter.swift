@@ -3,8 +3,8 @@ import Foundation
 /// Turns the runner's JSON UI tree into a short, indented outline an agent can read:
 ///
 ///     application "VOFocus Demo"
-///       staticText "Sign Up" [16,78,96,42]
-///       button "Submit" #submit [16,186,54,24]
+///       staticText "Create Account" [16,78,96,42]
+///       button "Continue" #submit [16,186,54,24]
 ///
 /// Containers with no identifier, label or value are left out and their children
 /// moved up, which removes most of the noise. The on-screen keyboard is left out too

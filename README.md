@@ -83,22 +83,22 @@ choices as flags.
 3. Read the result. Each scenario prints PASS or FAIL, then its steps:
 
    ```
-   PASS  Static screen reads heading, then One, Two, Three (static-order.yml, 27 s)
-       ✓ landing: Static Order Heading
-       ✓ walk: Static Order Heading → One Button → Two Button → Three Button
+   PASS  A book's contents read the title, then Chapter One, Two and Three (static-order.yml, 27 s)
+       ✓ landing: The Lighthouse Keeper Heading
+       ✓ walk: The Lighthouse Keeper Heading → Chapter One Button → Chapter Two Button → Chapter Three Button
    ```
 
    A failing step shows what VoiceOver said instead:
 
    ```
-   FAIL  Static screen reads heading, then One, Two, Three (static-order.yml, 28 s)
-       ✓ landing: Static Order Heading
+   FAIL  A book's contents read the title, then Chapter One, Two and Three (static-order.yml, 28 s)
+       ✓ landing: The Lighthouse Keeper Heading
        ✗ walk
            focus order differs (expected 4 stops, VoiceOver made 4):
-               1. expected "Static Order Heading", heard "Static Order Heading"
-               2. expected "One Button", heard "One Button"
-             ✗ 3. expected "Three Button", heard "Two Button"
-             ✗ 4. expected "Two Button", heard "Three Button"
+               1. expected "The Lighthouse Keeper Heading", heard "The Lighthouse Keeper Heading"
+               2. expected "Chapter One Button", heard "Chapter One Button"
+             ✗ 3. expected "Chapter Three Button", heard "Chapter Two Button"
+             ✗ 4. expected "Chapter Two Button", heard "Chapter Three Button"
    ```
 
    The run ends with a count: `19 passed, 0 failed, 2 skipped` on the Simulator. Two
@@ -154,8 +154,8 @@ A short session that checks a screen's focus order (JSON shortened):
 ```
 runner_start  → ready on Simulator iPhone 18 Pro
 app_launch    {"bundleId": "com.example.App", "arguments": ["-VOScenario", "static"]}
-vo_walk       → {"reachedEnd": true, "stops": ["Static Order Heading", "One Button",
-                 "Two Button", "Three Button"]}
+vo_walk       → {"reachedEnd": true, "stops": ["The Lighthouse Keeper Heading",
+                 "Chapter One Button", "Chapter Two Button", "Chapter Three Button"]}
 runner_stop   → Runner stopped (exit status 0).
 ```
 
@@ -303,10 +303,10 @@ order deterministic. Every focus change is logged to `os.log` (subsystem
 
 | Screen | What it checks |
 |---|---|
-| `static` | Heading and three buttons, a known baseline order |
+| `static` | A book's title and three chapter buttons, a known baseline order |
 | `counter` | Whether an XCUI `tap()` activates a control while VoiceOver is on |
 | `uikit-banner` | Save shows a banner and notifies VoiceOver with the API from `-VOFocusAPI` |
-| `swiftui-error` | Submit moves focus to an error with `@AccessibilityFocusState` |
+| `swiftui-error` | Continue on an empty sign-up form moves focus to an error with `@AccessibilityFocusState` |
 | `traits` | A toggle, a hint, long labels and a custom action: what speech capture includes |
 | `long-list` | An off-screen row whose combined label has commas, which VoiceOver speaks with extra spaces |
 | `adjustable` | A custom adjustable control and a slider, changed with VoiceOver's swipe up and down |

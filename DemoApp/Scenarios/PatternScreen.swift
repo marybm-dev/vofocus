@@ -17,21 +17,31 @@ struct PatternScreen<Good: View, Bad: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text(title)
-                    .font(.title)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Good")
-                    .font(.title2)
-                    .accessibilityAddTraits(.isHeader)
-                good
-                Text("Bad")
-                    .font(.title2)
-                    .accessibilityAddTraits(.isHeader)
-                bad
+            VStack(alignment: .leading, spacing: 16) {
+                DemoTitle(title)
+                section("Good", icon: "checkmark.circle.fill", color: .green) { good }
+                section("Bad", icon: "xmark.circle.fill", color: .red) { bad }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
+        .background(DemoStyle.background.ignoresSafeArea())
+    }
+
+    private func section(_ name: String, icon: String, color: Color,
+                         @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .foregroundStyle(color)
+                    .accessibilityHidden(true)
+                Text(name)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(color)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            content()
+        }
+        .demoCard()
     }
 }

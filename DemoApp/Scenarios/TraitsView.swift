@@ -15,26 +15,35 @@ struct TraitsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Traits")
-                .font(.title)
-                .accessibilityAddTraits(.isHeader)
-            Toggle("Notifications", isOn: $notifications)
-                .accessibilityIdentifier("toggle")
-            Button("Share") {}
-                .accessibilityHint("Shares this page")
-                .accessibilityIdentifier("hinted")
-            Button(Self.words(40)) {}
-                .lineLimit(1)
-                .accessibilityIdentifier("medium")
-            Button(Self.words(150)) {}
-                .lineLimit(1)
-                .accessibilityIdentifier("long")
+        VStack(alignment: .leading, spacing: 16) {
+            DemoTitle("Traits")
+            VStack(alignment: .leading, spacing: 14) {
+                Toggle("Notifications", isOn: $notifications)
+                    .accessibilityIdentifier("toggle")
+                Divider()
+                Button("Share") {}
+                    .accessibilityHint("Shares this page")
+                    .accessibilityIdentifier("hinted")
+            }
+            .demoCard()
+            VStack(alignment: .leading, spacing: 14) {
+                Button(Self.words(40)) {}
+                    .lineLimit(1)
+                    .accessibilityIdentifier("medium")
+                Divider()
+                Button(Self.words(150)) {}
+                    .lineLimit(1)
+                    .accessibilityIdentifier("long")
+            }
+            .demoCard()
             Button("Done") {}
+                .buttonStyle(DemoPrimaryButtonStyle())
                 .accessibilityIdentifier("done")
                 // A custom action, so VoiceOver says "Actions available" here.
                 .accessibilityAction(named: "Undo") {}
+            Spacer()
         }
         .padding()
+        .demoScreen()
     }
 }

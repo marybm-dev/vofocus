@@ -156,7 +156,7 @@ import Testing
 
     static let rows = Data("""
         {"type":"application","label":"Forecast","frame":[0,0,400,800],"children":[
-          {"type":"other","label":"10-Day Forecast","frame":[0,0,400,400],"children":[
+          {"type":"other","label":"Weekly forecast","frame":[0,0,400,400],"children":[
             {"type":"button","label":"Saturday, Drizzle, 40%, low 32°, high 49°","frame":[0,0,400,40],"children":[
               {"type":"staticText","label":"Sat","frame":[0,0,40,40]},
               {"type":"image","label":"Drizzle","frame":[40,0,40,40]},
@@ -177,9 +177,9 @@ import Testing
         """.utf8)
 
     @Test func foldsTheTextInsideARowVoiceOverReadsAsOne() throws {
-        let outline = try TreeFormatter.outline(fromJSON: Self.rows, filter: .init(within: "10-Day Forecast"))
+        let outline = try TreeFormatter.outline(fromJSON: Self.rows, filter: .init(within: "Weekly forecast"))
         #expect(outline == """
-        other "10-Day Forecast" [0,0,400,400]
+        other "Weekly forecast" [0,0,400,400]
           button "Saturday, Drizzle, 40%, low 32°, high 49°" [0,0,400,40]
             button "Details" #details [300,0,40,40]
         """)
@@ -192,7 +192,7 @@ import Testing
         let outline = try TreeFormatter.outline(fromJSON: Self.rows, filter: .init(depth: 2))
         #expect(outline == """
         application "Forecast" [0,0,400,800]
-          other "10-Day Forecast" [0,0,400,400] (2 more inside)
+          other "Weekly forecast" [0,0,400,400] (2 more inside)
           other "Air Quality" [0,400,400,100] (2 more inside)
         """)
     }

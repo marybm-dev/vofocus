@@ -1,12 +1,12 @@
-name: "Static screen reads heading, then One, Two, Three"
+name: "A book's contents read the title, then Chapter One, Two and Three"
 app:
   bundleId: "${DEMO_BUNDLE_ID}"
   install: "${DEMO_APP}"
   arguments: ["-VOScenario", "static"]
 steps:
-  - landing: "Static Order Heading"
+  - landing: "The Lighthouse Keeper Heading"
   - walk:
-      - "Static Order Heading"
-      - "One Button"
-      - "Two Button"
-      - "Three Button"
+      - "The Lighthouse Keeper Heading"
+      - "Chapter One Button"
+      - "Chapter Two Button"
+      - "Chapter Three Button"

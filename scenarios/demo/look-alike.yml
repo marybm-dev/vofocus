@@ -4,9 +4,9 @@ app:
   install: "${DEMO_APP}"
   arguments: ["-VOScenario", "look-alike"]
 steps:
-  - landing: "Look Alike Heading"
+  - landing: "Trail Review Heading"
   - walk:
-      - "Look Alike Heading"
+      - "Trail Review Heading"
       - "Rate the trail"
       - "Star Button"
       - "Star Button"
@@ -22,7 +22,7 @@ steps:
   - next: "Star Button"
   - activate:
   - walk:
-      - "Look Alike Heading"
+      - "Trail Review Heading"
       - "Rate the trail"
       - "Star Button"
       - "Star Button"

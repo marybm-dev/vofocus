@@ -39,13 +39,19 @@ struct PatternsAlertView: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
             Text("Its watering log goes too.")
-            HStack(spacing: 24) {
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 12) {
                 Button("Keep") { open = nil }
+                    .buttonStyle(.bordered)
                 Button("Delete", role: .destructive) { open = nil }
+                    .buttonStyle(.borderedProminent)
             }
         }
         .padding(24)
-        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+        .background(.background, in: RoundedRectangle(cornerRadius: 20))
+        .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
         .padding(40)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(good ? .isModal : [])

@@ -50,15 +50,25 @@ final class BannerViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = .systemGroupedBackground
 
         let title = UILabel()
         title.text = "Edit Profile"
-        title.font = .preferredFont(forTextStyle: .title1)
+        title.font = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: .largeTitle).pointSize, weight: .bold)
+        title.adjustsFontForContentSizeCategory = true
+
+        // A decorative avatar: VoiceOver skips it.
+        let avatar = UIImageView(image: UIImage(systemName: "person.crop.circle.fill"))
+        avatar.tintColor = .systemIndigo
+        avatar.contentMode = .scaleAspectFit
+        avatar.isAccessibilityElement = false
+        avatar.heightAnchor.constraint(equalToConstant: 88).isActive = true
         title.accessibilityTraits = .header
 
         var saveConfig = UIButton.Configuration.filled()
         saveConfig.title = "Save"
+        saveConfig.cornerStyle = .large
+        saveConfig.buttonSize = .large
         let save = UIButton(configuration: saveConfig)
         save.accessibilityIdentifier = "save"
         save.addAction(UIAction { [weak self] _ in self?.showBanner() }, for: .primaryActionTriggered)
@@ -67,7 +77,7 @@ final class BannerViewController: UIViewController {
         cancelConfig.title = "Cancel"
         let cancel = UIButton(configuration: cancelConfig)
 
-        let stack = UIStackView(arrangedSubviews: [title, save, cancel])
+        let stack = UIStackView(arrangedSubviews: [title, avatar, save, cancel])
         stack.axis = .vertical
         stack.spacing = 16
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -76,6 +86,9 @@ final class BannerViewController: UIViewController {
         banner.textAlignment = .center
         banner.backgroundColor = .systemGreen
         banner.textColor = .white
+        banner.font = .preferredFont(forTextStyle: .headline)
+        banner.layer.cornerRadius = 14
+        banner.layer.masksToBounds = true
         banner.accessibilityIdentifier = "banner"
         banner.isHidden = true
         banner.translatesAutoresizingMaskIntoConstraints = false

@@ -8,18 +8,14 @@ import UIKit
 struct ContainersView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Checkout")
-                .font(.title)
-                .accessibilityAddTraits(.isHeader)
+            DemoTitle("Checkout")
 
             VStack(alignment: .leading, spacing: 12) {
                 Text("Ship to").font(.headline)
                 Button("Edit address") {}
                 Button("Choose speed") {}
             }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            .demoCard()
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Shipping card")
             .accessibilityIdentifier("shipping-card")
@@ -29,10 +25,12 @@ struct ContainersView: View {
                 .accessibilityIdentifier("payment-card")
 
             Button("Place order") {}
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(DemoPrimaryButtonStyle())
                 .accessibilityIdentifier("place-order")
+            Spacer()
         }
         .padding()
+        .demoScreen()
     }
 }
 
@@ -40,8 +38,8 @@ struct ContainersView: View {
 private struct PaymentCard: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let card = UIView()
-        card.backgroundColor = .secondarySystemBackground
-        card.layer.cornerRadius = 12
+        card.backgroundColor = .secondarySystemGroupedBackground
+        card.layer.cornerRadius = 16
         card.accessibilityContainerType = .semanticGroup
         card.accessibilityLabel = "Payment card"
 

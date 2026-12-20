@@ -28,6 +28,6 @@ private struct BikeCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        .background(DemoStyle.background, in: RoundedRectangle(cornerRadius: 12))
     }
 }

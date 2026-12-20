@@ -63,7 +63,7 @@ Expected text matches speech that **contains** it, so `Save` matches "Save Butto
 VoiceOver puts spaces before commas when it reads some labels ("Toppings , Fresh" for
 the label "Toppings, Fresh"), so plain text ignores spaces before punctuation and extra
 whitespace. Wrap it in slashes for a regular expression, which matches the speech as
-is: `/^Count: [0-9]+$/`. Speech is what
+is: `/^Quantity: [0-9]+$/`. Speech is what
 VoiceOver says, including traits, values and hints on iOS 27.2 ("Notifications Switch
 button off Double tap to toggle setting.").
 
@@ -75,7 +75,7 @@ scenarios:
 
 | Settings → Accessibility → VoiceOver → Verbosity | What changes |
 | --- | --- |
-| **Controls: Speak Before** | Traits come first: "Button Save", "Heading Static Order". `expect: Save Button` fails; `expect: Save` still passes. |
+| **Controls: Speak Before** | Traits come first: "Button Save", "Heading Forecast". `expect: Save Button` fails; `expect: Save` still passes. |
 | **Controls: Don't Speak** | No traits: "Save", "Servings 2" (no "adjustable"). |
 | **Hints: Never** | No hints: "Notifications Switch button off". |
 | **Actions** not set to Speak | No "Actions available" (see [Custom actions](#custom-actions)). |

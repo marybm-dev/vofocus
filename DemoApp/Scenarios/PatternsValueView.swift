@@ -28,11 +28,20 @@ private struct Checkbox: View {
             isOn.toggle()
         } label: {
             HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 4)
+                RoundedRectangle(cornerRadius: 6)
                     .fill(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear))
-                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(lineWidth: 2))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary), lineWidth: 2))
+                    .overlay {
+                        if isOn {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
+                    }
                     .frame(width: 24, height: 24)
+                    .accessibilityHidden(true)
                 Text(title)
+                    .foregroundStyle(.primary)
             }
         }
     }

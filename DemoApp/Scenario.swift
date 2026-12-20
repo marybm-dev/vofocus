@@ -55,10 +55,10 @@ enum Scenario: String, CaseIterable, Identifiable {
 
     var summary: String {
         switch self {
-        case .staticOrder: "Heading and three buttons in a known order"
+        case .staticOrder: "A book's title and three chapters in a known order"
         case .counter: "Checks that a tap activates while VoiceOver is on"
         case .uikitBanner: "Save shows a banner and notifies VoiceOver with the API from -VOFocusAPI"
-        case .swiftuiError: "Submit moves focus to an error with @AccessibilityFocusState"
+        case .swiftuiError: "Continue moves focus to an error with @AccessibilityFocusState"
         case .traits: "Toggle, hint and long labels, to measure what speech capture includes"
         case .longList: "An off-screen row whose combined label has commas"
         case .adjustable: "A custom adjustable control and a slider (swipe up/down to change)"
@@ -79,12 +79,44 @@ enum Scenario: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The menu's icon.
+    var symbol: String {
+        switch self {
+        case .staticOrder: "book.fill"
+        case .counter: "cart.fill"
+        case .uikitBanner: "person.crop.circle.fill"
+        case .swiftuiError: "person.badge.plus"
+        case .traits: "switch.2"
+        case .longList: "fork.knife"
+        case .adjustable: "slider.horizontal.3"
+        case .containers: "creditcard.fill"
+        case .forecast: "cloud.sun.fill"
+        case .sections: "shippingbox.fill"
+        case .nested: "square.stack.3d.up.fill"
+        case .alike: "ferry.fill"
+        case .lookAlike: "star.fill"
+        case .patternsLabels: "drop.fill"
+        case .patternsTraits: "textformat"
+        case .patternsDecorative: "leaf.fill"
+        case .patternsGrouping: "bicycle"
+        case .patternsSort: "checklist"
+        case .patternsValue: "checkmark.square.fill"
+        case .patternsHint: "questionmark.bubble.fill"
+        case .patternsAlert: "exclamationmark.bubble.fill"
+        }
+    }
+
+    /// The menu icon's color: behaviors in blue, patterns in green.
+    var color: Color {
+        rawValue.hasPrefix("patterns") ? .green : .blue
+    }
+
     @MainActor @ViewBuilder
     var view: some View {
         switch self {
         case .staticOrder: StaticOrderView()
         case .counter: CounterView()
-        case .uikitBanner: UIKitBannerView()
+        case .uikitBanner: UIKitBannerView().ignoresSafeArea()
         case .swiftuiError: SwiftUIErrorView()
         case .traits: TraitsView()
         case .longList: LongListView()

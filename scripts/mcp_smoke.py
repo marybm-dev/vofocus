@@ -155,23 +155,23 @@ def main():
                                       arguments=["-VOScenario", "static"])
         check("app_launch", not is_error, session)
         walk, _ = tool_json(client, "vo_walk")
-        words = [re.search(r"Static Order|One|Two|Three", s).group(0) for s in walk.get("stops", [])
-                 if re.search(r"Static Order|One|Two|Three", s)]
-        check("vo_walk: heading, One, Two, Three", words == ["Static Order", "One", "Two", "Three"], walk)
+        words = [re.search(r"Lighthouse Keeper|One|Two|Three", s).group(0) for s in walk.get("stops", [])
+                 if re.search(r"Lighthouse Keeper|One|Two|Three", s)]
+        check("vo_walk: heading, Chapter One, Two, Three", words == ["Lighthouse Keeper", "One", "Two", "Three"], walk)
 
         print("== Long screen: rewind, headings read alike, custom actions")
         tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "sections"])
         tool_json(client, "vo_focus", element={"identifier": "done"})
         walk, _ = tool_json(client, "vo_walk", max=3)
         stops = walk.get("stops", [])
-        check("vo_walk max 3 from the bottom starts at the top", bool(stops) and "Sections" in stops[0], walk)
+        check("vo_walk max 3 from the bottom starts at the top", bool(stops) and "Deliveries" in stops[0], walk)
         walk, _ = tool_json(client, "vo_walk", until="notes")
         check("vo_walk until stops at Notes", walk.get("found") is True and "Notes" in walk["stops"][-1], walk)
         rotor, is_error = tool_json(client, "vo_rotor", item="Headings", list=True)
-        names = [re.search(r"Sections|Details|Notes", i).group(0) for i in rotor.get("items", [])
-                 if re.search(r"Sections|Details|Notes", i)]
-        check("vo_rotor list: Sections, Details, Details, Notes",
-              not is_error and names == ["Sections", "Details", "Details", "Notes"], rotor)
+        names = [re.search(r"Deliveries|Details|Notes", i).group(0) for i in rotor.get("items", [])
+                 if re.search(r"Deliveries|Details|Notes", i)]
+        check("vo_rotor list: Deliveries, Details, Details, Notes",
+              not is_error and names == ["Deliveries", "Details", "Details", "Notes"], rotor)
         focus, _ = tool_json(client, "vo_focus", element={"identifier": "sectionsScroll"})
         check("vo_focus on a scroll view says VoiceOver focused something inside",
               "doesn't focus as one element" in (focus.get("note") or ""), focus)
@@ -188,12 +188,12 @@ def main():
 
         print("== Containers rotor at different depths")
         tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "nested"])
-        tool_json(client, "vo_focus", element={"label": "Nested"})
+        tool_json(client, "vo_focus", element={"label": "Pine Valley"})
         tool_json(client, "vo_rotor", item="Containers")
         heard = [tool_json(client, "vo_swipe", direction="down")[0].get("utterance") or "" for _ in range(3)]
         check("Containers from the top skips the containers nested in a section",
               [h.split(" ")[0] for h in heard] == ["Summary", "Hourly", "Forecast"], heard)
-        tool_json(client, "vo_focus", element={"label": "Day 2"})
+        tool_json(client, "vo_focus", element={"labelContains": "Tue,"})
         swipe, _ = tool_json(client, "vo_swipe", direction="down")
         check("Containers from inside a nested container goes to its sibling",
               "Details list" in (swipe.get("utterance") or ""), swipe)
@@ -219,7 +219,7 @@ def main():
             tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "static"])
             # Moving back from the first element: the Simulator plays the boundary sound;
             # on a device (iOS 27.2) VoiceOver reads the element again. Either way focus
-            # stays, so the three nexts below still land on One, Two and Three.
+            # stays, so the three nexts below still land on Chapter One, Two and Three.
             client.tool("vo_move", direction="previous")
             for _ in range(3):
                 client.tool("vo_move", direction="next")
@@ -230,7 +230,7 @@ def main():
             check("and captions of what VoiceOver said",
                   captions and "-->" in pathlib.Path(captions.group(1).strip()).read_text(), text)
             check("and what was heard after each call",
-                  "Heard" in text and re.search(r"heard \".*(static|order|one|two|three)", text, re.I) is not None, text)
+                  "Heard" in text and re.search(r"heard \".*(lighthouse|keeper|chapter|one|two|three)", text, re.I) is not None, text)
             # Sounds in a recording are heard only sometimes (one that overlaps speech is
             # missed), so they're reported, not checked.
             sounds = sorted(set(re.findall(r"; sounds: ([^\n]+)", text)))
@@ -265,9 +265,9 @@ def main():
         _, is_error = client.tool("vo_activate", element={"identifier": "increment"})
         check("vo_activate on #increment", not is_error)
         speech, _ = tool_json(client, "vo_speech")
-        check("VoiceOver focus moved to Increment", "Increment" in speech.get("utterance", ""), speech)
+        check("VoiceOver focus moved to Add one", "Add one" in speech.get("utterance", ""), speech)
         tree, _ = client.tool("ui_tree")
-        check("count went up", '"Count: 1"' in tree, tree)
+        check("count went up", '"Quantity: 1"' in tree, tree)
 
         print("== Programmatic focus")
         for scenario, trigger, expected in [("uikit-banner", "save", "Saved successfully"),

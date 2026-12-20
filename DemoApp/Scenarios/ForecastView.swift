@@ -5,7 +5,7 @@ import SwiftUI
 /// - Each day row is one VoiceOver element whose label ("Saturday, Mostly Clear, high of
 ///   59, low of 46") differs from the button inside it ("Sat, 46°, 59°"), which is the
 ///   label XCUI shows. Swiping until VoiceOver says the button's label never finds it.
-/// - With `-VOTip YES`, a tip bubble ("Tap for More Detail") sits over Saturday's row,
+/// - With `-VOTip YES`, a tip bubble ("Tap a day to see it hour by hour") sits over Saturday's row,
 ///   so a tap on the row lands on the tip and nothing opens.
 ///
 /// - With `-VOSearch YES`, it opens with a search field focused and the keyboard up,
@@ -31,7 +31,24 @@ struct ForecastView: View {
         Day(name: "Saturday", short: "Sat", summary: "Mostly Clear", low: 46, high: 59),
         Day(name: "Sunday", short: "Sun", summary: "Partly Cloudy", low: 47, high: 56),
         Day(name: "Monday", short: "Mon", summary: "Clear", low: 43, high: 64),
+        Day(name: "Tuesday", short: "Tue", summary: "Showers", low: 48, high: 57),
+        Day(name: "Wednesday", short: "Wed", summary: "Windy", low: 45, high: 60),
+        Day(name: "Thursday", short: "Thu", summary: "Sunny", low: 44, high: 67),
     ]
+
+    /// An hour's label and symbol: "9 AM", "Noon", "3 PM".
+    static func hour(_ hour: Int) -> (label: String, symbol: String, temperature: Int) {
+        let label = switch hour {
+        case 0: "Midnight"
+        case 12: "Noon"
+        case 1..<12: "\(hour) AM"
+        default: "\(hour - 12) PM"
+        }
+        let symbol = (7..<18).contains(hour) ? (hour % 5 == 0 ? "cloud.sun.fill" : "sun.max.fill") : "moon.fill"
+        // Warmest mid-afternoon, coolest before dawn.
+        let temperature = 51 + Int((8 * cos(Double(hour - 15) * .pi / 12)).rounded())
+        return (label, symbol, temperature)
+    }
 
     @State private var opened: Day?
     @State private var showsTip = UserDefaults.standard.bool(forKey: "VOTip")
@@ -43,34 +60,56 @@ struct ForecastView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 16) {
                 if startsInSearch {
                     TextField("Search for a city", text: $query)
-                        .textFieldStyle(.roundedBorder)
+                        .padding(12)
+                        .background(DemoStyle.cardBackground, in: RoundedRectangle(cornerRadius: 12))
                         .focused($searching)
                         .accessibilityIdentifier("search")
                 }
                 Text("Forecast")
-                    .font(.title)
+                    .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(0..<24, id: \.self) { hour in
-                        Text("\(hour):00, \(50 + hour % 8)°")
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(0..<24, id: \.self) { offset in
+                        // From 8 AM, through the night, to 7 AM.
+                        let item = Self.hour((offset + 8) % 24)
+                        HStack {
+                            Text(item.label)
+                                .frame(width: 84, alignment: .leading)
+                            Image(systemName: item.symbol)
+                                .symbolRenderingMode(item.symbol == "moon.fill" ? .monochrome : .multicolor)
+                                .foregroundStyle(item.symbol == "moon.fill" ? Color.indigo : Color.primary)
+                                .frame(width: 28)
+                                .accessibilityHidden(true)
+                            Spacer()
+                            Text("\(item.temperature)°")
+                                .fontWeight(.semibold)
+                        }
+                        .padding(.vertical, 10)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(item.label), \(item.temperature)°")
+                        if offset < 23 { Divider() }
                     }
                 }
+                .demoCard(padding: 16)
                 .frame(minHeight: visibleHeight, alignment: .top)
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Hourly Forecast")
-                Text("10-Day Forecast")
-                    .font(.headline)
+                .accessibilityLabel("Hourly forecast")
+                Text("This Week")
+                    .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
                     ForEach(Self.days) { day in
                         row(day)
+                        if day.id != Self.days.last?.id { Divider() }
                     }
                 }
+                .padding(.horizontal, 16)
+                .background(DemoStyle.cardBackground, in: RoundedRectangle(cornerRadius: DemoStyle.cornerRadius))
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Daily Forecast")
+                .accessibilityLabel("Weekly forecast")
                 .overlay(alignment: .top) {
                     if showsTip { tip.offset(y: rowHeight + 10) }
                 }
@@ -78,20 +117,34 @@ struct ForecastView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
+        .background(DemoStyle.background.ignoresSafeArea())
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
         .onAppear { if startsInSearch { searching = true } }
         .sheet(item: $opened) { day in
-            VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) {
                 Button("Close") { opened = nil }
                     .accessibilityIdentifier("close")
-                Text("\(day.name) Detail")
-                    .font(.title)
+                Text(day.name)
+                    .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
-                ForEach([9, 12, 15], id: \.self) { hour in
-                    Text("\(hour):00, \(day.low + hour / 3)°")
+                Text("\(day.summary), high of \(day.high)°, low of \(day.low)°")
+                    .foregroundStyle(.secondary)
+                VStack(spacing: 0) {
+                    ForEach([9, 12, 15], id: \.self) { hour in
+                        HStack {
+                            Text(Self.hour(hour).label)
+                            Spacer()
+                            Text("\(day.low + hour / 3)°").fontWeight(.semibold)
+                        }
+                        .padding(.vertical, 10)
+                        .accessibilityElement(children: .combine)
+                    }
                 }
+                .demoCard()
+                Spacer()
             }
             .padding()
+            .demoScreen()
         }
     }
 
@@ -102,26 +155,51 @@ struct ForecastView: View {
             } label: {
                 HStack {
                     Text(day.short)
+                        .fontWeight(.medium)
+                        .frame(width: 56, alignment: .leading)
+                    Image(systemName: Self.symbol(for: day.summary))
+                        .symbolRenderingMode(.multicolor)
+                        .accessibilityHidden(true)
                     Spacer()
                     Text("\(day.low)°")
+                        .foregroundStyle(.secondary)
+                    Capsule()
+                        .fill(LinearGradient(colors: [.teal, .orange], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: 64, height: 5)
+                        .accessibilityHidden(true)
                     Text("\(day.high)°")
+                        .fontWeight(.semibold)
                 }
+                .foregroundStyle(.primary)
                 .frame(height: rowHeight)
                 .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("\(day.short), \(day.low)°, \(day.high)°")
             Image(systemName: "chevron.right")
-                .foregroundStyle(.secondary)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(day.rowLabel)
         .accessibilityHint("Double-tap for more")
     }
 
+    private static func symbol(for summary: String) -> String {
+        switch summary {
+        case "Drizzle", "Showers": "cloud.drizzle.fill"
+        case "Partly Cloudy", "Mostly Clear": "cloud.sun.fill"
+        case "Windy": "wind"
+        default: "sun.max.fill"
+        }
+    }
+
     private var tip: some View {
         HStack {
-            Image(systemName: "chart.xyaxis.line")
-            Text("Tap for More Detail")
+            Image(systemName: "hand.tap.fill")
+                .foregroundStyle(Color.accentColor)
+            Text("Tap a day to see it hour by hour")
+                .font(.subheadline)
             Spacer()
             Button {
                 showsTip = false

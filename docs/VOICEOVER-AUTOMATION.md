@@ -106,7 +106,7 @@ other; give the image a real label, or accept either in the scenario.
 
 `scripts/flake.py` runs the smoke test several times and counts each check's failures.
 On the iOS 27.2 Simulator (December 2026, 5 runs), one check failed by chance:
-`swiftui-error`, in 2 of 5 runs, where VoiceOver stayed on the Submit button instead of
+`swiftui-error`, in 2 of 5 runs, where VoiceOver stayed on the Continue button instead of
 following `@AccessibilityFocusState` to the error. Every other check passed every run.
 Scenarios that check focus the app moves give themselves `retries` for this.
 

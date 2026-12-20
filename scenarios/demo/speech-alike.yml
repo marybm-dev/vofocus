@@ -4,9 +4,9 @@ app:
   install: "${DEMO_APP}"
   arguments: ["-VOScenario", "alike"]
 steps:
-  - landing: "Speech Alike Heading"
+  - landing: "Ferry Times Heading"
   - walk:
-      - "Speech Alike Heading"
+      - "Ferry Times Heading"
       - "Departure city"
       - "Departure city Text field"
       - "Timetable Heading"

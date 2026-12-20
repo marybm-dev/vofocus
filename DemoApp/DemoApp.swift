@@ -25,12 +25,18 @@ struct RootView: View {
             NavigationStack {
                 List(Scenario.allCases) { scenario in
                     NavigationLink {
-                        scenario.view.navigationTitle(scenario.title)
+                        scenario.view
+                            .navigationTitle(scenario.title)
+                            .navigationBarTitleDisplayMode(.inline)
                     } label: {
-                        VStack(alignment: .leading) {
-                            Text(scenario.title)
-                            Text(scenario.summary).font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 14) {
+                            DemoIcon(systemName: scenario.symbol, color: scenario.color)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(scenario.title).font(.body.weight(.medium))
+                                Text(scenario.summary).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
+                        .padding(.vertical, 2)
                     }
                 }
                 .navigationTitle("VOFocus Demo")

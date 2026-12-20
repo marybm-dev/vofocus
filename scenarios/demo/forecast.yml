@@ -10,4 +10,4 @@ steps:
   # swipe to it and recognize it by the row's label.
   - activate: {label: "Sat, 46°, 59°"}
   - speech: Close
-  - next: Saturday Detail
+  - next: Saturday Heading
