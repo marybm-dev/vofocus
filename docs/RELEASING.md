@@ -89,7 +89,10 @@ Docs, tool descriptions and demo screens alone need only the first row.
    ```
 
    If the workflow fails, fix the cause and run it again by hand (Actions → Bottle →
-   Run workflow, with the tag `vX.Y.Z`). To release without a bottle instead: in
+   Run workflow, with the tag `vX.Y.Z`). A failed run uploads Homebrew's build logs as
+   the `homebrew-logs` artifact. If a new Xcode on the runner image is the cause, name
+   the previous one in the run's `xcode` input, such as
+   `/Applications/Xcode_27.2.app`: by default the workflow uses the newest Xcode 27. To release without a bottle instead: in
    `packaging/homebrew/vofocus.rb`, set `url` and `sha256` by hand, delete the
    `bottle do` block, commit it, and go on with step 6.2. The formula then builds
    from source, as it did before bottles.
