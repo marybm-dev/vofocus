@@ -24,6 +24,11 @@ class Vofocus < Formula
   def install
     # SwiftPM's own sandbox can't nest inside Homebrew's.
     ENV["SWIFT_BUILD_FLAGS"] = "--disable-sandbox"
+    # Xcode 27.3's build tool starts the C compiler with a fresh environment, which
+    # Homebrew's compiler wrapper refuses ("The build tool has reset ENV"): use
+    # Xcode's clang itself for the C code in the dependencies.
+    ENV["CC"] = Utils.safe_popen_read("xcrun", "--find", "clang").chomp
+    ENV["CXX"] = Utils.safe_popen_read("xcrun", "--find", "clang++").chomp
     system "scripts/install.sh", prefix
   end
 
