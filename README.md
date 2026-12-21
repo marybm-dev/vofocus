@@ -19,6 +19,9 @@ check:
 It also takes screenshots and records videos of the screen, with captions of what
 VoiceOver said, and with sound, what VoiceOver actually said and played.
 
+For the story behind VOFocus and a walkthrough, read the
+[1.0 announcement](https://x.com/MaryLBMC/status/2134807562243727713).
+
 ### Why not the Accessibility Inspector or the accessibility tree?
 
 Both walk the accessibility tree, and neither follows focus the app moves. So they can't
