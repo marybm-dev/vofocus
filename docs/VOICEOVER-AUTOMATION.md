@@ -110,6 +110,17 @@ On the iOS 27.2 Simulator (December 2026, 5 runs), one check failed by chance:
 following `@AccessibilityFocusState` to the error. Every other check passed every run.
 Scenarios that check focus the app moves give themselves `retries` for this.
 
+On the iOS 27.3 Simulator (Xcode 27.3, December 2026), activating sometimes does nothing:
+the double tap VOFocus sends through XCUI doesn't reach the button. Without retries, 8
+of 9 presses on demo buttons worked; Settings' rows worked every time, and on an iPhone
+and an iPad with iOS 27.3 every press worked. VOFocus can't tell that from a button that
+does nothing, so it reports what it sees: `vo_activate` returns `screenChanged: false`
+with "Nothing on screen changed after the double tap." When a press should change the
+screen, check `screenChanged`, retry, and confirm on a device. In one of about ten such
+runs, the runner also stopped answering at the end and was stopped without turning
+VoiceOver off; if VoiceOver stays on in a Simulator, turn it off in Settings >
+Accessibility > VoiceOver.
+
 On devices (iOS 27.2, December 2026), chance failures were rarer:
 
 - **iPhone 14 Pro:** none in 4 runs.

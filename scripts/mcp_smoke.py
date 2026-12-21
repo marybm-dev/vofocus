@@ -262,8 +262,12 @@ def main():
         print("== Activate an element: focus moves there first")
         tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", "counter"])
         tool_json(client, "vo_focus", element={"identifier": "count"})
-        _, is_error = client.tool("vo_activate", element={"identifier": "increment"})
+        activated, is_error = tool_json(client, "vo_activate", element={"identifier": "increment"})
         check("vo_activate on #increment", not is_error)
+        # A press that didn't take (the iOS 27.3 Simulator sometimes drops the double tap)
+        # says so: screenChanged false and a note. Report it here rather than as the
+        # later checks failing.
+        check("the press took (screenChanged)", activated.get("screenChanged") is True, activated)
         speech, _ = tool_json(client, "vo_speech")
         check("VoiceOver focus moved to Add one", "Add one" in speech.get("utterance", ""), speech)
         tree, _ = client.tool("ui_tree")
@@ -275,8 +279,9 @@ def main():
             tool_json(client, "app_launch", bundleId=bundle_id, arguments=["-VOScenario", scenario])
             focus, _ = tool_json(client, "vo_focus", element={"identifier": trigger})
             check(f"{scenario}: vo_focus on #{trigger}", "utterance" in focus, focus)
-            _, is_error = client.tool("vo_activate")
+            activated, is_error = tool_json(client, "vo_activate")
             check(f"{scenario}: vo_activate", not is_error)
+            check(f"{scenario}: the press took (screenChanged)", activated.get("screenChanged") is True, activated)
             speech, is_error = tool_json(client, "vo_speech", contains=expected, timeout=5)
             check(f"{scenario}: VoiceOver lands on \"{expected}\"", not is_error, speech)
 
