@@ -1095,11 +1095,11 @@ final class Runner {
         case end
     }
 
-    /// One swipe with the rotor set, and what VoiceOver said.
-    private func rotorSwipe(up: Bool, in app: XCUIApplication) -> RotorStep {
+    /// One swipe with the rotor set, and what VoiceOver said within `timeout` seconds.
+    private func rotorSwipe(up: Bool, in app: XCUIApplication, timeout: TimeInterval = 3) -> RotorStep {
         let before = try? vo.currentSpeech().utterance
         if up { app.swipeUp() } else { app.swipeDown() }
-        let said = try? waitForNewSpeech(after: before, timeout: 3)
+        let said = try? waitForNewSpeech(after: before, timeout: timeout)
         print("VOFOCUS rotor list: swipe \(up ? "up" : "down") from \(before ?? "-") heard \(said ?? "nothing new")")
         guard let said, said != before else { return .same }
         if Self.isRotorEnd(said) {
@@ -1130,7 +1130,10 @@ final class Runner {
             start = previous
         }
         print("VOFOCUS rotor list: started on \(start)")
-        guard case .moved(let first) = rotorSwipe(up: false, in: app) else {
+        // The first swipe gets longer to speak: on devices (iOS 27.3), VoiceOver once took
+        // more than 3 seconds there, and the list came back with only the first element.
+        // It only adds time when nothing new comes; swiping again could skip one.
+        guard case .moved(let first) = rotorSwipe(up: false, in: app, timeout: 8) else {
             // Nothing after the first element; it may be the only one. From the element
             // after it, the rotor goes back to it if it is.
             _ = try vo.moveForward()

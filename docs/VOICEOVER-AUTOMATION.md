@@ -112,8 +112,9 @@ Scenarios that check focus the app moves give themselves `retries` for this.
 
 On the iOS 27.3 Simulator (Xcode 27.3, December 2026), activating sometimes does nothing:
 the double tap VOFocus sends through XCUI doesn't reach the button. Without retries, 8
-of 9 presses on demo buttons worked; Settings' rows worked every time, and on an iPhone
-and an iPad with iOS 27.3 every press worked. VOFocus can't tell that from a button that
+of 9 presses on demo buttons worked; Settings' rows worked every time. On devices it's
+rarer: an iPad with iOS 27.3 pressed every time, and an iPhone with the iOS 27.4 beta
+missed one press in 5 smoke-test runs. VOFocus can't tell that from a button that
 does nothing, so it reports what it sees: `vo_activate` returns `screenChanged: false`
 with "Nothing on screen changed after the double tap." When a press should change the
 screen, check `screenChanged`, retry, and confirm on a device. In one of about ten such
@@ -127,6 +128,11 @@ On devices (iOS 27.2, December 2026), chance failures were rarer:
 - **iPad mini:** in 6 runs, the Headings rotor's list once read every heading twice,
   and once `vo_activate` neither moved focus nor pressed the button. Both passed in
   every other run.
+
+On iOS 27.3 and the 27.4 beta (December 2026), the Headings rotor's list came back short
+twice, once on each device: after the first swipe down, VoiceOver said nothing new
+within 3 seconds, so the list stopped at the first heading (or was empty). It passed in
+the other 5 iPhone runs. The runner now waits up to 8 seconds after that first swipe.
 
 A device run fails if something else takes the device over. Two iPhone runs failed
 during a phone call made from another device through the iPhone: activations did
