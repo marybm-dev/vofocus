@@ -68,6 +68,18 @@ signs the runner, and prints the commands to run checks and add a device server 
 agent. Without a terminal, `vofocus setup --team <ID> --device <name or UDID>` takes the
 choices as flags.
 
+A free Apple account works too: its personal team signs the runner, the demo app and
+device recordings. Sign the account in to Xcode (Settings > Accounts) first, so Xcode
+can make the team's profiles. Then:
+
+- The first run fails until you trust the developer on the device: Settings > General >
+  VPN & Device Management, choose your developer certificate and tap Trust.
+- A free team can have only 3 apps on a device. VOFocus uses 2 (the runner and the
+  demo app), which leaves one for the app you test if a free team signs it too. Delete
+  other apps signed by a free team to make room.
+- Apple's free-team profiles expire after 7 days. VOFocus builds the runner at each
+  start, which lets Xcode make new ones (not yet tried past an expiry).
+
 ## Quick start: run the demo checks
 
 1. Install VOFocus (above).
@@ -387,9 +399,7 @@ can change in any release.
 
 Each release is tested on the Simulator and at least one device, with the iOS and Xcode
 versions in [Requirements](#requirements). VOFocus hasn't been tested on iPhone Duo yet,
-so whether it works there is unknown. Nor has a device run been signed with a free Apple
-account's personal team: `vofocus setup` offers one, but whether the runner and its
-broadcast extension sign and install with it is unknown. Support for a new major iOS or
+so whether it works there is unknown. Support for a new major iOS or
 Xcode version comes in a minor release; dropping an old one is announced in the release
 notes of the release before.
 

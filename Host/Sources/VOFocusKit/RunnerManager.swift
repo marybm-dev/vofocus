@@ -632,6 +632,15 @@ public actor RunnerManager {
             check that Settings > Developer > Enable UI Automation is on and the device stays \
             unlocked. If it keeps happening, restart the device.
             """,
+        "maximum number of installed apps using a free developer profile": """
+            A free Apple account's team can have only 3 apps on a device, and VOFocus needs 2 \
+            (the runner and the demo app or yours). Delete other apps signed by a free team from \
+            the device, then start again.
+            """,
+        "Developer App Certificate is not trusted": """
+            Trust the developer on the device: Settings > General > VPN & Device Management, \
+            choose your developer certificate and tap Trust.
+            """,
         "not been explicitly trusted": """
             Trust the developer on the device: Settings > General > VPN & Device Management, \
             choose your developer certificate and tap Trust.

@@ -15,6 +15,25 @@ import Testing
         #expect(error.contains("Enable UI Automation"))
     }
 
+    @Test func hintsAtTrustingTheDeveloper() throws {
+        let log = """
+            Testing failed:
+            \tThe application could not be launched because the Developer App Certificate is not trusted.
+            \tVOFocusRunner-Runner encountered an error (Failed to install or launch the test runner.)
+            """
+        let error = try #require(RunnerManager.lastError(inLog: log))
+        #expect(error.contains("Settings > General > VPN & Device Management"))
+    }
+
+    @Test func hintsAtTheFreeAccountsAppLimit() throws {
+        let log = """
+            Testing failed:
+            \tVOFocusRunner-Runner encountered an error (Failed to install or launch the test runner. (Underlying Error: Unable to Install “VOFocus Runner”. This device has reached the maximum number of installed apps using a free developer profile: {(
+            """
+        let error = try #require(RunnerManager.lastError(inLog: log))
+        #expect(error.contains("only 3 apps"))
+    }
+
     @Test func skipsTheHarmlessExitCodeZeroLine() {
         #expect(RunnerManager.lastError(inLog: "error: the following command failed with exit code 0 but produced no further output") == nil)
     }
