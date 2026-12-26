@@ -565,7 +565,10 @@ func demoCommand(_ options: Options) async throws -> Int32 {
     let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     process.waitUntilExit()
     guard process.terminationStatus == 0, let demo = Demo.buildResult(output) else {
-        throw RuntimeError("Building the demo app failed (exit \(process.terminationStatus)); see the output above.")
+        let hint = device.map {
+            " If it says it can't find the device: after a restart, its developer services can take a while to come up; run xcrun devicectl device info ddiServices --device \($0), then try again."
+        } ?? ""
+        throw RuntimeError("Building the demo app failed (exit \(process.terminationStatus)); see the output above.\(hint)")
     }
     for (name, value) in demo { setenv(name, value, 1) }
 

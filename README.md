@@ -241,7 +241,9 @@ switches back). Each session starts on the Simulator, or on `VOFOCUS_DEVICE` if 
 Run `vofocus setup` once first. The server reaches the runner over the CoreDevice
 tunnel (the encrypted link to a paired device, over the cable or Wi-Fi). The device may
 ask for its passcode to allow UI automation, usually after it was locked or restarted,
-so keep an eye on it. Turn on Do Not Disturb, or VoiceOver reads a notification banner
+so keep an eye on it. Right after a restart, Xcode may not see the device yet ("Unable
+to find a destination"), over Wi-Fi especially: `xcrun devicectl device info ddiServices
+--device <UDID>` brings up its developer services. Turn on Do Not Disturb, or VoiceOver reads a notification banner
 instead of the app.
 
 ### Limit which apps and devices an agent can use

@@ -34,6 +34,15 @@ import Testing
         #expect(error.contains("only 3 apps"))
     }
 
+    @Test func hintsAtDeveloperServicesWhenXcodeCantSeeTheDevice() throws {
+        let log = """
+            xcodebuild: error: Unable to find a destination matching the provided destination specifier:
+            \t\t{ platform:iOS, id:00000000-0000000000000001 }
+            """
+        let error = try #require(RunnerManager.lastError(inLog: log))
+        #expect(error.contains("devicectl device info ddiServices"))
+    }
+
     @Test func skipsTheHarmlessExitCodeZeroLine() {
         #expect(RunnerManager.lastError(inLog: "error: the following command failed with exit code 0 but produced no further output") == nil)
     }

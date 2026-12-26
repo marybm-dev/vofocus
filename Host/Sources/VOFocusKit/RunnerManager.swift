@@ -649,6 +649,12 @@ public actor RunnerManager {
             Trust the developer on the device: Settings > General > VPN & Device Management, \
             choose your developer certificate and tap Trust.
             """,
+        "Unable to find a destination matching": """
+            Xcode doesn't see the device yet. After the device restarts, its developer \
+            services can take a while to come up, over Wi-Fi especially: run \
+            xcrun devicectl device info ddiServices --device <UDID> (or connect the cable), \
+            then start again.
+            """,
         "provisioning profile": "Signing needs a team: run vofocus setup.",
         "No Account for Team": "Sign in to that team's account in Xcode > Settings > Accounts, or run vofocus setup.",
         "device is locked": "Unlock the device and keep it unlocked while the runner starts.",
