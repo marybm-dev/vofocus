@@ -1648,6 +1648,13 @@ private final class SpeechLog: @unchecked Sendable {
 
     nonisolated(unsafe) private let service: XCUIVoiceOverService
 
+    /// How often to read. The iOS 27.3 Simulator sometimes drops double taps for a while
+    /// (see VOICEOVER-AUTOMATION.md). In such a stretch, a sample with no VOFocus code
+    /// lost 18 of 20 presses when read every 0.1 s (from 0.5 s in) and none when read
+    /// every 0.5 s, back to back; every 0.25 s, 30 of 30 arrived. The iOS 27.2 Simulator
+    /// minded neither.
+    static let interval: TimeInterval = 0.25
+
     init(service: XCUIVoiceOverService, before: String?) {
         self.service = service
         last = before
@@ -1660,7 +1667,7 @@ private final class SpeechLog: @unchecked Sendable {
                     if speech != last { heard.append(speech); last = speech }
                 }
             }
-            Thread.sleep(forTimeInterval: 0.1)
+            Thread.sleep(forTimeInterval: Self.interval)
         }
         done.signal()
     }
