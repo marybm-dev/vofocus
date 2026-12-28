@@ -655,6 +655,14 @@ public actor RunnerManager {
             xcrun devicectl device info ddiServices --device <UDID> (or connect the cable), \
             then start again.
             """,
+        "isn't registered in your developer account": """
+            Register the device with your team once: build any app to it from Xcode with \
+            that team, or add it on the Apple Developer website (Devices), then start again.
+            """,
+        "doesn't include the currently selected device": """
+            Register the device with your team once: build any app to it from Xcode with \
+            that team, or add it on the Apple Developer website (Devices), then start again.
+            """,
         "provisioning profile": "Signing needs a team: run vofocus setup.",
         "No Account for Team": "Sign in to that team's account in Xcode > Settings > Accounts, or run vofocus setup.",
         "device is locked": "Unlock the device and keep it unlocked while the runner starts.",

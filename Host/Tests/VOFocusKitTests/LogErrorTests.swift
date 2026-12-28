@@ -43,6 +43,15 @@ import Testing
         #expect(error.contains("devicectl device info ddiServices"))
     }
 
+    @Test func hintsAtRegisteringANewDevice() throws {
+        let log = """
+            /tmp/VOFocus.xcodeproj: error: Device "Test iPhone" isn't registered in your developer account. The device must be registered in order to be included in a provisioning profile. (in target 'VOFocusRunner' from project 'VOFocus')
+            /tmp/VOFocus.xcodeproj: error: Provisioning profile "iOS Team Provisioning Profile: *" doesn't include the currently selected device "Test iPhone" (identifier 00000000-0000000000000001).
+            """
+        let error = try #require(RunnerManager.lastError(inLog: log))
+        #expect(error.contains("Register the device with your team"))
+    }
+
     @Test func skipsTheHarmlessExitCodeZeroLine() {
         #expect(RunnerManager.lastError(inLog: "error: the following command failed with exit code 0 but produced no further output") == nil)
     }
