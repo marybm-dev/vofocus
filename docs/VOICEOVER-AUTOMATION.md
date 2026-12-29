@@ -174,9 +174,10 @@ Tested on the iPhone Duo Simulator (iOS 27.3) and an iPhone Duo (iOS 27.4 beta),
   Home Screen stays in portrait there, but some apps rotate.
 - **Open (inner display), taps don't move VoiceOver's focus.** With VoiceOver on, an XCUI
   tap on an element leaves VoiceOver where it was, though it works folded and by hand. A
-  sample with no VOFocus code shows it; it's reported to Apple. VOFocus moves VoiceOver to
-  an element with a tap, so `vo_focus`, `vo_activate` with an element, and checks that
-  start on one (such as look-alike walks) fail or swipe through the screen instead.
+  sample with no VOFocus code shows it; it's reported to Apple as FB26172357. VOFocus
+  moves VoiceOver to an element with a tap, so `vo_focus`, `vo_activate` with an element,
+  and checks that start on one (such as look-alike walks) fail or swipe through the
+  screen instead.
   Walks and swipes from where VoiceOver is work.
 - **Open, VoiceOver says which side the port is on** ("Port on left" or "right") when it
   turns on inside an app, as on iPad, and doesn't announce the app: a session's landing is
