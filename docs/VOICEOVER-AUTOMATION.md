@@ -36,6 +36,9 @@ and use.
   rotor or an element's own VoiceOver activation. VOFocus can check that VoiceOver says
   "Actions available" and read each action's name with a swipe down. See
   [scenarios/README.md](../scenarios/README.md#custom-actions).
+- **Apple has been asked for the missing pieces** (FB26172835): activating the element
+  VoiceOver is on as VoiceOver does, performing a custom action by name, putting
+  VoiceOver on a given element, choosing a rotor setting, and adjusting a value.
 - **VoiceOver occasionally swallows a move,** especially right after it lands in an app.
   `/vo/walk` retries a repeated element once before treating it as the end of the screen.
 
