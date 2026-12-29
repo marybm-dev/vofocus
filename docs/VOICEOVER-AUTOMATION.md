@@ -129,6 +129,11 @@ On devices (iOS 27.2, December 2026), chance failures were rarer:
   and once `vo_activate` neither moved focus nor pressed the button. Both passed in
   every other run.
 
+A device recording sometimes doesn't start (December 2026: 4 of 13 iPad starts, 1 of 3
+iPhone starts): the sheet shows, VoiceOver is on Start Sharing when it's pressed, and the
+extension never reports starting. The runner then tries the whole start once more, which
+started it in one of the two times it was needed.
+
 On iOS 27.3 and the 27.4 beta (December 2026), the Headings rotor's list came back short
 twice, once on each device: after the first swipe down, VoiceOver said nothing new
 within 3 seconds, so the list stopped at the first heading (or was empty). It passed in

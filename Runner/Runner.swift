@@ -1189,8 +1189,20 @@ final class Runner {
     private func pressSystemButton(_ button: XCUIElement) throws {
         let issues = IssueCollector.shared.collect {
             if vo.isEnabled {
-                button.tap()
-                settle(0.5)
+                // The double tap presses whatever VoiceOver is on, so make sure the tap
+                // moved it to the button first (it always had, in the runs logged so far).
+                let label = button.label
+                var onButton = false
+                for tries in 1...3 where !onButton {
+                    button.tap()
+                    let deadline = Date().addingTimeInterval(2)
+                    repeat {
+                        settle(0.25)
+                        let speech = (try? vo.currentSpeech().utterance) ?? ""
+                        onButton = !label.isEmpty && speech.localizedCaseInsensitiveContains(label)
+                    } while !onButton && Date() < deadline
+                    print("VOFOCUS system button \"\(label)\": tap \(tries) \(onButton ? "moved VoiceOver to it" : "didn't move VoiceOver to it")")
+                }
                 button.doubleTap()
             } else {
                 button.tap()
@@ -1265,34 +1277,46 @@ final class Runner {
         // ("invalid broadcast session"), so the runner comes to the front for the start,
         // then hands back to the app under test.
         let runnerApp = XCUIApplication(bundleIdentifier: Bundle.main.bundleIdentifier ?? "")
-        runnerApp.activate()
-        var handedBack = false
-        defer { if !handedBack { handBack() } }
-        // The picker's button opens iOS's broadcast sheet; nobody needs to see the picker.
-        let picker = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
-        picker.preferredExtension = extensionID
-        picker.showsMicrophoneButton = false
-        guard let button = picker.subviews.compactMap({ $0 as? UIButton }).first else {
-            throw RunnerError.badRequest("iOS's broadcast picker has no button to press")
-        }
         let started = BroadcastStartWatcher()
         defer { started.stop() }
-        button.sendActions(for: .touchUpInside)
-        let start = springboard.buttons["Start Sharing"]
-        guard start.waitForExistence(timeout: 10) else {
-            throw RunnerError.badRequest("iOS didn't show its screen sharing sheet")
+        var handedBackAt = 0.0
+        // On devices (December 2026), some starts never reached the extension, though
+        // the sheet showed and VoiceOver was on Start Sharing when it was pressed; a
+        // second try usually starts it.
+        for attempt in 1...2 {
+            if attempt > 1 {
+                // A slow first start that has since begun needs no second one.
+                if started.fired || recordingIndicator().exists { break }
+                print("VOFOCUS broadcast: the extension never reported starting; trying once more")
+            }
+            runnerApp.activate()
+            var handedBack = false
+            defer { if !handedBack { handBack() } }
+            // The picker's button opens iOS's broadcast sheet; nobody needs to see the picker.
+            let picker = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+            picker.preferredExtension = extensionID
+            picker.showsMicrophoneButton = false
+            guard let button = picker.subviews.compactMap({ $0 as? UIButton }).first else {
+                throw RunnerError.badRequest("iOS's broadcast picker has no button to press")
+            }
+            button.sendActions(for: .touchUpInside)
+            let start = springboard.buttons["Start Sharing"]
+            guard start.waitForExistence(timeout: 10) else {
+                throw RunnerError.badRequest("iOS didn't show its screen sharing sheet")
+            }
+            try pressSystemButton(start)
+            // iOS counts down for 3 seconds before it starts, and shows no recording
+            // indicator while the broadcasting app is in front.
+            settle(4)
+            handBack()
+            handedBack = true
+            handedBackAt = Date().timeIntervalSince1970
+            // The extension says when it has started. iOS's recording indicator also shows
+            // it on an iPhone; an iPad shows it differently, so it isn't relied on.
+            if waitUntil(timeout: .seconds(20), { started.fired || self.recordingIndicator().exists }) { break }
         }
-        try pressSystemButton(start)
-        // iOS counts down for 3 seconds before it starts, and shows no recording
-        // indicator while the broadcasting app is in front.
-        settle(4)
-        handBack()
-        handedBack = true
-        let handedBackAt = Date().timeIntervalSince1970
-        // The extension says when it has started. iOS's recording indicator also shows it
-        // on an iPhone; an iPad shows it differently, so it isn't relied on.
-        guard waitUntil(timeout: .seconds(20), { started.fired || self.recordingIndicator().exists }) else {
-            throw RunnerError.badRequest("the broadcast didn't start (the extension never reported starting)")
+        guard started.fired || recordingIndicator().exists else {
+            throw RunnerError.badRequest("the broadcast didn't start (the extension never reported starting, twice)")
         }
         print("VOFOCUS broadcast started")
         return BroadcastResult(recording: true, handedBackAt: handedBackAt, extensionID: extensionID)
