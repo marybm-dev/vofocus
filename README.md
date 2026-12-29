@@ -400,8 +400,10 @@ and notes, log output, the build folder's layout and the demo app aren't interfa
 can change in any release.
 
 Each release is tested on the Simulator and at least one device, with the iOS and Xcode
-versions in [Requirements](#requirements). VOFocus hasn't been tested on iPhone Duo yet,
-so whether it works there is unknown. Support for a new major iOS or
+versions in [Requirements](#requirements). On iPhone Duo, VOFocus works folded, on the
+outer display; open, on the inner display, an iOS bug keeps taps from moving VoiceOver's
+focus, so checks that go to an element fail
+([details](docs/VOICEOVER-AUTOMATION.md#iphone-duo)). Support for a new major iOS or
 Xcode version comes in a minor release; dropping an old one is announced in the release
 notes of the release before.
 
