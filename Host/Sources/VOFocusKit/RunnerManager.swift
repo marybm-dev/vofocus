@@ -534,9 +534,9 @@ public actor RunnerManager {
         process.standardOutput = handle
         process.standardError = handle
         process.standardInput = FileHandle.nullDevice
-        process.terminationHandler = { [weak self] _ in
+        process.terminationHandler = { [weak self] exited in
             try? handle.close()
-            Task { await self?.markExited() }
+            Task { await self?.markExited(exited) }
         }
         exitedEarly = false
         unexpectedStop = nil
@@ -564,12 +564,17 @@ public actor RunnerManager {
             """
     }
 
-    private func markExited() async {
-        guard let process else { return }
+    /// Called when `exited` ends. By then a new runner may have replaced it (a restart),
+    /// and that one is still running: reading its terminationStatus would crash, and its
+    /// state isn't this one's to change.
+    private func markExited(_ exited: Process) async {
+        guard let process, process === exited else { return }
         if (try? String(contentsOf: configuration.pidURL, encoding: .utf8)) == String(process.processIdentifier) {
             try? FileManager.default.removeItem(at: configuration.pidURL)
         }
         let up = await isUp()
+        // isUp() waited: a new runner may have started meanwhile; it's not this one's.
+        guard self.process === exited else { return }
         if wasReady {
             // It was ready: exiting without saying it stopped (which it does after a
             // shutdown) means something else ended it.
