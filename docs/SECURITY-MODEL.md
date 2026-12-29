@@ -117,7 +117,9 @@ security design.
     screen (`POST /broadcast/start`, `/broadcast/stop`). Starting opens iOS's screen
     sharing sheet with the extension chosen and presses **Start Sharing** for you, which
     is the consent step iOS asks for; the runner comes to the front for a moment, as iOS
-    requires. iOS shows its recording indicator for as long as the broadcast runs.
+    requires. If the extension doesn't report starting within 20 seconds, the runner
+    opens the sheet and presses Start Sharing once more. iOS shows its recording
+    indicator for as long as the broadcast runs.
     Stopping posts the Darwin notification `dev.vofocus.broadcast.stop`, which the
     extension listens for. Any app on the device can post this notification. Posting it
     can only end a recording early; it can't start, redirect or delete one. The runner
