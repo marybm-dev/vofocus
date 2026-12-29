@@ -278,7 +278,10 @@ features if a test asks; VOFocus's runner doesn't ask for any of them.
 - **Microphone:** not needed and not requested, on the Mac or the device.
 - **macOS permissions:** without a screen recording's sound, VOFocus needs no macOS
   permission. Recording the Simulator's screen uses `simctl io recordVideo`
-  and needs no macOS permission; macOS's Screen Recording permission isn't used.
+  and needs no macOS permission; macOS's Screen Recording permission isn't used. On a
+  Simulator with two screens (iPhone Duo), VOFocus first takes a screenshot of each
+  with `simctl io screenshot`, into a temporary file deleted at once, to record the
+  one in use.
 - **What a screen recording holds:** like a screenshot, everything on the screen,
   notifications included, not only the app under test. On a device it also holds the
   sound every app plays, VoiceOver included, whatever the device's volume. It never

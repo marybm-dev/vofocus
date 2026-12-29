@@ -14,9 +14,46 @@ struct ScreenPixels {
     private let bytes: [UInt8]
 
     @MainActor static func capture() -> ScreenPixels? {
-        let image = XCUIScreen.main.screenshot().image
+        let image = screenInUse().screenshot().image
         guard let cgImage = image.cgImage, image.size.width > 0 else { return nil }
         return ScreenPixels(cgImage, scale: CGFloat(cgImage.width) / image.size.width)
+    }
+
+    /// The screen the app is on. iPhone Duo lists both of its screens as active, and
+    /// XCUIScreen.main can be the one not in use, which is black: then pick the screen
+    /// that shows something. Remembered for a few seconds, since a walk asks often.
+    @MainActor static func screenInUse() -> XCUIScreen {
+        let screens = XCUIScreen.screens
+        guard screens.count > 1 else { return .main }
+        if let cached = chosenScreen, Date().timeIntervalSince(cached.at) < 5, cached.index < screens.count {
+            return screens[cached.index]
+        }
+        // A folded iPhone Duo still lists its inner screen, and screenshotting it fails
+        // ("Cannot screenshot inactive display"): that screen isn't the one in use.
+        let brightness = screens.map { screen -> Double in
+            var image: CGImage?
+            let issues = IssueCollector.shared.collect { image = screen.screenshot().image.cgImage }
+            guard issues.isEmpty, let image else { return -1 }
+            return ScreenPixels(image, scale: 1)?.meanBrightness() ?? 0
+        }
+        let index = brightness.indices.max(by: { brightness[$0] < brightness[$1] }) ?? 0
+        chosenScreen = (index, Date())
+        return screens[index]
+    }
+
+    @MainActor private static var chosenScreen: (index: Int, at: Date)?
+
+    /// The average brightness of the picture, 0 to 1, from every 16th pixel each way.
+    func meanBrightness() -> Double {
+        var total = 0, count = 0
+        for y in stride(from: 0, to: height, by: 16) {
+            for x in stride(from: 0, to: width, by: 16) {
+                let offset = (y * width + x) * 4
+                total += Int(bytes[offset]) + Int(bytes[offset + 1]) + Int(bytes[offset + 2])
+                count += 1
+            }
+        }
+        return count == 0 ? 0 : Double(total) / Double(count * 3 * 255)
     }
 
     init?(_ image: CGImage, scale: CGFloat) {

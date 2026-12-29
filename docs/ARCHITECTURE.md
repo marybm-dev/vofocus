@@ -111,7 +111,8 @@ There are two ways to capture the screen:
 
 - **On a Simulator, the Mac records.** `simctl io recordVideo` takes the picture and a
   process tap takes VoiceOver's speech and sounds, never the microphone. VOFocus puts
-  them together into one MP4 when the recording stops.
+  them together into one MP4 when the recording stops. A Simulator with two screens
+  (iPhone Duo) needs one named: VOFocus records the one that isn't dark.
 - **On a device, the runner records.** `scripts/embed-broadcast.sh` puts the
   `VOFocusBroadcast` extension in the runner app only while recording is on.
   `POST /broadcast/start` presses Start Sharing on iOS's screen sharing sheet, and iOS

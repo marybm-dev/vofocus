@@ -554,7 +554,10 @@ final class Runner {
             var heard: String?
             do { heard = try vo.currentSpeech().utterance }
             catch let error as XCUIVoiceOverService.Error where error.code == .noSpeech {}  // Not yet.
-            if let speech = heard, !speech.isEmpty, !Self.systemAnnouncements.contains(speech) {
+            // iPhone Duo's inner display says which side the port is on when VoiceOver
+            // turns on inside an app, as an iPad does ("Port on left"); it isn't a landing.
+            if let speech = heard, !speech.isEmpty, !Self.systemAnnouncements.contains(speech),
+               !Self.isPortAnnouncement(speech) {
                 if appName.isEmpty || speech.hasPrefix(appName) { return speech }
                 if speech != stale {
                     if candidate?.speech != speech { candidate = (speech, Date()) }
@@ -1476,7 +1479,7 @@ final class Runner {
     /// The screen as a JPEG, scaled to `width` points wide so it stays small enough for
     /// an agent to look at.
     private func screenshot(width: Double) -> Screenshot {
-        let image = XCUIScreen.main.screenshot().image
+        let image = ScreenPixels.screenInUse().screenshot().image
         let scale = min(1, width / image.size.width)
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
         let format = UIGraphicsImageRendererFormat()

@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import Foundation
+import ImageIO
 import VOFocusKit
 
 /// A finished screen recording: the video (with sound) and its captions.
@@ -123,16 +124,40 @@ public actor ScreenRecorder {
         } else {
             notes.append("No sound: recording the Simulator's audio needs macOS 14.2 or later.")
         }
+        var started = try await startRecordVideo(udid, display: nil)
+        // A Simulator with more than one screen (iPhone Duo) needs one named; simctl
+        // can't tell which is in use, so record the one that isn't dark.
+        if !started.started, started.output.contains("Cannot choose between"),
+           let display = await Self.litDisplay(udid, among: Self.displayChoices(in: started.output)) {
+            started = try await startRecordVideo(udid, display: display)
+        }
+        guard started.started else {
+            let process = started.process
+            if process.isRunning { process.interrupt() }
+            _ = await audio?.stop()
+            audio = nil
+            throw ScreenRecordingError("The Simulator didn't start recording its screen (simctl io recordVideo).")
+        }
+        videoStarted = Date()
+    }
+
+    /// Starts `simctl io recordVideo` and waits until it reports the first frame, or
+    /// exits. Returns whether it started and what it printed.
+    private func startRecordVideo(_ udid: String, display: String?)
+        async throws -> (started: Bool, output: String, process: Process) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-        process.arguments = ["simctl", "io", udid, "recordVideo", "--codec=h264", "--force", rawVideo.path]
+        process.arguments = ["simctl", "io", udid, "recordVideo", "--codec=h264", "--force"]
+            + (display.map { ["--display=\($0)"] } ?? []) + [rawVideo.path]
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output
         let started = StartedFlag()
+        let printed = OutputText()
         output.fileHandleForReading.readabilityHandler = { handle in
-            let data = handle.availableData
-            if String(decoding: data, as: UTF8.self).contains("Recording started") { started.set() }
+            let text = String(decoding: handle.availableData, as: UTF8.self)
+            printed.append(text)
+            if text.contains("Recording started") { started.set() }
         }
         try process.run()
         simctl = process
@@ -142,13 +167,60 @@ public actor ScreenRecorder {
         while !started.isSet && process.isRunning && Date() < deadline {
             try? await Task.sleep(for: .milliseconds(50))
         }
-        guard started.isSet else {
-            if process.isRunning { process.interrupt() }
-            _ = await audio?.stop()
-            audio = nil
-            throw ScreenRecordingError("The Simulator didn't start recording its screen (simctl io recordVideo).")
+        if !started.isSet, !process.isRunning {
+            try? await Task.sleep(for: .milliseconds(100))  // The rest of its output.
         }
-        videoStarted = Date()
+        return (started.isSet, printed.text, process)
+    }
+
+    /// The displays simctl offers when it can't choose one, such as
+    /// "    --display=3  LCD-1 (primary-1) 2007x2853".
+    static func displayChoices(in output: String) -> [String] {
+        output.split(separator: "\n").compactMap { line in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix("--display=") else { return nil }
+            return trimmed.dropFirst("--display=".count).split(separator: " ").first.map(String.init)
+        }
+    }
+
+    /// Of `displays`, the one showing something: a folded iPhone Duo's inner screen,
+    /// or its outer one when open, is black. Each is screenshotted to a temporary file,
+    /// deleted at once.
+    static func litDisplay(_ udid: String, among displays: [String]) async -> String? {
+        var best: (display: String, brightness: Double)?
+        for display in displays {
+            let file = FileManager.default.temporaryDirectory.appending(path: "vofocus-display-\(UUID().uuidString).png")
+            defer { try? FileManager.default.removeItem(at: file) }
+            guard (try? await Shell.run(["xcrun", "simctl", "io", udid, "screenshot", "--display=\(display)", file.path]))?.status == 0,
+                  let brightness = meanBrightness(of: file) else { continue }
+            if brightness > (best?.brightness ?? -1) { best = (display, brightness) }
+        }
+        return best?.display
+    }
+
+    /// The average brightness of an image, 0 to 1, from a small copy of it.
+    static func meanBrightness(of file: URL) -> Double? {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 64,
+              ] as CFDictionary)
+        else { return nil }
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn, !pixels.isEmpty else { return nil }
+        var total = 0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            total += Int(pixels[index]) + Int(pixels[index + 1]) + Int(pixels[index + 2])
+        }
+        return Double(total) / Double(pixels.count / 4 * 3 * 255)
     }
 
     private func stopSimulator() async -> URL? {
@@ -380,6 +452,14 @@ public actor ScreenRecorder {
 public struct ScreenRecordingError: Error, CustomStringConvertible {
     public let description: String
     init(_ description: String) { self.description = description }
+}
+
+/// Text a process prints, collected from its output handler's thread.
+private final class OutputText: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = ""
+    var text: String { lock.withLock { value } }
+    func append(_ more: String) { lock.withLock { value += more } }
 }
 
 private final class StartedFlag: @unchecked Sendable {
