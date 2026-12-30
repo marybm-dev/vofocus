@@ -4,14 +4,14 @@
 class Vofocus < Formula
   desc "Drive real VoiceOver on iOS Simulators and devices from agents and CI"
   homepage "https://github.com/marybm-dev/vofocus"
-  url "https://github.com/marybm-dev/vofocus/archive/refs/tags/v1.0.2.tar.gz"
-  sha256 "f36782fbbefaf883a906a5a4583af504475d052286d46f1c55e84cfa2e1f50a0"
+  url "https://github.com/marybm-dev/vofocus/archive/refs/tags/v1.0.3.tar.gz"
+  sha256 "50212fef61986c63d03ebd4d37050a4b8416d0775af2479e5c14e2eda56127f6"
   license "Apache-2.0"
   head "https://github.com/marybm-dev/vofocus.git", branch: "main"
 
   bottle do
-    root_url "https://github.com/marybm-dev/vofocus/releases/download/v1.0.2"
-    sha256 cellar: :any_skip_relocation, arm64_golden_gate: "257293cd978b04e0f884777fa75a15f6f1db1a3c079e2981f776a18c0d41a920"
+    root_url "https://github.com/marybm-dev/vofocus/releases/download/v1.0.3"
+    sha256 cellar: :any_skip_relocation, arm64_golden_gate: "2461b577c4ccf00214afab422598a0f93e3eba559679a1684b55932c347ce0f2"
   end
 
   # Only to build; installing a bottle doesn't need it.
