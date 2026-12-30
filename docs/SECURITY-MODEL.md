@@ -153,6 +153,11 @@ security design.
     - **Logged:** the levels go in the runner log and, as percentages, to the agent or
       the terminal.
     - **Simulator:** it does nothing.
+  - Turn the device's **orientation**, and fold or open an **iPhone Duo Simulator**'s
+    hinge, through XCUIDevice, when a scenario, `--orientation`/`--posture` or the
+    `device_posture` tool asks. Nothing is stored; the CLI and MCP server remember the
+    original and put it back when the runner stops, when the MCP session ends, and on
+    Ctrl-C. A physical Duo's hinge isn't changed.
   - Change VoiceOver's **Navigation Style** (flat or grouped) by driving the Settings
     app. The setting persists, so the CLI and MCP server remember the original and
     put it back when the runner stops, when the MCP session ends, and on Ctrl-C.

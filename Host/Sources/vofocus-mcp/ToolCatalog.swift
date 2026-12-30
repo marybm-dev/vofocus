@@ -308,6 +308,23 @@ enum ToolCatalog {
                                   "description": "Omit to read the current style"]),
             ], required: [])),
         Tool(
+            name: "device_posture",
+            description: """
+                Read the device's orientation (and on iPhone Duo, whether it's folded or open), or \
+                change them, to check how the app's UI and VoiceOver order adapt. Omit both to read. \
+                orientation turns the Simulator or device as a person would. posture folds or opens \
+                the iPhone Duo Simulator; a physical Duo can't be folded or opened by a test, so ask \
+                the user to. runner_stop (and the server, when the session ends) puts the original \
+                back. On iPhone Duo's inner display, a tap doesn't move VoiceOver's focus (an iOS \
+                bug), so prefer vo_walk and vo_move there.
+                """,
+            inputSchema: object([
+                "orientation": .object(["type": "string",
+                                        "enum": ["portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight"]]),
+                "posture": .object(["type": "string", "enum": ["folded", "open"],
+                                    "description": "iPhone Duo only"]),
+            ], required: [])),
+        Tool(
             name: "ui_tree",
             description: """
                 The app's UI as an indented outline: type, "label", #identifier, = value, [x,y,w,h]. \
@@ -569,6 +586,19 @@ enum ToolCatalog {
                 // Through the manager, which puts the original back when the runner stops.
                 let result = try await manager.setNavigationStyle(style)
                 return text(#"{"style":"\#(result.style)","previous":"\#(result.previous)"}"#)
+            case "device_posture":
+                let orientation = arguments["orientation"]?.stringValue
+                let posture = arguments["posture"]?.stringValue
+                guard orientation != nil || posture != nil else {
+                    return try await forward(manager, "GET", "/settings/posture")
+                }
+                // Through the manager, which puts the original back when the runner stops.
+                let result = try await manager.setPosture(orientation: orientation, hinge: posture)
+                var fields = [#""orientation":"\#(result.orientation)""#,
+                              #""previousOrientation":"\#(result.previousOrientation)""#]
+                if let hinge = result.hinge { fields.append(#""posture":"\#(hinge)""#) }
+                if let previous = result.previousHinge { fields.append(#""previousPosture":"\#(previous)""#) }
+                return text("{" + fields.joined(separator: ",") + "}")
             case "vo_activate":
                 return try await forward(manager, "POST", "/vo/activate", body: arguments)
             case "ui_tree":

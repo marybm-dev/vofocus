@@ -86,6 +86,22 @@ struct NavigationStyleResult: Encodable {
     let previous: String
 }
 
+struct PostureRequest: Decodable {
+    /// "portrait", "portraitUpsideDown", "landscapeLeft" or "landscapeRight".
+    let orientation: String?
+    /// iPhone Duo: "folded" or "open".
+    let hinge: String?
+}
+
+struct PostureResult: Encodable {
+    /// As above, or "faceUp", "faceDown" or "unknown" when read.
+    let orientation: String
+    let previousOrientation: String
+    /// "folded", "open" or "partlyOpen"; nil on a device without a hinge.
+    let hinge: String?
+    let previousHinge: String?
+}
+
 struct SwipeRequest: Decodable {
     /// "up" or "down".
     let direction: String

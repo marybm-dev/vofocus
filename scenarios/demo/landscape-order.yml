@@ -1,0 +1,16 @@
+name: "Turned to landscape, the book's contents still read the title, then the chapters"
+# orientation turns the device (or Simulator) for this scenario; VOFocus puts it back
+# after the run. --orientation does the same for every scenario in a run. Turned
+# sideways, VoiceOver often says the orientation instead of announcing the app, so
+# there's no landing step: the walk checks the order.
+orientation: landscapeLeft
+app:
+  bundleId: "${DEMO_BUNDLE_ID}"
+  install: "${DEMO_APP}"
+  arguments: ["-VOScenario", "static"]
+steps:
+  - walk:
+      - "The Lighthouse Keeper Heading"
+      - "Chapter One Button"
+      - "Chapter Two Button"
+      - "Chapter Three Button"

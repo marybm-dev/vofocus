@@ -173,6 +173,26 @@ extension RunnerClient {
         return try await call("GET", "/settings/navigationStyle", body: Optional<Int>.none)
     }
 
+    public struct Posture: Decodable, Sendable {
+        /// "portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight", or when
+        /// read, "faceUp", "faceDown" or "unknown".
+        public let orientation: String
+        public let previousOrientation: String
+        /// iPhone Duo: "folded", "open" or "partlyOpen"; nil without a hinge.
+        public let hinge: String?
+        public let previousHinge: String?
+    }
+
+    /// Reads the device's orientation and iPhone Duo hinge, or changes them. The hinge
+    /// can only be changed on the Simulator.
+    public func posture(orientation: String? = nil, hinge: String? = nil) async throws -> Posture {
+        struct Body: Encodable { let orientation: String?; let hinge: String? }
+        if orientation != nil || hinge != nil {
+            return try await call("POST", "/settings/posture", body: Body(orientation: orientation, hinge: hinge))
+        }
+        return try await call("GET", "/settings/posture", body: Optional<Int>.none)
+    }
+
     public struct Status: Decodable, Sendable {
         public let voiceOver: Bool
         /// VoiceOver was on before the runner started, so stopping leaves it on.

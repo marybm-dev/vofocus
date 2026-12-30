@@ -108,6 +108,9 @@ public actor RunnerManager {
     private var finishing: Task<Void, Never>?
     /// The Navigation Style to put back, when this manager changed it.
     private var originalNavigationStyle: String?
+    /// The orientation and hinge before this manager changed them, put back at stop.
+    private var originalOrientation: String?
+    private var originalHinge: String?
     /// The Caption Panel's setting before this manager turned it on, put back at stop.
     private var originalCaptionPanel: Bool?
     /// The device's volume before this manager lowered it, put back at stop.
@@ -406,6 +409,7 @@ public actor RunnerManager {
         }
         if wasUp || busy {
             restored += await restoreNavigationStyle().map { $0 + " " } ?? ""
+            restored += await restorePosture().map { $0 + " " } ?? ""
             restored += await restoreCaptionPanel().map { $0 + " " } ?? ""
             restored += await restoreVolume().map { $0 + " " } ?? ""
         }
@@ -787,6 +791,53 @@ public actor RunnerManager {
         }
     }
 
+    // MARK: - Posture
+
+    /// The orientation to put back for one read before a change. A freshly booted
+    /// Simulator reports "unknown" while showing portrait, so that's put back as portrait;
+    /// a device lying flat ("faceUp", "faceDown") is put back lying flat.
+    static func orientationToRestore(_ previous: String) -> String {
+        previous == "unknown" ? "portrait" : previous
+    }
+
+    /// What the orientation and hinge were before this manager changed them (nil: not
+    /// changed), so a scenario that doesn't ask for one runs with it as it was.
+    public var orientationAsFound: String? { originalOrientation }
+    public var hingeAsFound: String? { originalHinge }
+
+    /// Changes the orientation and, on an iPhone Duo Simulator, the hinge, remembering
+    /// what they were, which stop() and shutdownIfOwned() put back.
+    public func setPosture(orientation: String?, hinge: String?) async throws -> RunnerClient.Posture {
+        let result = try await client().posture(orientation: orientation, hinge: hinge)
+        if orientation != nil, originalOrientation == nil, result.previousOrientation != result.orientation {
+            originalOrientation = Self.orientationToRestore(result.previousOrientation)
+        }
+        if hinge != nil, originalHinge == nil, let previous = result.previousHinge, previous != result.hinge,
+           previous != "partlyOpen" {
+            originalHinge = previous
+        }
+        return result
+    }
+
+    /// Puts back the orientation and hinge this manager changed. Returns what happened,
+    /// or nil if it changed nothing.
+    public func restorePosture() async -> String? {
+        let orientation = originalOrientation, hinge = originalHinge
+        guard orientation != nil || hinge != nil else { return nil }
+        originalOrientation = nil
+        originalHinge = nil
+        let what = [hinge.map { "the hinge (\($0))" }, orientation.map { "the orientation (\($0))" }]
+            .compactMap { $0 }.joined(separator: " and ")
+        do {
+            // The hinge first: the orientation to put back is the one it had in that posture.
+            if let hinge { _ = try await client().posture(hinge: hinge) }
+            if let orientation { _ = try await client().posture(orientation: orientation) }
+            return "Put back \(what)."
+        } catch {
+            return "Couldn't put back \(what) (\(error)): turn or fold the device back by hand."
+        }
+    }
+
     // MARK: - Caption Panel
 
     /// Turns VoiceOver's Caption Panel on, remembering whether it was off, which stop()
@@ -876,12 +927,13 @@ public actor RunnerManager {
         }
     }
 
-    /// Call when the host process exits: puts back the Navigation Style, Caption Panel
-    /// and volume if this manager changed them, stops the runner if this manager started it, and waits for
+    /// Call when the host process exits: puts back the Navigation Style, orientation,
+    /// hinge, Caption Panel and volume if this manager changed them, stops the runner if this manager started it, and waits for
     /// a stopped runner's xcodebuild to finish with the device (up to 5 minutes), so
     /// it isn't left running. `progress` hears what it's waiting for.
     public func shutdownIfOwned(progress: (@Sendable (String) -> Void)? = nil) async {
         if let restored = await restoreNavigationStyle() { progress?(restored) }
+        if let restored = await restorePosture() { progress?(restored) }
         if let restored = await restoreCaptionPanel() { progress?(restored) }
         if let restored = await restoreVolume() { progress?(restored) }
         if process != nil {

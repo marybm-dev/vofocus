@@ -55,6 +55,12 @@ let usage = """
                                for the run, and put it back afterwards. Scenarios with
                                `navigationStyle: grouped` run only with grouped; the
                                rest only without it (or with flat)
+      --orientation <portrait|portraitUpsideDown|landscapeLeft|landscapeRight>
+                               Turn the device (or Simulator) for the run, and put it
+                               back afterwards. A scenario's own `orientation:` wins
+      --posture <folded|open>  iPhone Duo: fold or open it for the run (the Simulator;
+                               a physical Duo must already be so), and put it back
+                               afterwards. A scenario's own `posture:` wins
       --write                  record: overwrite the scenario file
       --team <ID>              setup: your 10-character Apple developer team ID
       --bundle-prefix <prefix> setup: bundle ID prefix for the runner
@@ -88,9 +94,11 @@ struct Options {
     var team: String?
     var bundlePrefix: String?
     var navigationStyle: String?
+    var orientation: String?
+    var posture: String?
 
     static let valueOptions: Set = ["--device", "--simulator", "--port", "--retries", "--junit", "--video", "--team",
-                                    "--bundle-prefix", "--navigation-style"]
+                                    "--bundle-prefix", "--navigation-style", "--orientation", "--posture"]
     static let flags: Set = ["--keep-runner", "--write", "--video-sound"]
 
     /// Parses options in any order; `--name=value` and `--name value` both work.
@@ -135,6 +143,14 @@ struct Options {
             case "--navigation-style":
                 guard ["flat", "grouped"].contains(value) else { throw UsageError("--navigation-style is flat or grouped") }
                 options.navigationStyle = value
+            case "--orientation":
+                guard let match = Scenario.orientations.first(where: { $0.lowercased() == value.lowercased() }) else {
+                    throw UsageError("--orientation is \(Scenario.orientations.joined(separator: ", "))")
+                }
+                options.orientation = match
+            case "--posture":
+                guard Scenario.postures.contains(value.lowercased()) else { throw UsageError("--posture is folded or open") }
+                options.posture = value.lowercased()
             default: break
             }
         }
@@ -275,8 +291,38 @@ func lowerVolume(_ manager: RunnerManager) async {
     }
 }
 
+/// Turns or folds the device as `scenario` asks, or as the run's --orientation and
+/// --posture ask. Each is decided on its own: one neither asks for goes back to how it
+/// was before the run, if an earlier scenario changed it. Returns why the scenario
+/// can't run this way (a physical iPhone Duo can't be folded or opened by a test), or nil.
+func applyPosture(_ scenario: Scenario?, _ options: Options, _ manager: RunnerManager) async -> String? {
+    let orientation = scenario?.orientation ?? options.orientation
+    let posture = scenario?.posture ?? options.posture
+    guard orientation != nil || posture != nil else {
+        if let message = await manager.restorePosture() { note(message) }
+        return nil
+    }
+    // What neither asks for goes back to how it was.
+    let asFound = (orientation: await manager.orientationAsFound, hinge: await manager.hingeAsFound)
+    let restoring = (orientation == nil ? asFound.orientation : nil, posture == nil ? asFound.hinge : nil)
+    if restoring.0 != nil || restoring.1 != nil {
+        _ = try? await manager.setPosture(orientation: restoring.0, hinge: restoring.1)
+    }
+    do {
+        let result = try await manager.setPosture(orientation: orientation, hinge: posture)
+        var changed: [String] = []
+        if posture != nil, result.previousHinge != result.hinge { changed.append("\(result.hinge ?? "-")") }
+        if orientation != nil, result.previousOrientation != result.orientation { changed.append(result.orientation) }
+        if !changed.isEmpty { note("Set the device to \(changed.joined(separator: ", ")); it's put back after the run.") }
+        return nil
+    } catch {
+        return "needs \([posture, orientation].compactMap { $0 }.joined(separator: ", ")): \(error)"
+    }
+}
+
 func restoreSettings(_ manager: RunnerManager) async {
     await restoreNavigationStyle(manager)
+    if let message = await manager.restorePosture() { note(message) }
     if let message = await manager.restoreCaptionPanel() { note(message) }
     if let message = await manager.restoreVolume() { note(message) }
 }
@@ -411,6 +457,12 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
             results.append(skipped)
             continue
         }
+        if let reason = await applyPosture(scenario, options, manager) {
+            let skipped = ScenarioResult(scenario: scenario, steps: [], seconds: 0, skipped: reason, attempts: 0)
+            Report.print(skipped)
+            results.append(skipped)
+            continue
+        }
         try await installIfNeeded(scenario, manager: manager)
         if let missing = await missingApp(scenario, manager) {
             Report.print(missing)
@@ -442,6 +494,7 @@ func runScenarios(_ scenarios: [Scenario], _ options: Options, _ manager: Runner
                 runner = ScenarioRunner(client: try await readyRunner(manager))
                 await lowerVolume(manager)
                 try await applyNavigationStyle(options, manager)
+                _ = await applyPosture(scenario, options, manager)
                 if options.video != nil { await turnOnCaptionPanel(manager) }
                 attempts -= 1
                 continue
@@ -506,13 +559,18 @@ func recordCommand(_ options: Options) async throws -> Int32 {
         let runner = ScenarioRunner(client: client)
         do {
             try await applyNavigationStyle(options, manager)
+            if let reason = await applyPosture(scenario, options, manager) {
+                throw UsageError("this scenario \(reason)")
+            }
             try await installIfNeeded(scenario, manager: manager)
             var result = await missingApp(scenario, manager)
             if result == nil { result = await runner.run(scenario) }
             await restoreNavigationStyle(manager)
+            if let message = await manager.restorePosture() { note(message) }
             return result!
         } catch {
             await restoreNavigationStyle(manager)
+            if let message = await manager.restorePosture() { note(message) }
             throw error
         }
     }
@@ -771,12 +829,13 @@ do {
     switch command {
     case "run", "demo":
         let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--retries", "--junit",
-                            "--video", "--video-sound", "--navigation-style"]
+                            "--video", "--video-sound", "--navigation-style", "--orientation", "--posture"]
         let options = try Options.parse(rest, allowed: allowed)
         if options.videoSound && options.video == nil { throw UsageError("--video-sound goes with --video <folder>") }
         exit(try await command == "demo" ? demoCommand(options) : runCommand(options))
     case "record":
-        let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--write", "--navigation-style"]
+        let allowed: Set = ["--device", "--simulator", "--port", "--keep-runner", "--write", "--navigation-style",
+                            "--orientation", "--posture"]
         exit(try await recordCommand(Options.parse(rest, allowed: allowed)))
     case "setup":
         exit(try await setupCommand(Options.parse(rest, allowed: ["--team", "--bundle-prefix", "--device"])))

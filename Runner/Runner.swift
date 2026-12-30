@@ -194,6 +194,12 @@ final class Runner {
         case ("POST", "/settings/navigationStyle"):
             return .json(try navigationStyle(set: decode(NavigationStyleRequest.self, from: request).style))
 
+        case ("GET", "/settings/posture"):
+            return .json(try posture(set: nil))
+
+        case ("POST", "/settings/posture"):
+            return .json(try posture(set: decode(PostureRequest.self, from: request)))
+
         case ("POST", "/vo/walk"):
             return .json(try walk(decode(WalkRequest.self, from: request)))
 
@@ -458,7 +464,7 @@ final class Runner {
                 }
                 utterance = heard
             } catch let error as XCUIVoiceOverService.Error where error.code == .noSpeech {
-                note = "VoiceOver didn't announce \(app.label.isEmpty ? "the app" : app.label) within 20 s, so where it landed is unknown. vo_speech or vo_walk (GET /vo/current, POST /vo/walk) shows it."
+                note = Self.unknownLandingNote(app.label, lastSpeech: try? vo.currentSpeech().utterance)
             }
             settle(1.5)
         } else if vo.isEnabled {
@@ -477,7 +483,7 @@ final class Runner {
             } catch let error as XCUIVoiceOverService.Error where error.code == .noSpeech {
                 // The app can launch fine without VoiceOver announcing it, for example
                 // right after the app was killed. That's no reason to fail the session.
-                note = "VoiceOver didn't announce \(appName.isEmpty ? "the app" : appName) within 20 s, so where it landed is unknown. vo_speech or vo_walk (GET /vo/current, POST /vo/walk) shows it."
+                note = Self.unknownLandingNote(appName, lastSpeech: try? vo.currentSpeech().utterance)
             }
             // VoiceOver can still pull focus back to its first landing for a moment.
             settle(1.5)
@@ -533,6 +539,24 @@ final class Runner {
 
     /// iPad's "Port on left" (or right, top, bottom), which VoiceOver says when it turns
     /// on inside an app.
+    /// Why a session's landing is unknown. Turned sideways or upside down, VoiceOver often
+    /// says the orientation when it turns on instead of announcing the app (iOS 27.3,
+    /// Simulator).
+    static func unknownLandingNote(_ appName: String, lastSpeech: String?) -> String {
+        let app = appName.isEmpty ? "the app" : appName
+        if let said = lastSpeech, isOrientationAnnouncement(said) {
+            return "VoiceOver said \"\(said)\" instead of announcing \(app), as it does when the device isn't upright, so where it landed is unknown. vo_speech or vo_walk (GET /vo/current, POST /vo/walk) shows it."
+        }
+        return "VoiceOver didn't announce \(app) within 20 s, so where it landed is unknown. vo_speech or vo_walk (GET /vo/current, POST /vo/walk) shows it."
+    }
+
+    /// What VoiceOver says when the device turns ("Portrait", "Portrait flipped",
+    /// "Landscape left"): not where it landed, and not the app speaking.
+    static func isOrientationAnnouncement(_ speech: String) -> Bool {
+        speech.range(of: #"^(portrait( flipped)?|landscape (left|right))$"#,
+                     options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     static func isPortAnnouncement(_ speech: String) -> Bool {
         speech.range(of: #"^Port on (left|right|top|bottom)$"#, options: .regularExpression) != nil
     }
@@ -557,7 +581,7 @@ final class Runner {
             // iPhone Duo's inner display says which side the port is on when VoiceOver
             // turns on inside an app, as an iPad does ("Port on left"); it isn't a landing.
             if let speech = heard, !speech.isEmpty, !Self.systemAnnouncements.contains(speech),
-               !Self.isPortAnnouncement(speech) {
+               !Self.isPortAnnouncement(speech), !Self.isOrientationAnnouncement(speech) {
                 if appName.isEmpty || speech.hasPrefix(appName) { return speech }
                 if speech != stale {
                     if candidate?.speech != speech { candidate = (speech, Date()) }
@@ -586,7 +610,8 @@ final class Runner {
         repeat {
             do {
                 let speech = try vo.currentSpeech().utterance
-                if !Self.systemAnnouncements.contains(speech), isWanted(speech) {
+                if !Self.systemAnnouncements.contains(speech), !Self.isOrientationAnnouncement(speech),
+                   isWanted(speech) {
                     if speech != previous { return speech }
                     last = speech
                 }
@@ -1613,6 +1638,65 @@ final class Runner {
             throw RunnerError.settings("Navigation Style is still \(now) after choosing \(wanted)")
         }
         return NavigationStyleResult(style: now, previous: previous)
+    }
+
+    // MARK: - Posture
+
+    static let orientations: [(name: String, value: UIDeviceOrientation)] = [
+        ("portrait", .portrait), ("portraitUpsideDown", .portraitUpsideDown),
+        ("landscapeLeft", .landscapeLeft), ("landscapeRight", .landscapeRight),
+        ("faceUp", .faceUp), ("faceDown", .faceDown),
+    ]
+
+    static func orientationName(_ orientation: UIDeviceOrientation) -> String {
+        orientations.first { $0.value == orientation }?.name ?? "unknown"
+    }
+
+    /// An iPhone Duo hinge angle in radians as a posture: folded near 0, open near π.
+    static func hingeName(_ angle: CGFloat) -> String {
+        angle < 0.2 ? "folded" : angle > .pi - 0.2 ? "open" : "partlyOpen"
+    }
+
+    /// Reads the device's orientation and, on iPhone Duo, its hinge, and with a request
+    /// changes them (XCUIDevice.orientation; XCUIDevice.hinge, on the Simulator only).
+    /// The app's UI adapts as it would for a person turning or opening the device.
+    private func posture(set request: PostureRequest?) throws -> PostureResult {
+        let device = XCUIDevice.shared
+        let previousOrientation = Self.orientationName(device.orientation)
+        let previousHinge = device.hinge.map { Self.hingeName($0.angle) }
+        if let wanted = request?.hinge {
+            guard let hinge = device.hinge else {
+                throw RunnerError.badRequest("this device has no hinge: hinge is for iPhone Duo")
+            }
+            let angles: [String: CGFloat] = ["folded": 0, "open": .pi]
+            guard let angle = angles[wanted] else { throw RunnerError.badRequest("hinge is folded or open") }
+            #if targetEnvironment(simulator)
+            if Self.hingeName(hinge.angle) != wanted {
+                hinge.angle = angle
+                settle(2)  // The other screen takes over.
+            }
+            #else
+            // XCUIHinge's documentation: opening a closed device from a test fails the
+            // test. Folding one wouldn't fold the phone either.
+            if Self.hingeName(hinge.angle) != wanted {
+                throw RunnerError.badRequest("a test can't fold or open a physical iPhone Duo: do it by hand")
+            }
+            #endif
+        }
+        if let wanted = request?.orientation {
+            // faceUp and faceDown too, so the host can put back a device found lying flat.
+            guard let value = Self.orientations.first(where: { $0.name == wanted })?.value else {
+                throw RunnerError.badRequest("orientation is portrait, portraitUpsideDown, landscapeLeft or landscapeRight")
+            }
+            if device.orientation != value {
+                device.orientation = value
+                settle(1)  // The rotation animates.
+            }
+        }
+        return PostureResult(orientation: Self.orientationName(device.orientation),
+                             previousOrientation: previousOrientation,
+                             hinge: device.hinge.map { Self.hingeName($0.angle) },
+                             previousHinge: previousHinge)
     }
 
     /// Scrolls `element` into view in Settings, or explains which row it couldn't find.

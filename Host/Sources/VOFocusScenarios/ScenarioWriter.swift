@@ -19,6 +19,8 @@ public enum ScenarioWriter {
         if scenario.deviceOnly { lines.append("deviceOnly: true") }
         if scenario.retries > 0 { lines.append("retries: \(scenario.retries)") }
         if let style = scenario.navigationStyle { lines.append("navigationStyle: \(style)") }
+        if let orientation = scenario.orientation { lines.append("orientation: \(orientation)") }
+        if let posture = scenario.posture { lines.append("posture: \(posture)") }
         lines.append("steps:")
         for (index, step) in scenario.steps.enumerated() {
             let observed = result.flatMap { index < $0.steps.count ? $0.steps[index].observed : nil }

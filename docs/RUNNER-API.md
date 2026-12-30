@@ -80,6 +80,7 @@ curl -H "$AUTH" 'localhost:8740/vo/current?contains=Saved%20successfully&timeout
 | `POST /vo/focus` | Move VoiceOver to an element (a single tap with VoiceOver on) |
 | `POST /vo/activate` | Activate the focused element (VoiceOver double tap), or `{"element":…}` |
 | `POST /vo/rotor` | `{"item":"Containers"}`: turns the rotor until VoiceOver says that setting. With `"list":true` it also returns `items`, every element the setting moves between, in order |
+| `GET`, `POST /settings/posture` | Reads the orientation and iPhone Duo hinge, or changes them: `{"orientation":"portrait"\|"portraitUpsideDown"\|"landscapeLeft"\|"landscapeRight","hinge":"folded"\|"open"}`, either or both. Returns `orientation`, `hinge` (`folded`, `open` or `partlyOpen`; absent without a hinge) and their `previous…` values. The hinge changes only on the Simulator; on a device, a different hinge fails with `badRequest` |
 | `GET`, `POST /settings/navigationStyle` | Reads VoiceOver's Navigation Style, or sets it: `{"style":"flat"\|"grouped"}`. Drives the Settings app with VoiceOver off, so it ends the session |
 | `GET`, `POST /settings/captionPanel` | Reads whether VoiceOver's Caption Panel is on, or sets it: `{"on":true}`. Drives the Settings app with VoiceOver off, so it ends the session |
 | `POST /broadcast/start`, `/broadcast/stop` | On a device whose runner has the broadcast extension: start recording the screen (presses Start Sharing on iOS's sheet; returns when the app under test was back in front, and the extension's bundle ID), or stop it |

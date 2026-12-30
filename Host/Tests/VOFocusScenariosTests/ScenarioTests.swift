@@ -105,6 +105,23 @@ import VOFocusKit
         }
     }
 
+    @Test func parsesOrientationAndPosture() throws {
+        let scenario = try Scenario.parse(
+            "name: x\napp: {bundleId: a}\norientation: LandscapeLeft\nposture: open\nsteps: [next: ]")
+        #expect(scenario.orientation == "landscapeLeft")
+        #expect(scenario.posture == "open")
+        let plain = try Scenario.parse("name: x\napp: {bundleId: a}\nsteps: [next: ]")
+        #expect(plain.orientation == nil && plain.posture == nil)
+        #expect(throws: ScenarioError.self) {
+            try Scenario.parse("name: x\napp: {bundleId: a}\norientation: sideways\nsteps: [next: ]")
+        }
+        #expect(throws: ScenarioError.self) {
+            try Scenario.parse("name: x\napp: {bundleId: a}\nposture: half\nsteps: [next: ]")
+        }
+        let written = ScenarioWriter.yaml(for: scenario)
+        #expect(written.contains("orientation: landscapeLeft") && written.contains("posture: open"))
+    }
+
     @Test func parsesContainerNavigation() throws {
         let scenario = try Scenario.parse("""
             name: x

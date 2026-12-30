@@ -137,7 +137,10 @@ vofocus record scenarios/new-check.yml --write         # fill in expectations
 `vofocus run` starts the runner and stops it at the end (`--keep-runner` leaves it up).
 It exits 1 if any scenario fails. `--junit` writes JUnit XML, `--retries <n>` reruns a
 failed scenario, and `--video <folder>` records each one
-([below](#screenshots-and-screen-recordings)).
+([below](#screenshots-and-screen-recordings)). `--orientation` turns the device for the
+run and `--posture folded|open` folds or opens an iPhone Duo Simulator; run the same
+scenarios once per combination to check them all
+([scenarios](scenarios/README.md#orientation-and-iphone-duo)).
 
 Before the first scenario on a runner it started, `vofocus run` launches the app until
 VoiceOver speaks after two launches in a row, for up to 6 minutes. A slow CI Simulator
@@ -190,6 +193,7 @@ runner_stop   → Runner stopped (exit status 0).
 | `vo_swipe` | VoiceOver's swipe up or down: adjusts a control, reads the next custom action, or moves by the rotor's setting |
 | `vo_rotor` | Turns the rotor to a setting, such as Headings, or lists what it moves between |
 | `vo_navigation_style` | Reads or sets VoiceOver's Navigation Style (flat or grouped) |
+| `device_posture` | Reads or sets the orientation, and folds or opens an iPhone Duo Simulator |
 | `vo_speech` | What VoiceOver last said, or waits until it says some text |
 | `ui_tree` | The app's UI as a compact outline, off-screen elements included |
 | `ui_tap`, `ui_type` | Plain XCUI tap and typing |

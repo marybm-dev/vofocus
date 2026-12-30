@@ -339,6 +339,35 @@ Returns JSON:
 | `style` | `flat` or `grouped` | The style now |
 | `previous` | `flat` or `grouped` | The style before this call; the same as `style` when reading |
 
+### `device_posture`
+
+Reads the device's orientation and, on iPhone Duo, whether it's folded or open, or
+changes them, so a check can see how the app's layout and VoiceOver's order adapt.
+`runner_stop` (and the server, when the session ends) puts the original back. The hinge
+can only be changed on the iPhone Duo Simulator: a test can't fold or open a physical
+Duo, so the call fails and says so unless the device is already that way.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `orientation` | `portrait`, `portraitUpsideDown`, `landscapeLeft` or `landscapeRight` | none: leave it | The orientation to turn to |
+| `posture` | `folded` or `open` | none: leave it | iPhone Duo only |
+
+With neither, it reads them. Returns JSON:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `orientation` | string | Now: one of the above, or `faceUp`, `faceDown` or `unknown` |
+| `previousOrientation` | string | Before this call |
+| `posture` | `folded`, `open` or `partlyOpen`, optional | iPhone Duo only: now |
+| `previousPosture` | string, optional | iPhone Duo only: before this call |
+
+Turned sideways or upside down, VoiceOver often says the orientation instead of
+announcing the app when `app_launch` turns it on; then the landing is unknown and the
+note says why;
+`vo_walk` shows the order. On the Duo's inner display, `portrait` is the wider way up. The inner display has its
+own VoiceOver limits; see
+[VOICEOVER-AUTOMATION.md](VOICEOVER-AUTOMATION.md#iphone-duo).
+
 ## The UI tree and plain XCUI
 
 ### `ui_tree`

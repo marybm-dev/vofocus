@@ -189,7 +189,9 @@ Tested on the iPhone Duo Simulator (iOS 27.3) and an iPhone Duo (iOS 27.4 beta),
   phone is folded, and Xcode then waits for it to be unlocked. Opening and folding it
   again brought the display back.
 - **The Simulator:** a VOFocus runner restarts the Simulator when it starts, which folds a
-  Duo Simulator. With two screens, a recording uses the one that isn't dark.
+  Duo Simulator; `posture: open` (or `--posture open`, or `device_posture`) opens it
+  again through XCUIDevice's hinge, and `orientation:` turns it. With two screens, a
+  recording uses the one that isn't dark.
 
 ## Device volume
 

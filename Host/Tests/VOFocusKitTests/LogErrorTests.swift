@@ -96,3 +96,12 @@ import Testing
         #expect(DeviceCheck.allows(phone, allowlist: ["simulator"], fixed: "Test iPhone"))
     }
 }
+
+@Suite struct PostureRestoreTests {
+    @Test func putsBackWhatTheDeviceShowed() {
+        // A freshly booted Simulator reports unknown while showing portrait.
+        #expect(RunnerManager.orientationToRestore("unknown") == "portrait")
+        #expect(RunnerManager.orientationToRestore("faceUp") == "faceUp")
+        #expect(RunnerManager.orientationToRestore("landscapeLeft") == "landscapeLeft")
+    }
+}

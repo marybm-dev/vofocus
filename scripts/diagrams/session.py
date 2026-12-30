@@ -11,7 +11,7 @@ DESC = (
     "CoreDevice tunnel address on a device. 2, Settings: the Mac remembers each setting it "
     "changes; on a device the volume goes down to 25% once VoiceOver is on, checked after "
     "every press, the Caption Panel goes on with screenshots or recording, "
-    "and the Navigation Style changes only when asked. 3, Warm-up, vofocus run only: on a "
+    "and the Navigation Style, orientation and iPhone Duo hinge change only when asked. 3, Warm-up, vofocus run only: on a "
     "runner it started, it launches the first scenario's app and moves VoiceOver until two "
     "tries in a row get speech, for up to 6 minutes. 4, Commands: each tool call or scenario "
     "step is one HTTP request with the token; launching an app turns VoiceOver on, and the "
@@ -44,8 +44,7 @@ MAC = [
      "checks the device is", "allowed:", ("VOFOCUS_DEVICES", "t-mono"), "(MCP server)", "",
      "runner.sh builds the", "runner and writes a", "new token"],
     ["remembers each setting", "it changes, to put it", "back at the end", "",
-     "Navigation Style:", "only when asked", ("(--navigation-style,", "t-mono"),
-     ("vo_navigation_style)", "t-mono")],
+     "Navigation Style,", "orientation, Duo hinge:", "only when asked"],
     [("vofocus run only,", "t-sub"), "on a runner it started", "",
      "waits until VoiceOver", "speaks after two tries", "in a row (up to 6 min),",
      "so the first scenario", "doesn't fail on a cold", "start"],

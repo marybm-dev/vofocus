@@ -15,6 +15,8 @@ app:
 retries: 2                              # optional; rerun after a failure (the Simulator is flaky)
 deviceOnly: false                       # optional; true skips it on the Simulator
 navigationStyle: grouped                # optional; see "Containers" below
+orientation: landscapeLeft              # optional; see "Orientation and iPhone Duo" below
+posture: open                           # optional; iPhone Duo, folded or open
 steps:
   - landing: Edit Profile Heading       # where VoiceOver landed at launch
   - walk: [Edit Profile Heading, Save Button, Cancel Button]   # the whole focus order
@@ -141,6 +143,26 @@ The rotor keeps its setting after a run, as it does for a person. VOFocus turns 
 with VoiceOver's keyboard command (VO-Command-Right Arrow), which works on the
 Simulator and on a device. A synthesized two-finger rotate turns it only on the
 Simulator, so VOFocus uses that only when the keyboard gets no answer.
+
+## Orientation and iPhone Duo
+
+`orientation:` (`portrait`, `portraitUpsideDown`, `landscapeLeft` or `landscapeRight`)
+turns the device or Simulator before the scenario, as a person turning it would, so the
+app's layout and VoiceOver's order follow. `posture:` (`folded` or `open`) folds or
+opens an iPhone Duo Simulator. `vofocus run --orientation …` and `--posture …` do the
+same for every scenario in a run; a scenario's own keys win. A scenario without them
+runs with the device as it was before the run. Everything is put back afterwards.
+
+Turned sideways or upside down, VoiceOver often says the orientation ("Landscape left")
+when it turns on, instead of announcing the app, so a `landing:` step can fail there with
+a note saying so: check the order with `walk:` instead (iOS 27.3 Simulator, December 2026).
+
+A test can't fold or open a physical iPhone Duo, so a scenario that needs the other
+posture is skipped and says so; fold or open it by hand. To try every combination, run
+the same scenarios once per `--orientation` and `--posture`. On the Duo's inner display
+a tap doesn't move VoiceOver's focus (an iOS bug, FB26172357), so steps that go to an
+element fail there; see
+[VOICEOVER-AUTOMATION.md](../docs/VOICEOVER-AUTOMATION.md#iphone-duo).
 
 ## Recording
 

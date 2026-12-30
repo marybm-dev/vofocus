@@ -121,7 +121,7 @@ def main():
         tools = [t["name"] for t in client.request("tools/list")["tools"]]
         shots = os.environ.get("VOFOCUS_SCREENSHOTS") == "1"
         recording = os.environ.get("VOFOCUS_RECORDING") == "1"
-        expected = 18 + (1 if shots else 0) + (2 if recording else 0)
+        expected = 19 + (1 if shots else 0) + (2 if recording else 0)
         check(f"lists {expected} tools", len(tools) == expected, tools)
 
         print("== Runner")
@@ -288,6 +288,17 @@ def main():
         print("== Tree")
         text, is_error = client.tool("ui_tree")
         check("ui_tree outline shows the error text", 'staticText "Name is required" #error' in text, text)
+
+        print("== Posture")
+        posture, is_error = tool_json(client, "device_posture")
+        check("device_posture reads the orientation", not is_error and "orientation" in posture, posture)
+        before = posture.get("orientation")
+        turned, is_error = tool_json(client, "device_posture", orientation="landscapeLeft")
+        check("device_posture turns the device to landscapeLeft",
+              not is_error and turned.get("orientation") == "landscapeLeft", turned)
+        if before in ("portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight"):
+            back, is_error = tool_json(client, "device_posture", orientation=before)
+            check(f"and back to {before}", not is_error and back.get("orientation") == before, back)
 
         print("== Covered element")
         # A tip covers Saturday's row: the double tap goes to the tip, and the response

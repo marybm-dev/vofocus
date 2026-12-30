@@ -19,6 +19,12 @@ public struct Scenario: Sendable {
     /// stop, entered with `in`) or nil for the default, flat. Runs skip it unless
     /// started with the same --navigation-style.
     public var navigationStyle: String? = nil
+    /// The device orientation to run in: "portrait", "portraitUpsideDown",
+    /// "landscapeLeft" or "landscapeRight"; nil runs it as the device is.
+    public var orientation: String? = nil
+    /// iPhone Duo: "folded" or "open" (set on the Simulator; a physical Duo must already
+    /// be so); nil runs it as the device is.
+    public var posture: String? = nil
     public var steps: [Step]
     public var file: URL?
 }
@@ -185,8 +191,21 @@ extension Scenario {
             deviceOnly: root["deviceOnly"] as? Bool ?? false,
             retries: root["retries"] as? Int ?? 0,
             navigationStyle: try navigationStyle(root["navigationStyle"]),
+            orientation: try choice(root["orientation"], "orientation", Self.orientations),
+            posture: try choice(root["posture"], "posture", Self.postures),
             steps: steps,
             file: nil)
+    }
+
+    public static let orientations = ["portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight"]
+    public static let postures = ["folded", "open"]
+
+    private static func choice(_ value: Any?, _ key: String, _ allowed: [String]) throws -> String? {
+        guard let value else { return nil }
+        guard let match = allowed.first(where: { $0.lowercased() == "\(value)".lowercased() }) else {
+            throw ScenarioError("\(key) is \(allowed.dropLast().joined(separator: ", ")) or \(allowed.last!)")
+        }
+        return match
     }
 
     private static func navigationStyle(_ value: Any?) throws -> String? {
