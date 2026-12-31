@@ -15,12 +15,20 @@ check:
   `.layoutChanged` or `@AccessibilityFocusState`, such as when an error appears.
 - **Announcements**, and **adjustable controls** changed with VoiceOver's swipe up and down.
 - **The rotor:** VoiceOver's dial for what swiping up or down moves by, such as headings.
+- **Orientation and iPhone Duo:** these checks with the device turned sideways or upside
+  down, and on the iPhone Duo Simulator folded or open; open, an iOS bug limits checks
+  that go to an element ([how](scenarios/README.md#orientation-and-iphone-duo)).
 
 It also takes screenshots and records videos of the screen, with captions of what
 VoiceOver said, and with sound, what VoiceOver actually said and played.
 
 For the story behind VOFocus and a walkthrough, read the
 [1.0 announcement](https://x.com/MaryLBMC/status/2134807562243727713).
+
+**New in 1.1:** checks can turn the device and fold or open the iPhone Duo Simulator,
+with `--orientation` and `--posture`, scenario keys, or the `device_posture` tool, and
+VOFocus puts it back afterwards. See the
+[release notes](https://github.com/marybm-dev/vofocus/releases/tag/v1.1.0).
 
 ### Why not the Accessibility Inspector or the accessibility tree?
 
