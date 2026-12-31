@@ -304,7 +304,10 @@ func applyPosture(_ scenario: Scenario?, _ options: Options, _ manager: RunnerMa
     }
     // What neither asks for goes back to how it was.
     let asFound = (orientation: await manager.orientationAsFound, hinge: await manager.hingeAsFound)
-    let restoring = (orientation == nil ? asFound.orientation : nil, posture == nil ? asFound.hinge : nil)
+    // Lying flat is put back upright first (see restorePosture): faceUp alone doesn't turn the screen.
+    let flat = ["faceUp", "faceDown"]
+    let restoring = (orientation == nil ? asFound.orientation.map { flat.contains($0) ? "portrait" : $0 } : nil,
+                     posture == nil ? asFound.hinge : nil)
     if restoring.0 != nil || restoring.1 != nil {
         _ = try? await manager.setPosture(orientation: restoring.0, hinge: restoring.1)
     }

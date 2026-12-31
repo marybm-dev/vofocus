@@ -296,9 +296,10 @@ def main():
         turned, is_error = tool_json(client, "device_posture", orientation="landscapeLeft")
         check("device_posture turns the device to landscapeLeft",
               not is_error and turned.get("orientation") == "landscapeLeft", turned)
-        if before in ("portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight"):
-            back, is_error = tool_json(client, "device_posture", orientation=before)
-            check(f"and back to {before}", not is_error and back.get("orientation") == before, back)
+        # Lying flat or unknown: turn the screen upright (faceUp alone wouldn't turn it back).
+        upright = before if before in ("portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight") else "portrait"
+        back, is_error = tool_json(client, "device_posture", orientation=upright)
+        check(f"and back to {upright}", not is_error and back.get("orientation") == upright, back)
 
         print("== Covered element")
         # A tip covers Saturday's row: the double tap goes to the tip, and the response

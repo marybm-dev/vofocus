@@ -831,7 +831,14 @@ public actor RunnerManager {
         do {
             // The hinge first: the orientation to put back is the one it had in that posture.
             if let hinge { _ = try await client().posture(hinge: hinge) }
-            if let orientation { _ = try await client().posture(orientation: orientation) }
+            if let orientation {
+                // Lying flat says nothing about the screen: setting faceUp after landscape
+                // leaves the screen in landscape (seen on an iPad). Upright first.
+                if orientation == "faceUp" || orientation == "faceDown" {
+                    _ = try await client().posture(orientation: "portrait")
+                }
+                _ = try await client().posture(orientation: orientation)
+            }
             return "Put back \(what)."
         } catch {
             return "Couldn't put back \(what) (\(error)): turn or fold the device back by hand."

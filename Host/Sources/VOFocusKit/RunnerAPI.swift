@@ -236,7 +236,11 @@ extension RunnerClient {
     /// Starts a broadcast to VOFocus's extension in the runner app (a device whose
     /// runner was started with VOFOCUS_BROADCAST=1), or stops it.
     public func broadcast(start: Bool) async throws -> Broadcast {
-        try await call("POST", start ? "/broadcast/start" : "/broadcast/stop", body: Optional<Int>.none, timeout: 60)
+        // A start can try twice: each waits up to 10 s for iOS's sheet, presses Start
+        // Sharing, counts down 4 s and waits 20 s for the extension. XCUI's own waits for
+        // the screen to settle add more on a busy device.
+        try await call("POST", start ? "/broadcast/start" : "/broadcast/stop", body: Optional<Int>.none,
+                       timeout: start ? 180 : 60)
     }
 
     public struct CaptionPanel: Decodable, Sendable {
