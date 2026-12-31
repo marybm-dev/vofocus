@@ -316,7 +316,8 @@ func applyPosture(_ scenario: Scenario?, _ options: Options, _ manager: RunnerMa
         if !changed.isEmpty { note("Set the device to \(changed.joined(separator: ", ")); it's put back after the run.") }
         return nil
     } catch {
-        return "needs \([posture, orientation].compactMap { $0 }.joined(separator: ", ")): \(error)"
+        let reason = (error as? RunnerFailure)?.message ?? "\(error)"
+        return "needs \([posture, orientation].compactMap { $0 }.joined(separator: ", ")): \(reason)"
     }
 }
 

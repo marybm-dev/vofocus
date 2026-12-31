@@ -157,8 +157,9 @@ Turned sideways or upside down, VoiceOver often says the orientation ("Landscape
 when it turns on, instead of announcing the app, so a `landing:` step can fail there with
 a note saying so: check the order with `walk:` instead (iOS 27.3 Simulator, December 2026).
 
-A test can't fold or open a physical iPhone Duo, so a scenario that needs the other
-posture is skipped and says so; fold or open it by hand. To try every combination, run
+Turning works on a device too: XCUI turns a physical iPhone's screen (iOS 27.4 beta,
+December 2026). A test can't fold or open a physical iPhone Duo, so a scenario that
+needs the other posture is skipped and says so; fold or open it by hand. To try every combination, run
 the same scenarios once per `--orientation` and `--posture`. On the Duo's inner display
 a tap doesn't move VoiceOver's focus (an iOS bug, FB26172357), so steps that go to an
 element fail there; see
