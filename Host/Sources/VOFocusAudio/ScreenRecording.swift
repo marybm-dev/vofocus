@@ -330,13 +330,25 @@ public actor ScreenRecorder {
         do {
             result = try await runner.broadcast(start: true)
         } catch {
+            await stopLateStart(runner)
             throw ScreenRecordingError("The device didn't start recording: \(error)")
         }
-        guard result.recording else { throw ScreenRecordingError("The device didn't start recording.") }
+        guard result.recording else {
+            await stopLateStart(runner)
+            throw ScreenRecordingError("The device didn't start recording.")
+        }
         broadcast = result
         // Captions count from when the app under test was back in front: the video is
         // trimmed to start there.
         videoStarted = result.handedBackAt.map { Date(timeIntervalSince1970: $0) } ?? Date()
+    }
+
+    /// After a start that failed or timed out here: the device may still have started
+    /// (late, after this side gave up), and nothing else would stop it. The runner takes
+    /// one request at a time, so this stop comes after the start has finished either way.
+    /// The extension's file stays on the device until the next start clears it.
+    private func stopLateStart(_ runner: RunnerClient) async {
+        _ = try? await runner.broadcast(start: false)
     }
 
     /// What the extension wrote next to the video (counts only).
