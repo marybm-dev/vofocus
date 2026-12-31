@@ -64,7 +64,7 @@ Docs, tool descriptions and demo screens alone need only the first row.
 
    For an end-to-end check, run the demo scenarios and the smoke test against the
    install: `cd /tmp && /tmp/vofocus-check/bin/vofocus demo` (on the Simulator:
-   `19 passed, 0 failed, 2 skipped`), and
+   `20 passed, 0 failed, 2 skipped`), and
    `VOFOCUS_MCP=/tmp/vofocus-check/bin/vofocus-mcp scripts/mcp_smoke.py`. Run the smoke
    test once more with `VOFOCUS_RECORDING=1`: only then does it check the screen
    recording and what was heard (it lists the sounds it found, without failing on

@@ -116,7 +116,7 @@ can make the team's profiles. Then:
              ✗ 4. expected "Chapter Two Button", heard "Chapter Three Button"
    ```
 
-   The run ends with a count: `19 passed, 0 failed, 2 skipped` on the Simulator. Two
+   The run ends with a count: `20 passed, 0 failed, 2 skipped` on the Simulator. Two
    demo scenarios only run on a device or with grouped navigation, so they're skipped
    here.
 
